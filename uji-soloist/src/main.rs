@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread::sleep,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tungstenite::{Error as WsError, Message, WebSocket};
 
@@ -61,14 +61,15 @@ fn save_key(binary: &Path, data: &Path, key: &str) -> Res<KeyFile> {
     Ok(key_file)
 }
 
-struct Api(WebSocket<TcpStream>);
+/// Koneksi API beserta catatan semua event untuk diagnosis.
+struct Api(WebSocket<TcpStream>, fs::File);
 impl Api {
-    fn connect(port: u16) -> Res<Self> {
+    fn connect(port: u16, events: fs::File) -> Res<Self> {
         let stream = TcpStream::connect(("127.0.0.1", port))?;
         stream.set_read_timeout(Some(Duration::from_millis(500)))?;
         let (ws, _) = tungstenite::client(format!("ws://127.0.0.1:{port}/"), stream)
             .map_err(|e| e.to_string())?;
-        Ok(Self(ws))
+        Ok(Self(ws, events))
     }
 
     fn send(&mut self, mut command: Value) -> Res<()> {
@@ -79,7 +80,11 @@ impl Api {
 
     fn poll(&mut self) -> Res<Option<Value>> {
         match self.0.read() {
-            Ok(Message::Text(text)) => Ok(Some(serde_json::from_str(&text)?)),
+            Ok(Message::Text(text)) => {
+                let time = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
+                writeln!(self.1, "{time} {text}")?;
+                Ok(Some(serde_json::from_str(&text)?))
+            }
             Ok(Message::Close(_)) => Err("Soloist menutup koneksi".into()),
             Ok(_) => Ok(None),
             Err(WsError::Io(e))
@@ -156,6 +161,7 @@ fn start(root: &Path, key: &str) -> Res<(Soloist, Api)> {
     let port_file = data.join("ws.port");
     let _ = fs::remove_file(&port_file);
     let log = fs::File::create(data.join("soloist.log"))?;
+    let events = fs::File::create(data.join("events.log"))?;
     let binary = env::var_os("SOLOIST_BIN")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -166,7 +172,7 @@ fn start(root: &Path, key: &str) -> Res<(Soloist, Api)> {
     let mut soloist = Soloist {
         child: Command::new(&binary)
             .args(["--device-name", "Uji Soloist", "--ws", "127.0.0.1:0"])
-            .args(["--cache-size", "200"])
+            .args(["--cache-size", "200", "--verbose"])
             .arg("--data-dir")
             .arg(&data)
             .arg("--cache-dir")
@@ -186,7 +192,7 @@ fn start(root: &Path, key: &str) -> Res<(Soloist, Api)> {
             .ok()
             .and_then(|port| port.trim().parse().ok());
         if let Some(port) = port
-            && let Ok(api) = Api::connect(port)
+            && let Ok(api) = Api::connect(port, events.try_clone()?)
         {
             return Ok((soloist, api));
         }
@@ -238,7 +244,7 @@ fn run() -> Res<()> {
     api.send(json!({"command": "play", "uri": track}))?;
     let state = api
         .wait_playing(|uri| uri == track)?
-        .ok_or("lagu tidak mulai diputar dalam batas waktu")?;
+        .ok_or("lagu tidak mulai diputar; lihat data/soloist.log dan data/events.log")?;
     println!("[OK] Memutar: {}", name(&state["item"]));
     let duration = state["item"]["decorations"]["playback"]["duration_ms"]
         .as_u64()
