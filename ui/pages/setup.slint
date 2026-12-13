@@ -1,0 +1,61 @@
+import { Theme } from "../theme.slint";
+import { Setup, SetupStep, Shell } from "../state.slint";
+import { Label } from "../components/basics.slint";
+import { TextButton } from "../components/buttons.slint";
+import { Field } from "../components/inputs.slint";
+
+// Ditampilkan sampai Soloist siap memutar musik.
+export component SetupPage inherits Rectangle {
+    function submit() {
+        if input.text != "" {
+            Setup.submit-key(input.text);
+            input.text = "";
+        }
+    }
+
+    VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        y: max(0px, (parent.height - self.preferred-height) / 2 - 24px);
+        width: min(520px, parent.width - 48px);
+        height: self.preferred-height;
+        spacing: 18px;
+
+        Label {
+            font-size: 32px;
+            font-weight: 800;
+            text: Setup.step == SetupStep.missing ? "Pasang Soloist"
+                : Setup.step == SetupStep.key ? "Masukkan kunci Soloist"
+                : Setup.step == SetupStep.pairing ? "Pilih perangkat ini"
+                : Setup.step == SetupStep.failed ? "Pemutar tidak jalan"
+                : "Menyiapkan pemutar...";
+        }
+        Label {
+            font-size: 15px;
+            color: Theme.muted;
+            wrap: word-wrap;
+            overflow: clip;
+            text: Setup.step == SetupStep.missing ? "Soloist adalah pemutar resmi dari Spotify. Unduh versi untuk komputermu, lalu taruh programnya di:\n\n" + Setup.detail
+                : Setup.step == SetupStep.key ? "1. Buka dashboard Soloist dengan akun Spotify Premium.\n2. Buat kunci API, lalu salin.\n3. Tempel di bawah ini.\n\nKunci disimpan di penyimpanan kunci sistem. Jangan bagikan ke orang lain."
+                : Setup.step == SetupStep.pairing ? "1. Buka aplikasi Spotify di HP atau komputer pada jaringan yang sama.\n2. Putar lagu apa saja, lalu ketuk ikon perangkat.\n3. Pilih \"Spotify Rust\".\n\nLangkah ini cukup sekali. Kalau perangkatnya tidak muncul, periksa Wi-Fi, VPN, dan firewall."
+                : Setup.step == SetupStep.failed ? Setup.detail
+                : "Biasanya hanya beberapa detik.";
+        }
+        input := Field {
+            visible: Setup.step == SetupStep.key;
+            height: self.visible ? 48px : 0px;
+            enabled: self.visible;
+            input-type: password;
+            label: "Kunci API Soloist";
+            accepted => { root.submit(); }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            if Setup.step == SetupStep.key: TextButton { text: "Simpan"; clicked => { root.submit(); } }
+            if Setup.step == SetupStep.key: TextButton { outline: true; text: "Buka dashboard"; clicked => { Shell.open-page("soloist-key"); } }
+            if Setup.step == SetupStep.missing: TextButton { text: "Buka halaman unduhan"; clicked => { Shell.open-page("soloist-download"); } }
+            if Setup.step == SetupStep.missing || Setup.step == SetupStep.failed: TextButton { outline: true; text: "Coba lagi"; clicked => { Setup.retry(); } }
+            if Setup.step == SetupStep.failed: TextButton { outline: true; text: "Ganti kunci"; clicked => { Setup.change-key(); } }
+        }
+    }
+}

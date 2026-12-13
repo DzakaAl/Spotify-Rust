@@ -1,0 +1,101 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Library, Navigation, Overlay, OverlayKind, Player, Track, View } from "../state.slint";
+import { Label } from "../components/basics.slint";
+import { MenuRow, TextButton } from "../components/buttons.slint";
+import { Field } from "../components/inputs.slint";
+import { CoverRow } from "../components/tracks.slint";
+
+component TrackMenu inherits Rectangle {
+    property <bool> removable: Navigation.view == View.playlist && Library.playlists[Library.selected].editable;
+    width: 240px;
+    height: 48px + (Library.ready ? 40px : 0px) + (root.removable ? 40px : 0px);
+    border-radius: 4px;
+    background: Theme.popup;
+    border-width: 1px;
+    border-color: #333333;
+    VerticalLayout {
+        padding: 4px;
+        if Library.ready: MenuRow { text: "Tambahkan ke playlist"; clicked => { Overlay.kind = OverlayKind.picker; } }
+        MenuRow { text: "Tambahkan ke antrean"; clicked => { Player.add-to-queue(Overlay.track.uri); Overlay.close(); } }
+        if root.removable: MenuRow { text: "Hapus dari playlist ini"; clicked => { Library.remove-from-playlist(Overlay.track.uri); Overlay.close(); } }
+    }
+}
+
+component Dialog inherits Rectangle {
+    in property <string> title;
+    border-radius: 8px;
+    background: Theme.popup;
+    TouchArea {}
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        Label { height: 32px; text: root.title; font-size: 24px; font-weight: 800; }
+        @children
+    }
+}
+
+component PickerDialog inherits Dialog {
+    title: "Tambahkan ke playlist";
+    HorizontalLayout {
+        alignment: start;
+        TextButton { text: "Playlist baru"; clicked => { Overlay.kind = OverlayKind.create; } }
+    }
+    if Library.own-playlists.length == 0: Label { text: "Belum ada playlist milikmu."; color: Theme.muted; }
+    ListView {
+        vertical-stretch: 1;
+        for playlist in Library.own-playlists: CoverRow {
+            track: playlist;
+            clicked => {
+                Library.add-to-playlist(playlist, Overlay.track.uri);
+                Overlay.close();
+            }
+        }
+    }
+}
+
+component CreateDialog inherits Dialog {
+    title: "Playlist baru";
+    function submit() {
+        if input.text != "" {
+            Library.create-playlist(input.text, Overlay.track.uri);
+            Overlay.close();
+        }
+    }
+    init => { input.focus(); }
+    input := Field { label: "Nama playlist"; accepted => { root.submit(); } }
+    Label {
+        text: Overlay.track.uri == "" ? "Playlist ini hanya bisa dilihat olehmu." : "\"" + Overlay.track.title + "\" langsung dimasukkan.";
+        color: Theme.muted;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: end;
+        TextButton { outline: true; text: "Batal"; clicked => { Overlay.close(); } }
+        TextButton { text: "Buat"; clicked => { root.submit(); } }
+    }
+}
+
+export component Overlays inherits Rectangle {
+    background: Overlay.kind == OverlayKind.menu ? transparent : #000000b3;
+    TouchArea {
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                Overlay.close();
+            }
+        }
+    }
+    // Menu tetap di dalam jendela
+    if Overlay.kind == OverlayKind.menu: TrackMenu {
+        x: clamp(Overlay.x, 8px, root.width - self.width - 8px);
+        y: clamp(Overlay.y, 8px, root.height - self.height - 8px);
+    }
+    if Overlay.kind == OverlayKind.picker: PickerDialog {
+        width: min(440px, root.width - 32px);
+        height: min(520px, root.height - 32px);
+    }
+    if Overlay.kind == OverlayKind.create: CreateDialog {
+        width: min(440px, root.width - 32px);
+        height: 224px;
+    }
+}

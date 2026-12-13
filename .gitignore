@@ -1,5 +1,3 @@
-/uji-soloist/bin/
-/uji-soloist/data/
-/uji-soloist/cache/
-target/
+/target/
+/dist/
 .env*

@@ -1,0 +1,122 @@
+import { Theme } from "../theme.slint";
+import { Account, Library, Navigation, Settings, Setup, Shell, View } from "../state.slint";
+import { Label } from "../components/basics.slint";
+import { TextButton } from "../components/buttons.slint";
+import { Choice, Slider, Switch } from "../components/inputs.slint";
+
+component Heading inherits Label {
+    height: 52px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+component SettingRow inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    height: 60px;
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Label { text: root.title; }
+            Label { text: root.detail; font-size: 13px; color: Theme.muted; }
+        }
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
+    }
+}
+
+// Hanya pilihan yang sudah berfungsi.
+export component SettingsPage inherits Flickable {
+    content-width: self.width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        x: max(0px, (root.width - self.width) / 2);
+        y: 0;
+        width: min(root.width, 820px);
+        padding: 24px;
+        Label { height: 52px; text: "Pengaturan"; font-size: 32px; font-weight: 800; }
+
+        Heading { text: "Akun"; }
+        SettingRow {
+            title: "Langganan dan privasi";
+            detail: "Dikelola di situs Spotify";
+            TextButton { outline: true; text: "Buka akun"; clicked => { Shell.open-page("account"); } }
+        }
+        SettingRow {
+            title: "Koleksi dan pencarian";
+            detail: Library.ready ? "Terhubung ke akunmu" : "Belum terhubung";
+            TextButton {
+                outline: true;
+                text: Library.ready ? "Putuskan" : "Hubungkan";
+                clicked => {
+                    if Library.ready {
+                        Account.disconnect();
+                    } else {
+                        Navigation.open(View.connect);
+                    }
+                }
+            }
+        }
+        SettingRow {
+            title: "Kunci Soloist";
+            detail: "Menghapus kunci lama dan menghentikan musik";
+            TextButton { outline: true; text: "Ganti kunci"; clicked => { Setup.change-key(); } }
+        }
+
+        Heading { text: "Tampilan"; }
+        SettingRow {
+            title: "Warna aksen";
+            detail: "Dipakai tombol utama dan lagu yang diputar";
+            HorizontalLayout {
+                spacing: 8px;
+                for choice in [
+                    { name: "Hijau", value: #1ed760 },
+                    { name: "Biru", value: #5aa9ff },
+                    { name: "Jingga", value: #ff9f5a },
+                    { name: "Merah muda", value: #ff7eb6 },
+                ]: Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 14px;
+                    border-width: Theme.accent == choice.value ? 2px : 0px;
+                    border-color: Theme.text;
+                    accessible-role: radio-button;
+                    accessible-label: choice.name;
+                    accessible-checked: Theme.accent == choice.value;
+                    accessible-action-default => { Theme.accent = choice.value; }
+                    Rectangle { width: 18px; height: 18px; border-radius: 9px; background: choice.value; }
+                    TouchArea { mouse-cursor: pointer; clicked => { Theme.accent = choice.value; } }
+                }
+            }
+        }
+        if Library.ready: SettingRow {
+            title: "Daftar ringkas";
+            detail: "Menampilkan lebih banyak lagu sekaligus";
+            Switch { label: "Daftar ringkas"; checked <=> Theme.compact; }
+        }
+        if Library.ready: SettingRow {
+            title: "Ciutkan koleksi";
+            detail: "Hanya menampilkan sampul di sebelah kiri";
+            Switch { label: "Ciutkan koleksi"; checked <=> Settings.library-collapsed; }
+        }
+
+        Heading { text: "Pemutaran"; }
+        SettingRow {
+            title: "Volume awal";
+            detail: round(Settings.start-volume * 100) + "% saat aplikasi dibuka";
+            Slider { width: 160px; label: "Volume awal"; value: Settings.start-volume; changed(value) => { Settings.start-volume = value; } }
+        }
+        SettingRow {
+            title: "Batas cache lagu";
+            detail: "Berlaku setelah aplikasi dibuka ulang";
+            Choice { label: "Batas cache lagu"; options: ["200 MB", "500 MB", "1 GB"]; selected <=> Settings.cache-limit; }
+        }
+
+        Label { height: 64px; text: "Versi " + Shell.version; font-size: 13px; color: Theme.muted; }
+    }
+}

@@ -1,0 +1,102 @@
+import { Theme } from "../theme.slint";
+import { Library, Navigation, Panel, Player, RepeatMode } from "../state.slint";
+import { Label, Cover } from "../components/basics.slint";
+import { IconButton, PlayButton } from "../components/buttons.slint";
+import { Slider } from "../components/inputs.slint";
+
+export component PlayerBar inherits Rectangle {
+    property <bool> wide: root.width >= 760px;
+    property <float> volume-before-mute: 0.4;
+    height: 72px;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 16px;
+
+        HorizontalLayout {
+            width: root.width * (root.wide ? 0.3 : 0.36);
+            spacing: 12px;
+            if Player.has-song: VerticalLayout {
+                alignment: center;
+                Cover { source: Player.current.cover; width: 56px; height: 56px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 3px;
+                horizontal-stretch: Library.ready ? 0 : 1;
+                Label { text: Player.current.title; }
+                Label { text: Player.current.artist; font-size: 12px; color: Theme.muted; }
+            }
+            if Library.ready && Player.has-song && root.width >= 560px: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Player.liked ? @image-url("../icons/liked.svg") : @image-url("../icons/like.svg");
+                    icon-size: 18px;
+                    label: Player.liked ? "Hapus dari Lagu yang Disukai" : "Tambahkan ke Lagu yang Disukai";
+                    colored: Player.liked;
+                    clicked => { Player.toggle-like(); }
+                }
+            }
+            Rectangle { horizontal-stretch: Library.ready ? 1 : 0; preferred-width: 0; }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 4px;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                if root.wide: IconButton { icon: @image-url("../icons/shuffle.svg"); label: "Acak"; active: Player.shuffle; enabled: Player.can-shuffle; clicked => { Player.toggle-shuffle(); } }
+                IconButton { icon: @image-url("../icons/previous.svg"); label: "Sebelumnya"; enabled: Player.can-previous; clicked => { Player.previous(); } }
+                PlayButton { width: 33px; playing: Player.playing; clicked => { Player.toggle-play(); } }
+                IconButton { icon: @image-url("../icons/next.svg"); label: "Berikutnya"; enabled: Player.can-next; clicked => { Player.next(); } }
+                if root.wide: IconButton {
+                    icon: Player.repeat == RepeatMode.one ? @image-url("../icons/repeat-one.svg") : @image-url("../icons/repeat.svg");
+                    label: Player.repeat == RepeatMode.off ? "Ulangi semua" : Player.repeat == RepeatMode.all ? "Ulangi satu lagu" : "Matikan ulangi";
+                    active: Player.repeat != RepeatMode.off;
+                    enabled: Player.can-repeat;
+                    clicked => { Player.cycle-repeat(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Label { width: 40px; text: Player.elapsed; font-size: 12px; color: Theme.muted; horizontal-alignment: right; }
+                Slider { horizontal-stretch: 1; label: "Posisi lagu"; value: Player.progress; enabled: Player.can-seek; changed(at) => { Player.seek(at); } }
+                Label { width: 40px; text: Player.has-song ? Player.current.duration : "0:00"; font-size: 12px; color: Theme.muted; }
+            }
+        }
+
+        HorizontalLayout {
+            width: root.width * (root.wide ? 0.3 : 0.2);
+            alignment: end;
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: @image-url("../icons/now-playing.svg"); label: "Sedang diputar"; active: Navigation.shown-panel == Panel.now; clicked => { Navigation.toggle(Panel.now); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: @image-url("../icons/queue.svg"); label: "Antrean"; active: Navigation.shown-panel == Panel.queue; clicked => { Navigation.toggle(Panel.queue); } }
+            }
+            if root.wide: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Player.volume <= 0 ? @image-url("../icons/volume-mute.svg") : Player.volume < 0.5 ? @image-url("../icons/volume-low.svg") : @image-url("../icons/volume.svg");
+                    label: Player.volume <= 0 ? "Bunyikan" : "Bisukan";
+                    clicked => {
+                        if Player.volume > 0 {
+                            root.volume-before-mute = Player.volume;
+                            Player.change-volume(0);
+                        } else {
+                            Player.change-volume(root.volume-before-mute);
+                        }
+                    }
+                }
+            }
+            if root.wide: VerticalLayout {
+                alignment: center;
+                Slider { width: min(125px, root.width * 0.1); label: "Volume"; value: Player.volume; changed(level) => { Player.change-volume(level); } }
+            }
+        }
+    }
+}

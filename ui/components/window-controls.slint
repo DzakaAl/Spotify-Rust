@@ -1,0 +1,44 @@
+import { Theme } from "../theme.slint";
+import { Shell, WindowAction, WindowButton } from "../state.slint";
+
+// Tombol jendela: gambar dari tema sistem, atau gaya Adwaita bawaan GNOME.
+component ControlButton inherits Rectangle {
+    in property <WindowButton> button;
+    in property <bool> maximized;
+    property <bool> themed: root.button.icon.width > 0;
+    width: root.themed ? 18px : 24px;
+    height: self.width;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.button.action == WindowAction.close ? "Tutup"
+        : root.button.action == WindowAction.minimize ? "Kecilkan"
+        : root.maximized ? "Pulihkan" : "Besarkan";
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { clicked => { Shell.window-action(root.button.action); } }
+    if root.themed: Image {
+        source: touch.pressed ? root.button.pressed : touch.has-hover ? root.button.hover : root.button.icon;
+        width: 16px;
+        height: 16px;
+    }
+    if !root.themed: Rectangle {
+        border-radius: self.width / 2;
+        background: touch.pressed ? #ffffff4d : touch.has-hover ? #ffffff33 : Theme.overlay;
+        Image {
+            source: root.button.action == WindowAction.close ? @image-url("../icons/window-close.svg")
+                : root.button.action == WindowAction.minimize ? @image-url("../icons/window-minimize.svg")
+                : root.maximized ? @image-url("../icons/window-restore.svg")
+                : @image-url("../icons/window-maximize.svg");
+            width: 16px;
+            height: 16px;
+        }
+    }
+}
+
+export component WindowControls inherits HorizontalLayout {
+    in property <[WindowButton]> buttons;
+    in property <bool> maximized;
+    spacing: root.buttons.length > 0 && root.buttons[0].icon.width > 0 ? 4px : 13px;
+    for button in root.buttons: VerticalLayout {
+        alignment: center;
+        ControlButton { button: button; maximized: root.maximized; }
+    }
+}

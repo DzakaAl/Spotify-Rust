@@ -1,5 +1,5 @@
 //! Menjalankan Soloist dan menghubungkan API lokalnya ke aplikasi.
-use crate::key::Secret;
+use crate::secrets::Secret;
 use serde_json::Value;
 use std::{
     env, fs,
@@ -58,9 +58,7 @@ enum End {
 pub fn data_dir() -> PathBuf {
     let custom = env::var_os("SPOTIFY_RUST_DATA").filter(|_| cfg!(debug_assertions));
     custom.map(PathBuf::from).unwrap_or_else(|| {
-        dirs::data_local_dir()
-            .unwrap_or_else(env::temp_dir)
-            .join("spotify-rust")
+        dirs::data_local_dir().unwrap_or_else(env::temp_dir).join("spotify-rust")
     })
 }
 
@@ -88,22 +86,15 @@ impl Drop for Handle {
 pub fn start(options: Options, on_event: impl Fn(Event) + Send + 'static) -> Handle {
     let (requests, receiver) = channel();
     let thread = std::thread::spawn(move || run(options, &receiver, &on_event));
-    Handle {
-        requests: Some(requests),
-        thread: Some(thread),
-    }
+    Handle { requests: Some(requests), thread: Some(thread) }
 }
 
 fn run(options: Options, requests: &Receiver<Request>, on_event: &dyn Fn(Event)) {
     let mut key = Secret::Soloist.load();
     loop {
-        let binary = env::var_os("SOLOIST_BIN")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                data_dir()
-                    .join("bin")
-                    .join(format!("soloist{}", env::consts::EXE_SUFFIX))
-            });
+        let binary = env::var_os("SOLOIST_BIN").map(PathBuf::from).unwrap_or_else(|| {
+            data_dir().join("bin").join(format!("soloist{}", env::consts::EXE_SUFFIX))
+        });
         if !binary.is_file() {
             on_event(Event::MissingProgram(binary));
         } else if let Some(current) = &key {
@@ -248,17 +239,12 @@ fn launch(binary: &Path, key: &str, options: Options) -> Res<Process> {
     #[cfg(target_os = "linux")]
     unsafe {
         use std::os::unix::process::CommandExt;
-        command.pre_exec(
-            || match libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) {
-                0 => Ok(()),
-                _ => Err(io::Error::last_os_error()),
-            },
-        );
+        command.pre_exec(|| match libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) {
+            0 => Ok(()),
+            _ => Err(io::Error::last_os_error()),
+        });
     }
-    Ok(Process {
-        child: command.spawn()?,
-        _key: key_file,
-    })
+    Ok(Process { child: command.spawn()?, _key: key_file })
 }
 
 fn check_running(process: &mut Process) -> Res<()> {
@@ -284,9 +270,7 @@ fn connect(process: &mut Process) -> Res<WebSocket<TcpStream>> {
             stream.set_read_timeout(Some(Duration::from_secs(5)))?;
             let (socket, _) = tungstenite::client(format!("ws://127.0.0.1:{port}/"), stream)
                 .map_err(|error| error.to_string())?;
-            socket
-                .get_ref()
-                .set_read_timeout(Some(Duration::from_millis(5)))?;
+            socket.get_ref().set_read_timeout(Some(Duration::from_millis(5)))?;
             return Ok(socket);
         }
         sleep(POLL);
@@ -361,24 +345,15 @@ mod tests {
     use super::*;
     use crate::player::Player;
 
-    /// Jalankan lewat alat/uji.sh, yang menyiapkan Soloist tiruan.
+    /// Jalankan lewat scripts/test.sh, yang menyiapkan Soloist tiruan.
     #[test]
     #[ignore = "butuh Soloist tiruan"]
     fn lagu_yang_berhenti_sendiri_diputar_lagi() {
-        assert!(
-            env::var_os("SPOTIFY_RUST_DATA").is_some(),
-            "pakai alat/uji.sh"
-        );
+        assert!(env::var_os("SPOTIFY_RUST_DATA").is_some(), "pakai scripts/test.sh");
         let (sender, events) = channel();
-        let handle = start(
-            Options {
-                volume: 40,
-                cache_mb: 200,
-            },
-            move |event| {
-                let _ = sender.send(event);
-            },
-        );
+        let handle = start(Options { volume: 40, cache_mb: 200 }, move |event| {
+            let _ = sender.send(event);
+        });
         let mut player = Player::default();
         let (mut now, mut plays, mut playing) = (0, 0, 0);
         let end = Instant::now() + Duration::from_secs(6);
@@ -400,16 +375,10 @@ mod tests {
         }
         assert_eq!(plays, 2);
         assert!(playing >= 2 && player.playing);
-        assert_eq!(
-            player.song.map(|song| song.title).as_deref(),
-            Some("Lagu nomor 5")
-        );
+        assert_eq!(player.song.map(|song| song.title).as_deref(), Some("Lagu nomor 5"));
         assert_eq!(player.queue.len(), 50);
         drop(handle);
-        let key = data_dir()
-            .join("soloist")
-            .join("credentials")
-            .join("api_key");
+        let key = data_dir().join("soloist").join("credentials").join("api_key");
         assert!(!key.exists());
     }
 }

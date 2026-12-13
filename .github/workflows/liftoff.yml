@@ -4,7 +4,7 @@ run-name: "Liftoff 🚀 ${{ github.event.head_commit.message || 'manual launch' 
 on:
   push:
     branches: [main]
-    paths: [src/**, ui/**, paket/**, build.rs, Cargo.toml, Cargo.lock]
+    paths: [src/**, ui/**, assets/**, packaging/**, build.rs, Cargo.toml, Cargo.lock]
   workflow_dispatch:
     inputs:
       bump:
@@ -34,7 +34,7 @@ jobs:
         env:
           BUMP: ${{ inputs.bump || 'auto' }}
         run: |
-          version=$(alat/versi.sh "$BUMP")
+          version=$(scripts/next-version.sh "$BUMP")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Next version: ${version:-no release needed}" >> "$GITHUB_STEP_SUMMARY"
 
@@ -68,7 +68,7 @@ jobs:
           key: ${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
       - name: Run tests
         if: runner.os == 'Linux'
-        run: alat/uji.sh
+        run: scripts/test.sh
       - name: Stamp version
         run: |
           # Hanya baris versi pertama, yaitu versi paketnya
@@ -79,14 +79,14 @@ jobs:
       - name: Package and test (Linux)
         if: runner.os == 'Linux'
         run: |
-          paket/linux.sh "$VERSION" dist
+          packaging/linux/build-deb.sh "$VERSION" dist
           sudo apt-get update -qq
           sudo apt-get install -y ./dist/*.deb
           test -x /usr/bin/spotify-rust
       - name: Package and test (macOS)
         if: runner.os == 'macOS'
         run: |
-          paket/macos.sh "$VERSION" dist
+          packaging/macos/build-dmg.sh "$VERSION" dist
           hdiutil attach dist/*.dmg -mountpoint /tmp/dmg
           codesign --verify --strict "/tmp/dmg/Spotify Rust.app"
           hdiutil detach /tmp/dmg
@@ -94,7 +94,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersi=$env:VERSION" paket\windows.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersi=$env:VERSION" packaging\windows\installer.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $setup = Get-Item dist\*-setup.exe
           Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER' -Wait

@@ -1,0 +1,103 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Library, Navigation, Overlay, Panel, Player } from "../state.slint";
+import { Label, Cover } from "../components/basics.slint";
+import { IconButton } from "../components/buttons.slint";
+import { CoverRow } from "../components/tracks.slint";
+
+component NowPlaying inherits Flickable {
+    property <length> cover-size: min(root.width - 16px, 420px, max(160px, root.height - 104px));
+    property <int> shown: min(4, Player.queue.length);
+    content-width: self.width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        HorizontalLayout {
+            padding-left: 8px;
+            alignment: start;
+            Cover { source: Player.cover; width: root.cover-size; height: root.cover-size; }
+        }
+        HorizontalLayout {
+            height: 88px;
+            padding-left: 8px;
+            padding-right: 4px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Label { height: 32px; text: Player.current.title; font-size: 24px; font-weight: 800; }
+                Label { height: 24px; text: Player.current.artist; font-size: 16px; color: Theme.muted; }
+            }
+            if Library.ready: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Player.liked ? @image-url("../icons/liked.svg") : @image-url("../icons/like.svg");
+                    icon-size: 22px;
+                    colored: Player.liked;
+                    label: Player.liked ? "Hapus dari Lagu yang Disukai" : "Tambahkan ke Lagu yang Disukai";
+                    clicked => { Player.toggle-like(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: @image-url("../icons/more.svg");
+                    label: "Opsi lagu";
+                    clicked => { Overlay.open-menu(Player.current, self.absolute-position.x + self.width, self.absolute-position.y + self.height); }
+                }
+            }
+        }
+        if root.shown > 0: Rectangle {
+            height: 48px + root.shown * 64px;
+            border-radius: Theme.radius;
+            background: Theme.raised;
+            Label { x: 12px; y: 0; height: 44px; text: "Berikutnya di antrean"; font-weight: 700; }
+            for track[i] in Player.queue: Rectangle {
+                visible: i < root.shown;
+                x: 4px;
+                y: 44px + i * 64px;
+                width: parent.width - 8px;
+                height: 64px;
+                if i < root.shown: CoverRow { width: 100%; track: track; has-menu: true; clicked => { Player.play-uri(track.uri); } }
+            }
+        }
+    }
+}
+
+// "Sedang diputar" atau antrean, di sebelah kanan
+export component SidePanel inherits Rectangle {
+    border-radius: Theme.radius;
+    background: Theme.panel;
+    clip: true;
+    VerticalLayout {
+        padding: 8px;
+        HorizontalLayout {
+            height: 48px;
+            padding-left: 8px;
+            Label {
+                text: Navigation.panel == Panel.queue ? "Antrean" : "Sedang diputar";
+                font-size: 16px;
+                font-weight: 700;
+                horizontal-stretch: 1;
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: @image-url("../icons/close.svg"); label: "Tutup panel"; clicked => { Navigation.close-panel(); } }
+            }
+        }
+        if !Player.has-song: Label { height: 48px; text: "  Belum ada lagu yang diputar"; color: Theme.muted; }
+        if !Player.has-song: Rectangle { vertical-stretch: 1; }
+        if Navigation.panel == Panel.now && Player.has-song: Rectangle {
+            vertical-stretch: 1;
+            NowPlaying { x: 0; y: 0; width: parent.width; height: parent.height; }
+        }
+        if Navigation.panel == Panel.queue && Player.has-song: Label { height: 32px; text: "  Sedang diputar"; font-weight: 700; }
+        if Navigation.panel == Panel.queue && Player.has-song: CoverRow { track: Player.current; active: true; has-menu: true; }
+        if Navigation.panel == Panel.queue && Player.has-song: Label { height: 40px; text: "  Berikutnya di antrean"; font-weight: 700; }
+        if Navigation.panel == Panel.queue && Player.has-song: ListView {
+            vertical-stretch: 1;
+            for track in Player.queue: CoverRow { track: track; has-menu: true; clicked => { Player.play-uri(track.uri); } }
+        }
+    }
+}

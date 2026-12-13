@@ -1,0 +1,45 @@
+import { Theme } from "../theme.slint";
+
+export component Label inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    overflow: elide;
+    vertical-alignment: center;
+}
+
+// Sampul, atau ikon nada selama gambarnya belum ada.
+export component Cover inherits Rectangle {
+    in property <image> source;
+    if root.source.width == 0: Rectangle {
+        border-radius: 4px;
+        background: #1c1c1c;
+        Image {
+            source: @image-url("../icons/note.svg");
+            width: parent.width * 0.42;
+            height: self.width;
+            colorize: #5e5e5e;
+        }
+    }
+    if root.source.width > 0: Image { source: root.source; width: root.width; height: root.height; }
+}
+
+export component Avatar inherits Rectangle {
+    in property <string> initial;
+    in property <image> photo;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: root.photo.width > 0 ? transparent : root.initial == "" ? Theme.hover : #7358ff;
+    if root.photo.width > 0: Image { source: root.photo; width: root.width; height: root.height; }
+    if root.photo.width == 0 && root.initial != "": Label {
+        text: root.initial;
+        font-size: root.width * 0.45;
+        font-weight: 700;
+        horizontal-alignment: center;
+    }
+    if root.photo.width == 0 && root.initial == "": Image {
+        source: @image-url("../icons/user.svg");
+        width: root.width * 0.6;
+        height: self.width;
+        colorize: Theme.muted;
+    }
+}

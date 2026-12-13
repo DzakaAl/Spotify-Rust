@@ -1,0 +1,175 @@
+// Keadaan aplikasi yang diisi dari Rust, dikelompokkan menurut urusannya.
+
+// Dipakai juga untuk playlist: `artist` berisi keterangannya.
+export struct Track { title: string, artist: string, album: string, duration: string, uri: string, editable: bool, cover: image }
+
+export enum View { home, playlist, profile, search, settings, connect }
+export enum Panel { none, now, queue }
+export enum RepeatMode { off, all, one }
+export enum SetupStep { none, missing, key, starting, pairing, failed }
+export enum WindowAction { minimize, maximize, close }
+
+// Gambar dari tema sistem; kosong jika tombolnya digambar sendiri.
+export struct WindowButton { action: WindowAction, icon: image, hover: image, pressed: image }
+
+export global Player {
+    in property <Track> current;
+    in property <image> cover;
+    in property <color> tint: #262626;
+    in property <bool> has-song;
+    in property <bool> playing;
+    in property <float> progress;
+    in property <string> elapsed: "0:00";
+    in property <float> volume;
+    in property <bool> shuffle;
+    in property <RepeatMode> repeat;
+    in property <bool> can-next;
+    in property <bool> can-previous;
+    in property <bool> can-seek;
+    in property <bool> can-shuffle;
+    in property <bool> can-repeat;
+    in property <bool> liked;
+    in property <[Track]> queue;
+    in property <[Track]> cards;
+    callback toggle-play();
+    callback next();
+    callback previous();
+    callback toggle-shuffle();
+    callback cycle-repeat();
+    callback seek(float);
+    callback change-volume(float);
+    callback toggle-like();
+    callback play-uri(string);
+    callback add-to-queue(string);
+}
+
+export global Library {
+    // Terhubung ke Web API
+    in property <bool> ready;
+    in property <[Track]> playlists;
+    // Playlist milik pengguna, yang boleh diubah
+    in property <[Track]> own-playlists;
+    // Baris pertama selalu kosong: tempat kepala halaman, supaya ikut bergulir
+    in property <[Track]> tracks;
+    in property <string> status;
+    in property <string> search-text;
+    in property <image> header-cover;
+    in property <color> header-tint: #262626;
+    // Daftar yang dibuka adalah yang sedang diputar
+    in property <bool> playing;
+    in-out property <int> selected: 0;
+    callback open-selection();
+    // Mencari lagu atau memutar tautan; hasilnya apakah kotaknya perlu dikosongkan
+    callback search(string) -> bool;
+    callback play-track(int);
+    callback play-all();
+    // Membuat playlist; lagu kedua boleh kosong, atau langsung dimasukkan
+    callback create-playlist(string, string);
+    callback add-to-playlist(Track, string);
+    callback remove-from-playlist(string);
+}
+
+export global Account {
+    in property <string> name;
+    in property <string> initial;
+    in property <image> photo;
+    in property <image> photo-large;
+    in property <string> redirect-uri;
+    in property <bool> connecting;
+    in property <string> error;
+    callback connect(string);
+    callback cancel();
+    callback disconnect();
+}
+
+export global Settings {
+    in-out property <bool> library-collapsed: false;
+    in-out property <float> start-volume: 0.4;
+    // 200 MB, 500 MB, atau 1 GB
+    in-out property <int> cache-limit: 0;
+}
+
+export global Setup {
+    in property <SetupStep> step: SetupStep.starting;
+    // Lokasi program atau pesan kegagalan
+    in property <string> detail;
+    callback submit-key(string);
+    callback retry();
+    callback change-key();
+}
+
+export global Shell {
+    in property <string> version;
+    in-out property <string> notice;
+    // Bilah judul digambar aplikasi; jika tidak, sistem yang menggambarnya
+    in property <bool> custom-frame;
+    in property <[WindowButton]> left-buttons;
+    in property <[WindowButton]> right-buttons;
+    // Ruang untuk tombol bawaan macOS di kiri atas
+    in property <length> native-inset;
+    callback window-action(WindowAction);
+    callback open-page(string);
+}
+
+export global Navigation {
+    in-out property <View> view: View.home;
+    in-out property <Panel> panel: Panel.now;
+    in-out property <length> scroll: 0px;
+    // Di jendela sempit, panel menutupi halaman dan hanya muncul jika diminta
+    in-out property <bool> narrow;
+    in-out property <bool> overlay;
+    out property <Panel> shown-panel: self.narrow && !self.overlay ? Panel.none : self.panel;
+
+    public function open(view: View) {
+        self.view = view;
+        self.scroll = 0px;
+        self.overlay = false;
+    }
+    public function open-playlist(row: int) {
+        Library.selected = row;
+        self.open(View.playlist);
+        Library.open-selection();
+    }
+    public function open-profile() {
+        self.open(View.profile);
+        Library.open-selection();
+    }
+    public function toggle(panel: Panel) {
+        if self.shown-panel == panel {
+            self.close-panel();
+        } else {
+            self.panel = panel;
+            self.overlay = true;
+        }
+    }
+    public function close-panel() {
+        if !self.narrow {
+            self.panel = Panel.none;
+        }
+        self.overlay = false;
+    }
+}
+
+// Menu lagu dan dialog di atas semua halaman
+export enum OverlayKind { none, menu, picker, create }
+export global Overlay {
+    in-out property <OverlayKind> kind;
+    in-out property <Track> track;
+    in-out property <length> x;
+    in-out property <length> y;
+
+    public function open-menu(track: Track, x: length, y: length) {
+        self.track = track;
+        self.x = x;
+        self.y = y;
+        self.kind = OverlayKind.menu;
+    }
+    // Tanpa lagu: hanya membuat playlist kosong
+    public function create-empty() {
+        self.track = { };
+        self.kind = OverlayKind.create;
+    }
+    public function close() {
+        self.kind = OverlayKind.none;
+    }
+}

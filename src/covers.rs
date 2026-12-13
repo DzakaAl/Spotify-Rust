@@ -21,9 +21,7 @@ pub struct Key {
 
 /// Hanya CDN gambar Spotify yang boleh diunduh.
 fn allowed(url: &str) -> bool {
-    let host = url
-        .strip_prefix("https://")
-        .and_then(|rest| rest.split('/').next());
+    let host = url.strip_prefix("https://").and_then(|rest| rest.split('/').next());
     host.is_some_and(|host| host.ends_with(".scdn.co") || host.ends_with(".spotifycdn.com"))
 }
 
@@ -104,11 +102,7 @@ fn loaded(key: Key, pixels: Pixels) {
 
 fn load(agent: &ureq::Agent, key: &Key) -> Result<Pixels, Box<dyn std::error::Error>> {
     let mut response = agent.get(&key.url).call()?;
-    let bytes = response
-        .body_mut()
-        .with_config()
-        .limit(2 * 1024 * 1024)
-        .read_to_vec()?;
+    let bytes = response.body_mut().with_config().limit(2 * 1024 * 1024).read_to_vec()?;
     let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)?;
     let filter = image::imageops::FilterType::Triangle;
     let image = if key.circle {
@@ -138,6 +132,50 @@ fn round_by(pixels: &mut Pixels, radius: f32) {
         let distance = edge(i % size).hypot(edge(i / size));
         pixel.a = ((radius - distance + 0.5).clamp(0.0, 1.0) * 255.0) as u8;
     }
+}
+
+/// Warna utama sampul: rata-rata yang condong ke warna pekat, dengan terang dibatasi
+/// supaya teks putih tetap terbaca.
+pub fn tint(pixels: &Pixels) -> slint::Color {
+    let mut sum = [0.0f32; 3];
+    let mut total = 0.0;
+    for pixel in pixels.as_slice() {
+        let color = [pixel.r, pixel.g, pixel.b].map(f32::from);
+        let (high, low) =
+            (color.into_iter().fold(0.0, f32::max), color.into_iter().fold(255.0, f32::min));
+        let weight = 1.0 + (high - low) / 16.0;
+        total += weight;
+        sum.iter_mut().zip(color).for_each(|(sum, value)| *sum += value * weight);
+    }
+    let [r, g, b] = sum.map(|value| value / total.max(1.0));
+    let light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let scale = (light.clamp(28.0, 70.0) / light.max(1.0)).min(4.0);
+    let [r, g, b] = [r, g, b].map(|value| (value * scale).min(255.0) as u8);
+    slint::Color::from_rgb_u8(r, g, b)
+}
+
+/// Sampul Lagu yang Disukai: gradasi ungu dengan hati putih.
+pub fn liked(size: u32) -> Pixels {
+    let mut pixels = Pixels::new(size, size);
+    let side = size as f32;
+    for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let (column, row) = ((i as u32 % size) as f32 + 0.5, (i as u32 / size) as f32 + 0.5);
+        let at = (column + row) / (2.0 * side);
+        let mix = |from: f32, to: f32| from + (to - from) * at;
+        let back = [mix(69.0, 196.0), mix(10.0, 239.0), mix(245.0, 217.0)];
+        // Kurva hati (x² + y² - 1)³ - x²y³ < 0, diperiksa di 16 titik supaya tepinya halus.
+        let inside = (0..16).filter(|sample| {
+            let offset = |step: usize| step as f32 / 4.0 - 0.375;
+            let x = ((column + offset(sample % 4)) / side - 0.5) * 5.6;
+            let y = (0.52 - (row + offset(sample / 4)) / side) * 5.6;
+            (x * x + y * y - 1.0).powi(3) < x * x * y.powi(3)
+        });
+        let edge = inside.count() as f32 / 16.0;
+        let [r, g, b] = back.map(|value| (value + (255.0 - value) * edge) as u8);
+        *pixel = Rgba8Pixel::new(r, g, b, 255);
+    }
+    round(&mut pixels);
+    pixels
 }
 
 #[cfg(test)]

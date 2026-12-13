@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Web API tiruan dengan data buatan. Mencetak alamatnya, lalu melayani sampai dihentikan."""
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+liked, expired_once, created = set(), [], []
+
+
+def track(n, title="Lagu nomor"):
+    return {"uri": f"spotify:track:{n:022}", "name": f"{title} {n}", "duration_ms": 150000 + n * 1000,
+            "artists": [{"name": f"Artis {n % 9}"}], "album": {"name": f"Album {n % 12}", "images": []}}
+
+
+def page(total, query, make):
+    offset, limit = int(query.get("offset", 0)), int(query["limit"])
+    items = [make(n) for n in range(offset + 1, min(offset + limit, total) + 1)]
+    return {"items": items, "total": total, "next": "ada" if offset + limit < total else None}
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def reply(self, body, code=200):
+        data = b"" if body is None else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def serve(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length).decode()
+        url = urlsplit(self.path)
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        path = url.path.removeprefix("/v1")
+        if path == "/api/token":
+            form = parse_qs(body)
+            ok = form["grant_type"] == ["refresh_token"] or {"code", "code_verifier", "redirect_uri"} <= form.keys()
+            token = {"access_token": "akses", "refresh_token": "segar", "expires_in": 3600}
+            return self.reply(token if ok else {}, 200 if ok else 400)
+        # Permintaan pertama ditolak sekali untuk menguji pembaruan token.
+        if self.headers.get("Authorization") != "Bearer akses" or not expired_once:
+            expired_once.append(1)
+            return self.reply({}, 401)
+        if path == "/me":
+            return self.reply({"display_name": "Pengguna Uji", "id": "uji", "images": []})
+        if path == "/me/playlists" and self.command == "POST":
+            uri = f"spotify:playlist:baru{len(created):018}"
+            created.insert(0, {"uri": uri, "name": json.loads(body)["name"], "images": [], "owner": {"id": "uji"}, "songs": []})
+            return self.reply(created[0], 201)
+        for entry in created:
+            if path == f"/playlists/{entry['uri'].split(':')[2]}/items":
+                change = json.loads(body) if body else {}
+                if self.command == "POST":
+                    entry["songs"] += change["uris"]
+                elif self.command == "DELETE":
+                    gone = [item["uri"] for item in change["items"]]
+                    entry["songs"] = [uri for uri in entry["songs"] if uri not in gone]
+                else:
+                    return self.reply({"items": [{"item": track(1)} for _ in entry["songs"]], "next": None})
+                return self.reply({"snapshot_id": "a"})
+        if path == "/me/playlists":
+            offset = int(query["offset"])
+            result = page(60, query, lambda n: {
+                "uri": f"spotify:playlist:{n:022}", "name": f"Playlist {n}", "images": [],
+                "owner": {"id": "uji" if n % 2 else "lain"}, "items": {"total": 120}})
+            result["items"] = (created if offset == 0 else []) + result["items"]
+            return self.reply(result)
+        if path in ("/me/tracks", "/me/top/tracks"):
+            return self.reply(page(120, query, lambda n: {"track": track(n)} if path == "/me/tracks" else track(n)))
+        if path.startswith("/playlists/"):
+            if "terkunci" in path:
+                return self.reply({}, 404)
+            return self.reply(page(120, query, lambda n: {"item": track(n)}))
+        if path == "/search":
+            return self.reply({"tracks": page(40, query, lambda n: track(n, query["q"]))})
+        if path == "/me/library/contains":
+            return self.reply([query["uris"] in liked])
+        if path == "/me/library":
+            (liked.add if self.command == "PUT" else liked.discard)(query["uris"])
+            return self.reply(None)
+        if path == "/me/player/devices":
+            return self.reply({"devices": []})
+        self.reply({}, 404)
+
+    do_GET = do_POST = do_PUT = do_DELETE = serve
+
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+print(f"http://127.0.0.1:{server.server_port}", flush=True)
+server.serve_forever()

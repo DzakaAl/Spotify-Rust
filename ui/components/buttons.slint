@@ -1,0 +1,92 @@
+import { Theme } from "../theme.slint";
+import { Label } from "basics.slint";
+
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active;
+    // Berwarna aksen tanpa titik penanda
+    in property <bool> colored;
+    in property <bool> enabled: true;
+    in property <length> icon-size: 16px;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked <=> touch.clicked;
+    width: 32px;
+    height: 32px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: self.enabled ? pointer : default; }
+    Image {
+        source: root.icon;
+        width: root.icon-size;
+        height: self.width;
+        opacity: root.enabled ? 1 : 0.35;
+        colorize: root.active || root.colored ? Theme.accent : touch.has-hover ? Theme.text : Theme.muted;
+    }
+    // Titik penanda aktif, seperti di Spotify
+    if root.active: Rectangle { y: root.height - 4px; width: 4px; height: 4px; border-radius: 2px; background: Theme.accent; }
+}
+
+export component PlayButton inherits Rectangle {
+    in property <bool> playing;
+    in property <color> fill: Theme.text;
+    callback clicked <=> touch.clicked;
+    height: self.width;
+    accessible-role: button;
+    accessible-label: root.playing ? "Jeda" : "Putar";
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; }
+    Rectangle {
+        width: root.width * (touch.has-hover && !touch.pressed ? 1 : 0.96);
+        height: self.width;
+        border-radius: self.width / 2;
+        background: touch.pressed ? root.fill.darker(20%) : touch.has-hover ? root.fill.brighter(8%) : root.fill;
+        Image {
+            source: root.playing ? @image-url("../icons/pause.svg") : @image-url("../icons/play.svg");
+            width: root.width * 0.46;
+            height: self.width;
+            colorize: #000000;
+        }
+    }
+}
+
+export component TextButton inherits Rectangle {
+    in property <string> text;
+    // Garis tepi saja, untuk tindakan yang bukan utama
+    in property <bool> outline;
+    callback clicked <=> touch.clicked;
+    height: 32px;
+    border-radius: 16px;
+    border-width: root.outline ? 1px : 0px;
+    border-color: touch.has-hover ? Theme.text : #7c7c7c;
+    background: root.outline ? transparent : touch.has-hover ? Theme.text : #f0f0f0;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Label {
+            text: root.text;
+            color: root.outline ? Theme.text : #000000;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component MenuRow inherits Rectangle {
+    in property <string> text;
+    callback clicked <=> touch.clicked;
+    height: 40px;
+    border-radius: 2px;
+    background: touch.has-hover ? #333333 : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; }
+    Label { x: 12px; text: root.text; }
+}

@@ -15,6 +15,8 @@ pub struct Song {
     /// Alamat sampul 64 px dan 300 px.
     pub small: String,
     pub medium: String,
+    /// Playlist milik pengguna, yang isinya boleh diubah.
+    pub editable: bool,
 }
 
 impl Song {
@@ -28,10 +30,7 @@ impl Song {
         let cover = |size: &str| {
             let covers = info["visual_identity"]["cover"].as_array();
             let found = covers.and_then(|all| all.iter().find(|cover| cover["size"] == size));
-            found
-                .and_then(|cover| cover["url"].as_str())
-                .unwrap_or_default()
-                .to_owned()
+            found.and_then(|cover| cover["url"].as_str()).unwrap_or_default().to_owned()
         };
         let creators = info["creators"].as_array().into_iter().flatten();
         let artists: Vec<String> = creators.map(|creator| name(&creator["entity"])).collect();
@@ -43,6 +42,7 @@ impl Song {
             duration_ms: info["playback"]["duration_ms"].as_u64().unwrap_or(0),
             small: cover("small"),
             medium: cover("default"),
+            editable: false,
         })
     }
 }
@@ -150,9 +150,7 @@ impl Player {
                     return vec![self.ask_queue()];
                 }
                 let upcoming = event["upcoming"].as_array().into_iter().flatten();
-                self.queue = upcoming
-                    .filter_map(|e| Song::from_entity(&e["item"]))
-                    .collect();
+                self.queue = upcoming.filter_map(|e| Song::from_entity(&e["item"])).collect();
             }
             _ => {}
         }
@@ -215,28 +213,17 @@ impl Player {
 
     /// Menjadikan Soloist perangkat aktif jika belum.
     fn activated(&self, command: Value) -> Vec<Value> {
-        if self.active {
-            vec![command]
-        } else {
-            vec![self::command("activate"), command]
-        }
+        if self.active { vec![command] } else { vec![self::command("activate"), command] }
     }
 
     pub fn play(&mut self, uri: &str) -> Vec<Value> {
-        self.request = Some(Request {
-            uri: uri.to_owned(),
-            started: None,
-        });
+        self.request = Some(Request { uri: uri.to_owned(), started: None });
         self.activated(json!({"type": "command", "command": "play", "uri": uri}))
     }
 
     pub fn toggle_play(&mut self) -> Vec<Value> {
         self.request = None;
-        if self.playing {
-            vec![command("pause")]
-        } else {
-            self.activated(command("play"))
-        }
+        if self.playing { vec![command("pause")] } else { self.activated(command("play")) }
     }
 
     pub fn next(&mut self) -> Vec<Value> {
@@ -262,6 +249,10 @@ impl Player {
         vec![json!({"type": "command", "command": "set_volume", "volume": volume})]
     }
 
+    pub fn add_to_queue(&self, uri: &str) -> Vec<Value> {
+        vec![json!({"type": "command", "command": "add_to_queue", "uri": uri})]
+    }
+
     pub fn toggle_shuffle(&self) -> Vec<Value> {
         vec![toggle("set_shuffle", !self.shuffle)]
     }
@@ -270,22 +261,13 @@ impl Player {
     pub fn cycle_repeat(&self) -> Vec<Value> {
         match self.repeat {
             Repeat::Off => {
-                vec![
-                    toggle("set_repeat_track", false),
-                    toggle("set_repeat_context", true),
-                ]
+                vec![toggle("set_repeat_track", false), toggle("set_repeat_context", true)]
             }
             Repeat::Context => {
-                vec![
-                    toggle("set_repeat_context", false),
-                    toggle("set_repeat_track", true),
-                ]
+                vec![toggle("set_repeat_context", false), toggle("set_repeat_track", true)]
             }
             Repeat::Track => {
-                vec![
-                    toggle("set_repeat_track", false),
-                    toggle("set_repeat_context", false),
-                ]
+                vec![toggle("set_repeat_track", false), toggle("set_repeat_context", false)]
             }
         }
     }
@@ -298,12 +280,8 @@ pub fn parse_link(input: &str) -> Option<String> {
         Some(rest) => rest.replace(':', "/"),
         None => input.split_once("open.spotify.com/")?.1.to_owned(),
     };
-    let mut parts = path
-        .split(['/', '?', '#'])
-        .skip_while(|part| part.starts_with("intl-"));
-    let kind = parts
-        .next()
-        .filter(|kind| matches!(*kind, "track" | "album" | "playlist"))?;
+    let mut parts = path.split(['/', '?', '#']).skip_while(|part| part.starts_with("intl-"));
+    let kind = parts.next().filter(|kind| matches!(*kind, "track" | "album" | "playlist"))?;
     let id = parts.next()?;
     let valid = id.len() == 22 && id.bytes().all(|byte| byte.is_ascii_alphanumeric());
     valid.then(|| format!("spotify:{kind}:{id}"))
@@ -320,10 +298,7 @@ mod tests {
     }
 
     fn plays(commands: &[Value]) -> usize {
-        commands
-            .iter()
-            .filter(|command| command["command"] == "play")
-            .count()
+        commands.iter().filter(|command| command["command"] == "play").count()
     }
 
     #[test]
@@ -338,12 +313,7 @@ mod tests {
                 assert_eq!(parse_link(&link).as_deref(), Some(uri.as_str()));
             }
         }
-        for link in [
-            "",
-            "halo",
-            "spotify:track:pendek",
-            "https://example.com/track/x",
-        ] {
+        for link in ["", "halo", "spotify:track:pendek", "https://example.com/track/x"] {
             assert_eq!(parse_link(link), None);
         }
         assert_eq!(parse_link(&format!("spotify:episode:{ID}")), None);
@@ -373,17 +343,11 @@ mod tests {
     #[test]
     fn posisi_maju_hanya_saat_memutar() {
         let mut player = Player {
-            song: Some(Song {
-                duration_ms: 10_000,
-                ..Song::default()
-            }),
+            song: Some(Song { duration_ms: 10_000, ..Song::default() }),
             ..Player::default()
         };
         let position = json!({"position_ms": 1000, "timestamp_ms": 5000, "speed": 1.0});
-        player.handle(
-            &json!({"type": "position_sync", "position": position}),
-            5000,
-        );
+        player.handle(&json!({"type": "position_sync", "position": position}), 5000);
         assert_eq!(player.position_ms(7000), 1000);
         player.handle(&status("playing"), 5000);
         assert_eq!(player.position_ms(7000), 3000);

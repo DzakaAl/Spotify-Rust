@@ -1,0 +1,50 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Library, Navigation, Overlay, Settings, View } from "../state.slint";
+import { Label } from "../components/basics.slint";
+import { IconButton } from "../components/buttons.slint";
+import { CoverRow } from "../components/tracks.slint";
+
+export component LibraryPanel inherits Rectangle {
+    in property <bool> collapsed;
+    // Jendela terlalu sempit untuk dilebarkan
+    in property <bool> locked;
+    border-radius: Theme.radius;
+    background: Theme.panel;
+    VerticalLayout {
+        padding: 8px;
+        padding-left: root.collapsed ? 4px : 8px;
+        padding-right: root.collapsed ? 4px : 8px;
+        HorizontalLayout {
+            height: 48px;
+            padding-left: root.collapsed ? 0 : 8px;
+            padding-right: root.collapsed ? 0 : 4px;
+            spacing: 8px;
+            if !root.collapsed: Label { text: "Koleksi Kamu"; font-size: 16px; font-weight: 700; horizontal-stretch: 1; }
+            if !root.collapsed: VerticalLayout {
+                alignment: center;
+                IconButton { icon: @image-url("../icons/plus.svg"); label: "Buat playlist"; clicked => { Overlay.create-empty(); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    alignment: center;
+                    if root.locked: Image { source: @image-url("../icons/library.svg"); width: 24px; height: 24px; colorize: Theme.muted; }
+                    if !root.locked: IconButton {
+                        icon: root.collapsed ? @image-url("../icons/panel-left-open.svg") : @image-url("../icons/panel-left.svg");
+                        label: root.collapsed ? "Lebarkan koleksi" : "Ciutkan koleksi";
+                        clicked => { Settings.library-collapsed = !Settings.library-collapsed; }
+                    }
+                }
+            }
+        }
+        ListView {
+            for playlist[i] in Library.playlists: CoverRow {
+                track: playlist;
+                collapsed: root.collapsed;
+                selected: Navigation.view == View.playlist && i == Library.selected;
+                clicked => { Navigation.open-playlist(i); }
+            }
+        }
+    }
+}

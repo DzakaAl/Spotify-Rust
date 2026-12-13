@@ -1,0 +1,76 @@
+import { Theme } from "../theme.slint";
+import { Library, Navigation, Player, View } from "../state.slint";
+import { Label } from "../components/basics.slint";
+import { TextButton } from "../components/buttons.slint";
+import { Card, Tile } from "../components/tracks.slint";
+
+export component HomePage inherits Flickable {
+    property <length> inner: root.width - 48px;
+    property <int> tile-columns: root.width >= 900px ? 4 : root.width >= 680px ? 3 : root.width >= 380px ? 2 : 1;
+    property <length> tile-width: (root.inner + 8px) / root.tile-columns;
+    property <int> tile-count: min(8, Library.playlists.length);
+    property <length> top-height: Library.ready ? ceil(root.tile-count / root.tile-columns) * 56px : 88px;
+    property <length> cards-top: 92px + root.top-height;
+    // Kartu melebar supaya satu baris selalu penuh
+    property <int> card-columns: clamp(floor(root.inner / 160px), 1, 8);
+    property <length> card-width: (root.inner + 24px) / root.card-columns;
+    content-width: self.width;
+    content-height: root.cards-top + (Player.cards.length > 0 ? 48px + root.card-width + 64px : 0px);
+
+    Rectangle {
+        y: 0;
+        height: 280px;
+        background: @linear-gradient(180deg, Player.tint.mix(Theme.panel, 50%) 0%, Theme.panel 100%);
+    }
+    Label { x: 24px; y: 20px; text: "Selamat datang"; font-size: 32px; font-weight: 800; }
+
+    if Library.ready: Rectangle {
+        x: 24px;
+        y: 76px;
+        width: root.inner;
+        height: root.top-height;
+        for playlist[i] in Library.playlists: Rectangle {
+            visible: i < root.tile-count;
+            x: mod(i, root.tile-columns) * root.tile-width;
+            y: floor(i / root.tile-columns) * 56px;
+            width: root.tile-width - 8px;
+            height: 48px;
+            if i < root.tile-count: Tile { track: playlist; clicked => { Navigation.open-playlist(i); } }
+        }
+    }
+
+    if !Library.ready: Rectangle {
+        x: 24px;
+        y: 76px;
+        width: root.inner;
+        height: 72px;
+        border-radius: Theme.radius;
+        background: Theme.raised;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Label { text: "Tampilkan koleksimu"; font-size: 16px; font-weight: 700; }
+                Label { text: "Hubungkan akun untuk playlist, pencarian, dan profil"; color: Theme.muted; }
+            }
+            VerticalLayout {
+                alignment: center;
+                TextButton { text: "Hubungkan"; clicked => { Navigation.open(View.connect); } }
+            }
+        }
+    }
+
+    if Player.cards.length > 0: Label { x: 24px; y: root.cards-top; text: "Dari antreanmu"; font-size: 24px; font-weight: 800; }
+    for card[i] in Player.cards: Rectangle {
+        visible: i < root.card-columns;
+        x: 12px + i * root.card-width;
+        y: root.cards-top + 40px;
+        width: root.card-width;
+        height: root.card-width + 52px;
+        if i < root.card-columns: Card { width: parent.width; track: card; clicked => { Player.play-uri(card.uri); } }
+    }
+}

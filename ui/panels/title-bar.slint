@@ -1,0 +1,138 @@
+import { Theme } from "../theme.slint";
+import { Account, Library, Navigation, Overlay, Setup, SetupStep, Shell, View, WindowAction } from "../state.slint";
+import { Label, Avatar } from "../components/basics.slint";
+import { IconButton, MenuRow } from "../components/buttons.slint";
+import { WindowControls } from "../components/window-controls.slint";
+
+// Bilah atas sekaligus bilah judul: bisa digeser dan diklik dua kali untuk membesarkan.
+export component TitleBar inherits Rectangle {
+    in property <bool> maximized;
+    in property <bool> simple;
+    property <length> left-edge: 16px + Shell.native-inset
+        + (Shell.left-buttons.length > 0 ? left-controls.preferred-width + 16px : 0px);
+    property <length> right-edge: 12px
+        + (Shell.right-buttons.length > 0 ? right-controls.preferred-width + 12px : 0px);
+    property <bool> show-logo: root.width >= 720px;
+    // Pencarian tetap di tengah selama tidak menabrak logo atau tombol jendela
+    property <length> side: max(root.left-edge + 124px, root.right-edge + 64px);
+    property <length> search-width: root.show-logo ? min(530px, root.width - 2 * root.side)
+        : root.width - root.left-edge - root.right-edge - 60px;
+    height: 64px;
+
+    WindowMoveArea {
+        TouchArea { double-clicked => { Shell.window-action(WindowAction.maximize); } }
+    }
+
+    left-controls := WindowControls {
+        x: 14px;
+        width: self.preferred-width;
+        height: parent.height;
+        buttons: Shell.left-buttons;
+        maximized: root.maximized;
+    }
+    right-controls := WindowControls {
+        x: root.width - self.width - 14px;
+        width: self.preferred-width;
+        height: parent.height;
+        buttons: Shell.right-buttons;
+        maximized: root.maximized;
+    }
+
+    // Logo resmi sebagai sumber konten; jangan diwarnai ulang, dipotong, atau ditutupi.
+    if root.show-logo || root.simple: Image {
+        x: root.left-edge;
+        width: 102px;
+        height: 28px;
+        source: @image-url("../../assets/spotify-logo.svg");
+        accessible-role: image;
+        accessible-label: "Spotify";
+    }
+
+    if !root.simple: HorizontalLayout {
+        x: root.show-logo ? (root.width - root.search-width) / 2 : root.left-edge;
+        width: root.search-width;
+        height: parent.height;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 8px;
+        Rectangle {
+            width: 48px;
+            border-radius: 24px;
+            background: home.hovered ? Theme.hover : Theme.raised;
+            home := IconButton {
+                width: 48px;
+                height: 48px;
+                icon: Navigation.view == View.home ? @image-url("../icons/home-filled.svg") : @image-url("../icons/home.svg");
+                icon-size: 24px;
+                label: "Beranda";
+                clicked => { Navigation.open(View.home); }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 24px;
+            background: search.has-focus || area.has-hover ? Theme.hover : Theme.raised;
+            border-width: search.has-focus ? 2px : area.has-hover ? 1px : 0px;
+            border-color: search.has-focus ? Theme.text : #535353;
+            area := TouchArea { mouse-cursor: text; clicked => { search.focus(); } }
+            Image {
+                x: 12px;
+                source: @image-url("../icons/search.svg");
+                width: 24px;
+                height: 24px;
+                colorize: search.has-focus || area.has-hover ? Theme.text : Theme.muted;
+            }
+            search := TextInput {
+                x: 46px;
+                width: parent.width - 62px;
+                color: Theme.text;
+                font-size: 16px;
+                vertical-alignment: center;
+                single-line: true;
+                accessible-label: "Cari lagu atau tautan";
+                accepted => {
+                    if Library.search(self.text) {
+                        self.text = "";
+                    }
+                }
+            }
+            if search.text == "": Label {
+                x: 46px;
+                width: parent.width - 62px;
+                text: Library.ready ? "Apa yang ingin kamu putar?" : "Tempel tautan lagu, album, atau playlist";
+                font-size: 16px;
+                color: Theme.muted;
+            }
+        }
+    }
+
+    if !root.simple: Rectangle {
+        x: root.width - root.right-edge - self.width;
+        width: 48px;
+        height: 48px;
+        border-radius: 24px;
+        background: account.has-hover ? Theme.hover : Theme.raised;
+        accessible-role: button;
+        accessible-label: "Akun " + Account.name;
+        accessible-action-default => { menu.show(); }
+        account := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+        Avatar { width: 32px; initial: Account.initial; photo: Account.photo; }
+    }
+    menu := PopupWindow {
+        x: root.width - root.right-edge - self.width;
+        y: 60px;
+        width: 220px;
+        height: Library.ready ? 168px : 88px;
+        Rectangle {
+            border-radius: 4px;
+            background: Theme.popup;
+            VerticalLayout {
+                padding: 4px;
+                MenuRow { text: "Akun Spotify"; clicked => { Shell.open-page("account"); } }
+                if Library.ready: MenuRow { text: "Buat playlist"; clicked => { Overlay.create-empty(); } }
+                if Library.ready: MenuRow { text: "Profil"; clicked => { Navigation.open-profile(); } }
+                MenuRow { text: "Pengaturan"; clicked => { Navigation.open(View.settings); } }
+            }
+        }
+    }
+}

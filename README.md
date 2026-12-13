@@ -1,79 +1,104 @@
+<div align="center">
+
+<img src="assets/icon.svg" width="88" alt="">
+
 # Spotify Rust
 
-Klien Spotify desktop ringan dengan Rust untuk Linux, macOS, dan Windows. Audio diputar oleh [Spotify Soloist](https://developer.spotify.com/documentation/soloist); pencarian dan library memakai Spotify Web API.
+Klien Spotify desktop yang ringan untuk Linux, macOS, dan Windows.
 
-Status: pemutar, koleksi, pencarian, dan profil sudah jalan (tahap 4). Untuk pemakaian pribadi. Proyek ini tidak berafiliasi dengan Spotify.
+[![Liftoff](https://github.com/DzakaAl/Spotify-Rust/actions/workflows/liftoff.yml/badge.svg)](https://github.com/DzakaAl/Spotify-Rust/actions/workflows/liftoff.yml)
+
+<img src="docs/screenshot.png" width="860" alt="Halaman playlist dengan koleksi di kiri dan panel Sedang diputar di kanan">
+
+</div>
+
+Musik diputar oleh [Spotify Soloist](https://developer.spotify.com/documentation/soloist), pemutar resmi dari Spotify. Antarmukanya ditulis dengan Rust dan [Slint](https://slint.dev), tanpa mesin browser.
+
+## Fitur
+
+- Putar, jeda, lompat, geser posisi, volume, acak, dan ulangi
+- Playlist, Lagu yang Disukai, pencarian lagu, dan profil
+- Membuat playlist, serta menambah dan menghapus lagu (klik kanan pada lagu)
+- Antrean yang terisi otomatis, termasuk saat memutar satu lagu
+- Tata letak yang menyesuaikan lebar jendela
+- Bilah judul yang mengikuti sistem, termasuk tombol dari tema GNOME
+- Kunci dan login tersimpan di penyimpanan kunci sistem
+- Sekitar 80 MB RAM untuk semua proses saat memutar musik di Linux (versi 0.1)
 
 ## Memasang
 
-Unduh dari halaman [Releases](https://github.com/DzakaAl/Spotify-Rust/releases):
+Unduh dari [Releases](https://github.com/DzakaAl/Spotify-Rust/releases/latest):
 
-| Sistem | Berkas | Cara |
+| Sistem | Berkas | Cara memasang |
 |---|---|---|
-| Ubuntu/Debian (x64) | `...-linux-amd64.deb` | Klik dua kali, atau `sudo apt install ./namaberkas.deb` |
-| macOS (Apple Silicon) | `...-macos-arm64.dmg` | Buka, lalu seret ke Applications |
-| Windows (x64) | `...-windows-x64-setup.exe` | Klik dua kali |
+| Ubuntu, Debian (x64) | `linux-amd64.deb` | `sudo apt install ./namaberkas.deb` |
+| macOS (Apple Silicon) | `macos-arm64.dmg` | Buka, lalu seret ke Applications |
+| Windows (x64) | `windows-x64-setup.exe` | Klik dua kali |
 
-Installer belum ditandatangani, jadi macOS dan Windows menampilkan peringatan saat pertama dibuka. Di macOS, izinkan lewat System Settings → Privacy & Security → Open Anyway.
+Installer belum ditandatangani, jadi macOS dan Windows menampilkan peringatan saat pertama dibuka. Di macOS, izinkan lewat **System Settings → Privacy & Security → Open Anyway**.
 
-## Menjalankan
+## Penyiapan pertama
 
-Butuh Spotify Premium. Rust hanya perlu jika menjalankan dari kode sumber.
+Butuh akun Spotify Premium.
 
-1. Unduh Soloist dari [halaman resmi](https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates), lalu taruh programnya di `~/.local/share/spotify-rust/bin/soloist` (Linux). Di macOS dan Windows, aplikasi menampilkan lokasinya.
-2. Buka aplikasinya (atau `cargo run --release`), lalu ikuti petunjuk di layar: masukkan kunci Soloist dan pilih perangkat **Spotify Rust** dari aplikasi Spotify. Keduanya cukup sekali.
-3. Di beranda, pilih **Hubungkan** dan ikuti langkahnya untuk memunculkan playlist, pencarian, dan profil. Butuh Client ID dari [dashboard Spotify](https://developer.spotify.com/dashboard) dengan Redirect URI `http://127.0.0.1:8000/callback`; Client Secret tidak dipakai.
-4. Cari lagu di kotak atas, atau tempel tautan lagu, album, atau playlist.
+1. **Soloist.** Unduh dari [halaman resmi](https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates), lalu taruh di folder yang ditunjukkan aplikasi. Di Linux: `~/.local/share/spotify-rust/bin/soloist`.
+2. **Kunci Soloist.** Buat di [dashboard Soloist](https://developer.spotify.com/dashboard/soloist), lalu tempel di aplikasi.
+3. **Pairing.** Dari aplikasi Spotify di jaringan yang sama, pilih perangkat **Spotify Rust**.
+4. **Koleksi (opsional).** Tekan **Hubungkan** di beranda untuk memunculkan playlist, pencarian, dan profil. Langkahnya ada di layar.
 
-## Rilis otomatis
+## Mengembangkan
 
-Setiap push ke `main` yang mengubah aplikasi menerbitkan versi baru. Nomornya mengikuti jenis commit:
+Butuh Rust 1.88 atau lebih baru.
+
+```sh
+cargo run --release       # menjalankan aplikasi
+scripts/test.sh           # semua tes, dengan Soloist dan Web API tiruan
+scripts/measure-ram.sh    # RAM aplikasi yang sedang berjalan (Linux)
+```
+
+Mencoba tampilan tanpa akun, dengan lagu buatan:
+
+```sh
+SPOTIFY_RUST_DATA=/tmp/spotify-rust UJI_KUNCI=uji TIRUAN_MODE=memutar \
+    SOLOIST_BIN=tests/fake_soloist.py cargo run
+```
+
+### Struktur
+
+```
+assets/      logo dan ikon aplikasi
+docs/        rancangan dan hasil pengukuran
+packaging/   installer untuk Linux, macOS, dan Windows
+scripts/     tes, pengukuran RAM, dan nomor versi
+src/         kode Rust
+  app.rs       penghubung UI, Soloist, dan Web API
+  player.rs    status pemutar
+  soloist.rs   proses Soloist dan API lokalnya
+  titlebar.rs  bilah judul tiap sistem
+  web/         login dan Web API
+tests/       Soloist dan Web API tiruan
+ui/          antarmuka Slint
+  components/  tombol, baris lagu, dan masukan
+  overlays/    menu lagu dan dialog playlist
+  pages/       beranda, daftar lagu, pengaturan, dan penyiapan
+  panels/      bilah atas, koleksi, panel kanan, dan pemutar
+```
+
+Alasan di balik keputusannya ada di [docs/design.md](docs/design.md).
+
+### Rilis
+
+Push ke `main` yang mengubah aplikasi otomatis menerbitkan versi baru. Nomornya mengikuti jenis commit:
 
 | Commit | Contoh kenaikan |
 |---|---|
 | `feat(x): ...` | 0.1.0 → 0.2.0 |
 | `fix`, `perf`, `refactor`, `style(x): ...` | 0.2.0 → 0.2.1 |
-| `feat(x)!: ...` (dengan tanda seru) | 0.2.1 → 1.0.0 → 2.0.0 |
+| `feat(x)!: ...` | 0.2.1 → 1.0.0 |
 | `docs`, `chore`, `test`, `ci(x): ...` | tidak rilis |
 
-Versi juga bisa dinaikkan manual dari tab Actions → Liftoff 🚀 → Run workflow.
+Versi juga bisa dinaikkan manual lewat **Actions → Liftoff 🚀 → Run workflow**.
 
-## Mengembangkan
+## Catatan
 
-- `alat/uji.sh`: semua tes, termasuk alur putar dan login dengan Soloist dan Web API tiruan.
-- `alat/ukur.sh`: mengukur RAM aplikasi dan Soloist yang sedang berjalan (Linux).
-- Mencoba UI tanpa akun, dengan lagu buatan:
-
-  ```sh
-  SPOTIFY_RUST_DATA=/tmp/uji-spotify UJI_KUNCI=uji TIRUAN_MODE=memutar \
-      SOLOIST_BIN=alat/soloist-tiruan.py cargo run
-  ```
-
-Logo di `ui/` berasal dari [panduan desain Spotify](https://developer.spotify.com/documentation/design) dan milik Spotify.
-
-## Rencana
-
-1. Uji kelayakan: pairing, satu lagu, autoplay, antrean, RAM/CPU.
-2. Penyiapan, tutorial, penyimpanan aman, dan pengelola Soloist.
-3. Pemutar dan panel antrean.
-4. Pencarian, library, dan playlist.
-5. Tombol media, paket tiga OS, dan pengukuran.
-
-[Rancangan lengkap](docs/superpowers/specs/2026-12-12-klien-spotify-ringan-design.md)
-
-## Menjalankan uji tahap 1
-
-Butuh Spotify Premium, Rust, dan aplikasi Spotify di jaringan yang sama untuk pairing pertama.
-
-1. Buat kunci di <https://developer.spotify.com/dashboard/soloist>. Jangan bagikan atau simpan di repo ini.
-2. Unduh Soloist dari [halaman resmi](https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates), lalu taruh programnya di `uji-soloist/bin/`.
-3. Jalankan:
-
-   ```sh
-   cd uji-soloist
-   cargo run --release -- "https://open.spotify.com/track/..."
-   ```
-
-4. Masukkan kunci saat diminta, lalu pilih perangkat **Uji Soloist** dari aplikasi Spotify.
-
-Pengukuran RAM/CPU hanya tersedia di Linux.
+Proyek pribadi yang tidak berafiliasi dengan Spotify. Nama dan logo Spotify milik Spotify AB; keduanya harus diganti sebelum aplikasi ini dibagikan ke orang lain, sesuai [panduan desain Spotify](https://developer.spotify.com/documentation/design).

@@ -2,17 +2,20 @@
 name = "spotify-rust"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "Klien Spotify desktop yang ringan"
+repository = "https://github.com/DzakaAl/Spotify-Rust"
 publish = false
 
 [dependencies]
-slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+slint = { version = "~1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "unstable-winit-030"] }
 # Memuat fontconfig saat program berjalan, jadi tidak butuh pkg-config.
 fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
 base64 = "0.23"
 ctrlc = { version = "3.5.4", features = ["termination"] }
 dirs = "7"
 getrandom = "0.4"
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 keyring = "4.2"
 open = "5"
 serde_json = "1.0.157"

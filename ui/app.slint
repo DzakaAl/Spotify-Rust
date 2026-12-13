@@ -1,0 +1,122 @@
+import { Theme } from "theme.slint";
+import { Account, Library, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, Settings, Setup, SetupStep, Shell, Track, View, WindowAction, WindowButton } from "state.slint";
+import { Label } from "components/basics.slint";
+import { TitleBar } from "panels/title-bar.slint";
+import { LibraryPanel } from "panels/library.slint";
+import { SidePanel } from "panels/side-panel.slint";
+import { PlayerBar } from "panels/player-bar.slint";
+import { HomePage } from "pages/home.slint";
+import { TracksPage } from "pages/tracks.slint";
+import { SettingsPage } from "pages/settings.slint";
+import { ConnectPage } from "pages/connect.slint";
+import { SetupPage } from "pages/setup.slint";
+import { Overlays } from "overlays/overlays.slint";
+
+export { Theme, Account, Library, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, Settings, Setup, SetupStep, Shell, Track, View, WindowAction, WindowButton }
+
+export component App inherits Window {
+    // Yang menciut lebih dulu adalah koleksi, lalu panel kanan menutupi halaman,
+    // dan terakhir koleksi disembunyikan. Halaman tengah selalu kebagian 560px.
+    property <bool> wide: root.width >= 900px;
+    property <bool> show-library: Library.ready && root.width >= 560px;
+    property <bool> library-fits: root.width - root.panel-width >= 860px;
+    property <bool> library-collapsed: Settings.library-collapsed || !root.library-fits;
+    property <bool> show-panel: Navigation.shown-panel != Panel.none;
+    property <length> side-width: root.width >= 1280px ? 320px : 280px;
+    property <length> body-height: root.height - title-bar.height - player-bar.height - Theme.gap;
+    property <length> library-width: !root.show-library ? 0px : root.library-collapsed ? 72px : root.side-width;
+    property <length> panel-width: root.show-panel && root.wide ? root.side-width : 0px;
+    property <length> page-x: Theme.gap + (root.library-width > 0 ? root.library-width + Theme.gap : 0px);
+    property <length> page-width: root.width - root.page-x - Theme.gap - (root.panel-width > 0 ? root.panel-width + Theme.gap : 0px);
+
+    init => { Navigation.narrow = !root.wide; }
+    changed wide => {
+        Navigation.narrow = !root.wide;
+        Navigation.overlay = false;
+    }
+
+    title: Player.has-song && Player.playing ? Player.current.title + " • " + Player.current.artist : "Spotify";
+    icon: @image-url("../assets/icon.svg");
+    no-frame: Shell.custom-frame;
+    resize-border-width: Shell.custom-frame ? 6px : 0px;
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 480px;
+    min-height: 480px;
+    background: Theme.base;
+
+    if Setup.step == SetupStep.none && root.show-library: LibraryPanel {
+        x: Theme.gap;
+        y: title-bar.height;
+        width: root.library-width;
+        height: root.body-height;
+        collapsed: root.library-collapsed;
+        locked: !root.library-fits;
+    }
+
+    if Setup.step == SetupStep.none: Rectangle {
+        x: root.page-x;
+        y: title-bar.height;
+        width: root.page-width;
+        height: root.body-height;
+        border-radius: Theme.radius;
+        background: Theme.panel;
+        clip: true;
+        if Navigation.view == View.home: HomePage { width: parent.width; height: parent.height; }
+        if Navigation.view == View.settings: SettingsPage { width: parent.width; height: parent.height; }
+        if Navigation.view == View.connect: ConnectPage { width: parent.width; height: parent.height; }
+        if Navigation.view == View.playlist || Navigation.view == View.profile || Navigation.view == View.search: TracksPage {
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+
+    if Setup.step == SetupStep.none && root.show-panel: SidePanel {
+        x: root.wide ? root.width - Theme.gap - self.width : root.page-x;
+        y: title-bar.height;
+        width: root.wide ? root.panel-width : root.page-width;
+        height: root.body-height;
+        // Menahan klik ke halaman di belakangnya saat menutupi
+        TouchArea { z: -1; }
+    }
+
+    player-bar := PlayerBar {
+        x: 0;
+        y: root.height - self.height;
+        width: root.width;
+        visible: Setup.step == SetupStep.none;
+    }
+
+    if Setup.step != SetupStep.none: SetupPage {
+        x: 0;
+        y: title-bar.height;
+        width: root.width;
+        height: root.height - title-bar.height;
+    }
+
+    title-bar := TitleBar {
+        x: 0;
+        y: 0;
+        width: root.width;
+        simple: Setup.step != SetupStep.none;
+        maximized: root.maximized;
+    }
+
+    if Overlay.kind != OverlayKind.none: Overlays { x: 0; y: 0; width: root.width; height: root.height; }
+
+    if Shell.notice != "": Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.height - 136px;
+        width: min(560px, root.width - 48px);
+        height: 48px;
+        border-radius: Theme.radius;
+        background: Theme.text;
+        accessible-role: text;
+        accessible-label: Shell.notice;
+        Label { x: 16px; width: parent.width - 32px; text: Shell.notice; color: #000000; horizontal-alignment: center; }
+        TouchArea { clicked => { Shell.notice = ""; } }
+    }
+
+    // Garis tepi pengganti bayangan jendela
+    if Shell.custom-frame && !root.maximized: Rectangle { border-width: 1px; border-color: #2e2e2e; }
+}
