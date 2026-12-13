@@ -1,3 +1,6 @@
+// Tanpa jendela konsol di Windows
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod covers;
 mod key;
 mod player;
@@ -761,6 +764,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_cards(app.cards.clone().into());
     window.set_playlists(app.library.clone().into());
     window.set_tracks(app.tracks.clone().into());
+    window.set_version(env!("CARGO_PKG_VERSION").into());
     window.set_redirect_uri(web::REDIRECT_URI.into());
     connect_callbacks(&window, &app);
     covers::start({

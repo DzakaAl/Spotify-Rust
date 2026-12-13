@@ -181,10 +181,23 @@ impl Drop for Process {
     }
 }
 
+fn program(binary: &Path) -> Command {
+    #[allow(unused_mut)]
+    let mut command = Command::new(binary);
+    // Tanpa jendela konsol untuk Soloist.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
 /// Memberikan kunci lewat stdin supaya tidak terlihat di daftar proses.
 fn save_key_file(binary: &Path, data: &Path, key: &str) -> Res<KeyFile> {
     let file = KeyFile(data.join("credentials").join("api_key"));
-    let mut setup = Command::new(binary)
+    let mut setup = program(binary)
         .arg("setup-api-key")
         .arg("--data-dir")
         .arg(data)
@@ -216,7 +229,7 @@ fn launch(binary: &Path, key: &str, options: Options) -> Res<Process> {
     let _ = fs::remove_file(data.join("ws.port"));
     let key_file = save_key_file(binary, &data, key)?;
     let log = fs::File::create(data.join("soloist.log"))?;
-    let mut command = Command::new(binary);
+    let mut command = program(binary);
     command
         .args(["--device-name", DEVICE_NAME, "--ws", "127.0.0.1:0"])
         .args(["--initial-volume", &options.volume.to_string()])

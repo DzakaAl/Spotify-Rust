@@ -16,6 +16,7 @@ component Heading inherits Label {
 
 export component SettingsPage inherits Flickable {
     in property <bool> library-ready;
+    in property <string> version;
     callback open-in-spotify(string);
     callback change-key();
     callback connect();
@@ -109,5 +110,6 @@ export component SettingsPage inherits Flickable {
             detail: "Berlaku setelah aplikasi dibuka ulang";
             Choice { label: "Batas cache lagu"; options: ["200 MB", "500 MB", "1 GB"]; selected <=> Settings.cache-limit; }
         }
+        Label { height: 56px; text: "Versi " + root.version; color: Theme.muted; }
     }
 }

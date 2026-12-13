@@ -19,6 +19,7 @@ export component Main inherits Window {
     in property <string> list-title;
     in property <string> list-status;
     in property <string> redirect-uri;
+    in property <string> version;
     in property <bool> connecting;
     in property <string> connect-error;
     in property <string> greeting;
@@ -304,6 +305,7 @@ export component Main inherits Window {
                     change-key() => { root.change-key(); }
                     connect() => { root.view = View.connect; }
                     disconnect() => { root.disconnect(); }
+                    version: root.version;
                 }
 
                 if root.view == View.connect: ConnectPage {
