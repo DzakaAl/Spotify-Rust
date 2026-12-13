@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Spotify
+Comment=Klien Spotify ringan
+Exec=spotify-rust
+Icon=spotify-rust
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=musik;lagu;playlist;
+StartupWMClass=spotify-rust

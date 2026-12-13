@@ -4,7 +4,7 @@ run-name: "Liftoff 🚀 ${{ github.event.head_commit.message || 'manual launch' 
 on:
   push:
     branches: [main]
-    paths: [src/**, ui/**, build.rs, Cargo.toml, Cargo.lock]
+    paths: [src/**, ui/**, paket/**, build.rs, Cargo.toml, Cargo.lock]
   workflow_dispatch:
     inputs:
       bump:
@@ -55,7 +55,6 @@ jobs:
         shell: bash
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      PACKAGE: spotify-rust-${{ needs.version.outputs.version }}-${{ matrix.target }}
     steps:
       - uses: actions/checkout@v7
       - name: Install Rust
@@ -77,17 +76,29 @@ jobs:
           grep -m1 '^version' Cargo.toml
       - name: Build
         run: cargo build --release
-      - name: Package
+      - name: Package and test (Linux)
+        if: runner.os == 'Linux'
         run: |
-          mkdir "$PACKAGE" dist
-          cp README.md "$PACKAGE/"
-          if [ "$RUNNER_OS" = Windows ]; then
-            cp target/release/spotify-rust.exe "$PACKAGE/"
-            7z a "dist/$PACKAGE.zip" "$PACKAGE"
-          else
-            cp target/release/spotify-rust "$PACKAGE/"
-            tar -czf "dist/$PACKAGE.tar.gz" "$PACKAGE"
-          fi
+          paket/linux.sh "$VERSION" dist
+          sudo apt-get update -qq
+          sudo apt-get install -y ./dist/*.deb
+          test -x /usr/bin/spotify-rust
+      - name: Package and test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          paket/macos.sh "$VERSION" dist
+          hdiutil attach dist/*.dmg -mountpoint /tmp/dmg
+          codesign --verify --strict "/tmp/dmg/Spotify Rust.app"
+          hdiutil detach /tmp/dmg
+      - name: Package and test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersi=$env:VERSION" paket\windows.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $setup = Get-Item dist\*-setup.exe
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER' -Wait
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Spotify Rust\spotify-rust.exe")) { exit 1 }
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
