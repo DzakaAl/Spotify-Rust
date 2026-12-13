@@ -228,6 +228,9 @@ fn launch(binary: &Path, key: &str, options: Options) -> Res<Process> {
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log);
+    // Satu arena glibc menghemat beberapa MB; lihat hasil ukur di rancangan.
+    #[cfg(target_os = "linux")]
+    command.env("MALLOC_ARENA_MAX", "1");
     // Soloist ikut berhenti walaupun aplikasi mati mendadak.
     #[cfg(target_os = "linux")]
     unsafe {
