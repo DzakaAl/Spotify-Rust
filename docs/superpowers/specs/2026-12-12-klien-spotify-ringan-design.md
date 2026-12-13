@@ -95,6 +95,16 @@ Akibatnya untuk pengelola Soloist:
 - Setelah pairing, tunggu pemutar stabil dan pastikan lagu benar-benar berjalan; jika berhenti sendiri, coba sekali lagi.
 - `logged_in: false` saat mulai bisa berarti login tersimpan masih diproses; tunggu beberapa detik sebelum meminta pairing.
 
+## Hasil ukur tahap 2 (2026-12-13, Linux, 30 menit memutar musik)
+
+| Bagian | RAM tertinggi | CPU rata-rata, satu core |
+|---|---|---|
+| UI contoh | 37,2 MB | 0,3% |
+| Soloist | 60,1 MB | 2,7% |
+| Total | 97,4 MB | 3,0% |
+
+Target < 100 MB tercapai dengan sisa 2,6 MB. UI contoh sudah memuat sampul lewat HTTPS, tetapi belum memuat login, keychain, WebSocket, tray, dan tombol media. RAM diukur ulang setiap kali salah satunya ditambahkan.
+
 ## Urutan pengerjaan
 
 1. Uji kelayakan (`uji-soloist/`, sekali pakai): pairing, satu lagu, autoplay, antrean, RAM/CPU. Jika gagal, berhenti dan tinjau.
