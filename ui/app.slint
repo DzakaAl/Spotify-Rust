@@ -37,7 +37,7 @@ export component App inherits Window {
     }
 
     title: Player.has-song && Player.playing ? Player.current.title + " • " + Player.current.artist : "Spotify";
-    icon: @image-url("../assets/icon.svg");
+    icon: @image-url("../assets/icons/icon.svg");
     no-frame: Shell.custom-frame;
     resize-border-width: Shell.custom-frame ? 6px : 0px;
     preferred-width: 1280px;

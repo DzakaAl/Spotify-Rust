@@ -7,8 +7,8 @@ trap 'rm -rf "$isi"' EXIT
 chmod 755 "$isi"
 install -Dm755 target/release/spotify-rust "$isi/usr/bin/spotify-rust"
 install -Dm644 packaging/linux/spotify-rust.desktop "$isi/usr/share/applications/spotify-rust.desktop"
-install -Dm644 assets/icon.png "$isi/usr/share/icons/hicolor/256x256/apps/spotify-rust.png"
-install -Dm644 assets/icon.svg "$isi/usr/share/icons/hicolor/scalable/apps/spotify-rust.svg"
+install -Dm644 assets/icons/linux.png "$isi/usr/share/icons/hicolor/256x256/apps/spotify-rust.png"
+install -Dm644 assets/icons/icon.svg "$isi/usr/share/icons/hicolor/scalable/apps/spotify-rust.svg"
 mkdir "$isi/DEBIAN"
 # Selain libc, pustakanya dimuat saat program berjalan.
 cat > "$isi/DEBIAN/control" <<CONTROL

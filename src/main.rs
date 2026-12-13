@@ -5,6 +5,8 @@ mod app;
 mod browse;
 mod callbacks;
 mod covers;
+#[cfg(target_os = "linux")]
+mod dock_icon;
 mod i18n;
 mod installer;
 mod player;
@@ -34,6 +36,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     slint::set_xdg_app_id("spotify-rust")?;
     let window = ui::App::new()?;
     titlebar::setup(&window);
+    #[cfg(target_os = "linux")]
+    if !secrets::testing() {
+        dock_icon::update();
+    }
     window.global::<ui::Shell>().set_version(env!("CARGO_PKG_VERSION").into());
     window.global::<ui::Account>().set_redirect_uri(web::REDIRECT_URI.into());
 

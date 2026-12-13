@@ -53,6 +53,9 @@ pub fn setup(window: &ui::App) {
 }
 
 #[cfg(target_os = "linux")]
+pub use gnome::setting as desktop_setting;
+
+#[cfg(target_os = "linux")]
 mod gnome {
     use crate::ui::{WindowAction, WindowButton};
     use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
@@ -79,7 +82,7 @@ mod gnome {
         }))
     }
 
-    fn setting(schema: &str, key: &str) -> Option<String> {
+    pub fn setting(schema: &str, key: &str) -> Option<String> {
         let output = Command::new("gsettings").args(["get", schema, key]).output().ok()?;
         let value = String::from_utf8(output.stdout).ok()?;
         let value = value.trim().trim_matches('\'');

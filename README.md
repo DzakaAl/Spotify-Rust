@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icon.svg" width="96" alt="">
+<img src="assets/icons/icon.svg" width="96" alt="">
 
 # Spotify Rust
 
@@ -83,6 +83,7 @@ cargo run --release
 | `scripts/test.sh` | Menjalankan semua tes dengan Soloist dan Web API tiruan |
 | `scripts/preview.sh hasil.png playlist:1280x800` | Memotret tampilan dengan data tiruan (butuh Pillow) |
 | `scripts/translations.py` | Memeriksa kelengkapan terjemahan |
+| `scripts/icons.py` | Membuat ulang ikon tiap sistem (butuh Chrome dan Pillow) |
 | `scripts/measure-ram.sh` | Mengukur RAM aplikasi yang sedang berjalan (Linux) |
 
 ### Struktur proyek

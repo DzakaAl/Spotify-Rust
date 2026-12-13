@@ -14,7 +14,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 SourceDir=..\..
 OutputDir=dist
 OutputBaseFilename=spotify-rust-{#Versi}-windows-x64-setup
-SetupIconFile=assets\icon.ico
+SetupIconFile=assets\icons\windows.ico
 UninstallDisplayIcon={app}\icon.ico
 Compression=lzma2
 SolidCompression=yes
@@ -23,7 +23,7 @@ CloseApplications=yes
 
 [Files]
 Source: "target\release\spotify-rust.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "assets\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "assets\icons\windows.ico"; DestDir: "{app}"; DestName: "icon.ico"; Flags: ignoreversion
 
 [Tasks]
 Name: desktop; Description: "Buat pintasan di desktop"

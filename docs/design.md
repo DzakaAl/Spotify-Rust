@@ -59,6 +59,7 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 - Kepala playlist dan beranda diberi gradasi dari warna sampul; selebihnya hitam.
 - Playlist bisa dibuat dan diubah isinya. Playlist baru bersifat privat. Login lama perlu dihubungkan ulang untuk mendapat izinnya.
 - Bilah atas menyatu dengan bilah judul. GNOME: susunan dan gambar tombol mengikuti tema GTK, atau gaya Adwaita jika temanya tidak punya gambar. macOS: tombol bawaan sistem. Windows dan desktop Linux lain: bilah judul sistem.
+- Ikon aplikasi: di macOS kotak membulat, di Windows dan Linux lingkaran. Di Linux dengan tema gaya macOS (misalnya MacTahoe atau WhiteSur), aplikasi memasang versi kotak membulatnya sendiri, bukan ikon dari tema.
 - Sudut jendela di GNOME siku, karena renderer software di Wayland tidak mendukung transparansi.
 - Halaman: beranda, playlist dan album, artis, pencarian, profil, dan pengaturan, dengan riwayat maju dan mundur.
 - Mengurutkan dan mencari di dalam playlist dikerjakan di aplikasi setelah semua lagunya dimuat (maksimal 3.000).

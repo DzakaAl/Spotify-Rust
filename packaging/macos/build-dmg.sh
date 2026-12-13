@@ -9,7 +9,7 @@ trap 'rm -rf "$isi"' EXIT
 app="$isi/Spotify Rust.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources" "$hasil"
 cp target/release/spotify-rust "$app/MacOS/"
-cp assets/icon.icns "$app/Resources/"
+cp assets/icons/macos.icns "$app/Resources/icon.icns"
 cat > "$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
