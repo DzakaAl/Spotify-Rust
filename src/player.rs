@@ -1,0 +1,394 @@
+//! Status pemutar: mengolah event Soloist dan menyusun perintah untuknya.
+use serde_json::{Value, json};
+
+/// Lagu yang berhenti sendiri secepat ini setelah mulai dicoba sekali lagi.
+const EARLY_STOP_MS: u64 = 3000;
+const QUEUE_LIMIT: u32 = 50;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Song {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub uri: String,
+    pub duration_ms: u64,
+    /// Alamat sampul 64 px dan 300 px.
+    pub small: String,
+    pub medium: String,
+}
+
+impl Song {
+    fn from_entity(item: &Value) -> Option<Self> {
+        let uri = item["uri"].as_str().filter(|uri| !uri.is_empty())?;
+        let info = &item["decorations"];
+        let name = |entity: &Value| {
+            let name = entity["decorations"]["identity"]["name"].as_str();
+            name.unwrap_or_default().to_owned()
+        };
+        let cover = |size: &str| {
+            let covers = info["visual_identity"]["cover"].as_array();
+            let found = covers.and_then(|all| all.iter().find(|cover| cover["size"] == size));
+            found
+                .and_then(|cover| cover["url"].as_str())
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let creators = info["creators"].as_array().into_iter().flatten();
+        let artists: Vec<String> = creators.map(|creator| name(&creator["entity"])).collect();
+        Some(Self {
+            title: name(item),
+            artist: artists.join(", "),
+            album: name(&info["parent"]["entity"]),
+            uri: uri.to_owned(),
+            duration_ms: info["playback"]["duration_ms"].as_u64().unwrap_or(0),
+            small: cover("small"),
+            medium: cover("default"),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Repeat {
+    #[default]
+    Off,
+    Context,
+    Track,
+}
+
+/// Kendali yang sedang diizinkan Spotify.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Actions {
+    pub next: bool,
+    pub previous: bool,
+    pub seek: bool,
+    pub shuffle: bool,
+    pub repeat: bool,
+}
+
+#[derive(Default)]
+struct Position {
+    ms: u64,
+    at: u64,
+    speed: f64,
+}
+
+/// Permintaan putar terakhir, untuk mengenali lagu yang berhenti sendiri.
+struct Request {
+    uri: String,
+    started: Option<u64>,
+}
+
+#[derive(Default)]
+pub struct Player {
+    pub song: Option<Song>,
+    pub queue: Vec<Song>,
+    pub playing: bool,
+    pub volume: u64,
+    pub shuffle: bool,
+    pub repeat: Repeat,
+    pub actions: Actions,
+    active: bool,
+    position: Position,
+    queue_requested: bool,
+    request: Option<Request>,
+}
+
+fn command(name: &str) -> Value {
+    json!({"type": "command", "command": name})
+}
+
+fn toggle(name: &str, enabled: bool) -> Value {
+    json!({"type": "command", "command": name, "enabled": enabled})
+}
+
+impl Player {
+    /// Memperbarui status dari satu event; hasilnya perintah yang perlu dikirim.
+    pub fn handle(&mut self, event: &Value, now: u64) -> Vec<Value> {
+        match event["type"].as_str().unwrap_or_default() {
+            "auth_state" | "device_changed" => {
+                self.active = event["is_active"] == true;
+                if event["logged_in"] == true {
+                    return vec![command("get_state"), self.ask_queue()];
+                }
+            }
+            "playback_state" => {
+                self.active = event["is_active"] == true;
+                self.song = Song::from_entity(&event["item"]);
+                self.set_position(&event["position"]);
+                self.volume = event["volume"].as_u64().unwrap_or(self.volume);
+                self.set_options(&event["options"]);
+                let allowed = |name: &str| event["available_actions"].get(name).is_some();
+                self.actions = Actions {
+                    next: allowed("skip_next"),
+                    previous: allowed("skip_prev"),
+                    seek: allowed("seek"),
+                    shuffle: allowed("shuffle"),
+                    repeat: allowed("set_repeat"),
+                };
+                return self.set_status(&event["status"], now);
+            }
+            "playback_changed" => {
+                let mut commands = self.set_status(&event["status"], now);
+                // Kendali yang diizinkan hanya dikirim bersama status lengkap.
+                commands.push(command("get_state"));
+                return commands;
+            }
+            "track_changed" => {
+                self.song = Song::from_entity(&event["item"]);
+                return vec![command("get_state")];
+            }
+            "position_sync" => self.set_position(&event["position"]),
+            "volume_changed" => self.volume = event["volume"].as_u64().unwrap_or(self.volume),
+            "options_changed" => self.set_options(&event["options"]),
+            "queue_changed" => {
+                // Siaran dibatasi 10 lagu, jadi daftar yang lebih panjang diminta terpisah.
+                if !std::mem::take(&mut self.queue_requested) {
+                    return vec![self.ask_queue()];
+                }
+                let upcoming = event["upcoming"].as_array().into_iter().flatten();
+                self.queue = upcoming
+                    .filter_map(|e| Song::from_entity(&e["item"]))
+                    .collect();
+            }
+            _ => {}
+        }
+        Vec::new()
+    }
+
+    fn ask_queue(&mut self) -> Value {
+        self.queue_requested = true;
+        json!({"type": "command", "command": "get_queue", "limit": QUEUE_LIMIT})
+    }
+
+    fn set_status(&mut self, status: &Value, now: u64) -> Vec<Value> {
+        let status = status.as_str().unwrap_or_default();
+        self.playing = matches!(status, "playing" | "buffering");
+        let Some(request) = &mut self.request else {
+            return Vec::new();
+        };
+        match (status, request.started) {
+            ("playing", None) => request.started = Some(now),
+            ("idle" | "paused", Some(started)) => {
+                let early = now.saturating_sub(started) < EARLY_STOP_MS;
+                let uri = self.request.take().map(|request| request.uri);
+                if let Some(uri) = uri.filter(|_| early) {
+                    return vec![json!({"type": "command", "command": "play", "uri": uri})];
+                }
+            }
+            _ => {}
+        }
+        Vec::new()
+    }
+
+    fn set_position(&mut self, position: &Value) {
+        self.position = Position {
+            ms: position["position_ms"].as_u64().unwrap_or(0),
+            at: position["timestamp_ms"].as_u64().unwrap_or(0),
+            speed: position["speed"].as_f64().unwrap_or(0.0),
+        };
+    }
+
+    fn set_options(&mut self, options: &Value) {
+        self.shuffle = options["shuffle"] == true;
+        self.repeat = match options["repeat"].as_str() {
+            Some("context") => Repeat::Context,
+            Some("track") => Repeat::Track,
+            _ => Repeat::Off,
+        };
+    }
+
+    /// Posisi lagu saat ini, dihitung dari sinkronisasi terakhir.
+    pub fn position_ms(&self, now: u64) -> u64 {
+        let moved = now.saturating_sub(self.position.at) as f64 * self.position.speed;
+        let moved = if self.playing { moved as u64 } else { 0 };
+        let duration = self.song.as_ref().map_or(0, |song| song.duration_ms);
+        (self.position.ms + moved).min(duration)
+    }
+
+    /// Menjadikan Soloist perangkat aktif jika belum.
+    fn activated(&self, command: Value) -> Vec<Value> {
+        if self.active {
+            vec![command]
+        } else {
+            vec![self::command("activate"), command]
+        }
+    }
+
+    pub fn play(&mut self, uri: &str) -> Vec<Value> {
+        self.request = Some(Request {
+            uri: uri.to_owned(),
+            started: None,
+        });
+        self.activated(json!({"type": "command", "command": "play", "uri": uri}))
+    }
+
+    pub fn toggle_play(&mut self) -> Vec<Value> {
+        self.request = None;
+        if self.playing {
+            vec![command("pause")]
+        } else {
+            self.activated(command("play"))
+        }
+    }
+
+    pub fn next(&mut self) -> Vec<Value> {
+        self.request = None;
+        vec![command("skip_next")]
+    }
+
+    pub fn previous(&mut self) -> Vec<Value> {
+        self.request = None;
+        vec![command("skip_prev")]
+    }
+
+    /// `at` adalah bagian lagu, dari 0 sampai 1.
+    pub fn seek(&self, at: f32) -> Vec<Value> {
+        let duration = self.song.as_ref().map_or(0, |song| song.duration_ms);
+        let position = (duration as f64 * f64::from(at.clamp(0.0, 1.0))) as u64;
+        vec![json!({"type": "command", "command": "seek", "position_ms": position})]
+    }
+
+    /// `level` dari 0 sampai 1.
+    pub fn set_volume(&self, level: f32) -> Vec<Value> {
+        let volume = (level.clamp(0.0, 1.0) * 100.0).round() as u64;
+        vec![json!({"type": "command", "command": "set_volume", "volume": volume})]
+    }
+
+    pub fn toggle_shuffle(&self) -> Vec<Value> {
+        vec![toggle("set_shuffle", !self.shuffle)]
+    }
+
+    /// Mati, lalu ulangi semua, lalu ulangi satu lagu. Urutan perintahnya mengikuti dokumentasi.
+    pub fn cycle_repeat(&self) -> Vec<Value> {
+        match self.repeat {
+            Repeat::Off => {
+                vec![
+                    toggle("set_repeat_track", false),
+                    toggle("set_repeat_context", true),
+                ]
+            }
+            Repeat::Context => {
+                vec![
+                    toggle("set_repeat_context", false),
+                    toggle("set_repeat_track", true),
+                ]
+            }
+            Repeat::Track => {
+                vec![
+                    toggle("set_repeat_track", false),
+                    toggle("set_repeat_context", false),
+                ]
+            }
+        }
+    }
+}
+
+/// Mengubah tautan atau URI lagu, album, dan playlist menjadi URI Spotify.
+pub fn parse_link(input: &str) -> Option<String> {
+    let input = input.trim();
+    let path = match input.strip_prefix("spotify:") {
+        Some(rest) => rest.replace(':', "/"),
+        None => input.split_once("open.spotify.com/")?.1.to_owned(),
+    };
+    let mut parts = path
+        .split(['/', '?', '#'])
+        .skip_while(|part| part.starts_with("intl-"));
+    let kind = parts
+        .next()
+        .filter(|kind| matches!(*kind, "track" | "album" | "playlist"))?;
+    let id = parts.next()?;
+    let valid = id.len() == 22 && id.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    valid.then(|| format!("spotify:{kind}:{id}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ID: &str = "6rqhFgbbKwnb9MLmUQDhG6";
+
+    fn status(name: &str) -> Value {
+        json!({"type": "playback_changed", "status": name})
+    }
+
+    fn plays(commands: &[Value]) -> usize {
+        commands
+            .iter()
+            .filter(|command| command["command"] == "play")
+            .count()
+    }
+
+    #[test]
+    fn mengenali_tautan_yang_didukung() {
+        for kind in ["track", "album", "playlist"] {
+            let uri = format!("spotify:{kind}:{ID}");
+            for link in [
+                uri.clone(),
+                format!(" https://open.spotify.com/{kind}/{ID}?si=abc "),
+                format!("https://open.spotify.com/intl-id/{kind}/{ID}"),
+            ] {
+                assert_eq!(parse_link(&link).as_deref(), Some(uri.as_str()));
+            }
+        }
+        for link in [
+            "",
+            "halo",
+            "spotify:track:pendek",
+            "https://example.com/track/x",
+        ] {
+            assert_eq!(parse_link(link), None);
+        }
+        assert_eq!(parse_link(&format!("spotify:episode:{ID}")), None);
+    }
+
+    #[test]
+    fn mencoba_sekali_lagi_jika_lagu_berhenti_sendiri() {
+        let mut player = Player::default();
+        assert_eq!(player.play("spotify:track:a")[0]["command"], "activate");
+        // Status diam sebelum lagu mulai bukan kegagalan.
+        assert_eq!(plays(&player.handle(&status("idle"), 0)), 0);
+        player.handle(&status("playing"), 1000);
+        assert_eq!(plays(&player.handle(&status("idle"), 1400)), 1);
+        player.handle(&status("playing"), 2000);
+        assert_eq!(plays(&player.handle(&status("idle"), 2400)), 0);
+    }
+
+    #[test]
+    fn jeda_dari_pengguna_tidak_diputar_ulang() {
+        let mut player = Player::default();
+        player.play("spotify:track:a");
+        player.handle(&status("playing"), 1000);
+        assert_eq!(player.toggle_play()[0]["command"], "pause");
+        assert_eq!(plays(&player.handle(&status("paused"), 1400)), 0);
+    }
+
+    #[test]
+    fn posisi_maju_hanya_saat_memutar() {
+        let mut player = Player {
+            song: Some(Song {
+                duration_ms: 10_000,
+                ..Song::default()
+            }),
+            ..Player::default()
+        };
+        let position = json!({"position_ms": 1000, "timestamp_ms": 5000, "speed": 1.0});
+        player.handle(
+            &json!({"type": "position_sync", "position": position}),
+            5000,
+        );
+        assert_eq!(player.position_ms(7000), 1000);
+        player.handle(&status("playing"), 5000);
+        assert_eq!(player.position_ms(7000), 3000);
+        assert_eq!(player.position_ms(99_000), 10_000);
+    }
+
+    #[test]
+    fn antrean_penuh_diminta_tanpa_berulang_terus() {
+        let mut player = Player::default();
+        let item = json!({"uri": "spotify:track:a", "decorations": {}});
+        let event = json!({"type": "queue_changed", "upcoming": [{"item": item}]});
+        assert_eq!(player.handle(&event, 0)[0]["command"], "get_queue");
+        assert!(player.handle(&event, 0).is_empty());
+        assert_eq!(player.queue.len(), 1);
+    }
+}

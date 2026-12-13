@@ -1,0 +1,399 @@
+//! Menjalankan Soloist dan menghubungkan API lokalnya ke aplikasi.
+use crate::key;
+use serde_json::Value;
+use std::{
+    env, fs,
+    io::{self, ErrorKind, Write},
+    net::TcpStream,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+use tungstenite::{Error as WsError, Message, WebSocket};
+
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+
+pub const DEVICE_NAME: &str = "Spotify Rust";
+/// Login tersimpan butuh waktu; pairing baru diminta setelah ini.
+const LOGIN_WAIT: Duration = Duration::from_secs(6);
+/// Jeda maksimal sebelum perintah dari UI dikirim.
+const POLL: Duration = Duration::from_millis(50);
+
+pub enum Request {
+    Send(Value),
+    /// Kunci baru dari pengguna.
+    Key(String),
+    ForgetKey,
+    Retry,
+}
+
+#[derive(Debug)]
+pub enum Event {
+    MissingProgram(PathBuf),
+    NeedKey,
+    Starting,
+    Pairing,
+    Ready,
+    Failed(String),
+    Notice(String),
+    Message(Value),
+}
+
+#[derive(Clone, Copy)]
+pub struct Options {
+    pub volume: u32,
+    pub cache_mb: u32,
+}
+
+/// Alasan satu sesi Soloist berakhir.
+enum End {
+    /// Aplikasi ditutup.
+    Closed,
+    ForgetKey,
+}
+
+/// Folder data aplikasi.
+pub fn data_dir() -> PathBuf {
+    let custom = env::var_os("SPOTIFY_RUST_DATA").filter(|_| cfg!(debug_assertions));
+    custom.map(PathBuf::from).unwrap_or_else(|| {
+        dirs::data_local_dir()
+            .unwrap_or_else(env::temp_dir)
+            .join("spotify-rust")
+    })
+}
+
+pub struct Handle {
+    requests: Option<Sender<Request>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+impl Handle {
+    pub fn send(&self, request: Request) {
+        if let Some(requests) = &self.requests {
+            let _ = requests.send(request);
+        }
+    }
+}
+impl Drop for Handle {
+    /// Menunggu Soloist berhenti dan berkas kuncinya terhapus.
+    fn drop(&mut self) {
+        self.requests = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+pub fn start(options: Options, on_event: impl Fn(Event) + Send + 'static) -> Handle {
+    let (requests, receiver) = channel();
+    let thread = std::thread::spawn(move || run(options, &receiver, &on_event));
+    Handle {
+        requests: Some(requests),
+        thread: Some(thread),
+    }
+}
+
+fn run(options: Options, requests: &Receiver<Request>, on_event: &dyn Fn(Event)) {
+    let mut key = key::load();
+    loop {
+        let binary = env::var_os("SOLOIST_BIN")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                data_dir()
+                    .join("bin")
+                    .join(format!("soloist{}", env::consts::EXE_SUFFIX))
+            });
+        if !binary.is_file() {
+            on_event(Event::MissingProgram(binary));
+        } else if let Some(current) = &key {
+            on_event(Event::Starting);
+            match session(&binary, current, options, requests, on_event) {
+                Ok(End::Closed) => return,
+                Ok(End::ForgetKey) => {
+                    forget(&mut key, on_event);
+                    continue;
+                }
+                Err(error) => on_event(Event::Failed(error.to_string())),
+            }
+        } else {
+            on_event(Event::NeedKey);
+        }
+        // Menunggu tindakan pengguna; perintah pemutar diabaikan.
+        loop {
+            match requests.recv() {
+                Err(_) => return,
+                Ok(Request::Send(_)) => continue,
+                Ok(Request::Retry) => {}
+                Ok(Request::ForgetKey) => forget(&mut key, on_event),
+                Ok(Request::Key(new)) => {
+                    if let Err(error) = key::save(&new) {
+                        let text = "Kunci hanya dipakai sampai aplikasi ditutup";
+                        on_event(Event::Notice(format!("{text}: {error}")));
+                    }
+                    key = Some(new);
+                }
+            }
+            break;
+        }
+    }
+}
+
+fn forget(key: &mut Option<String>, on_event: &dyn Fn(Event)) {
+    *key = None;
+    if let Err(error) = key::delete() {
+        on_event(Event::Notice(format!("Kunci lama gagal dihapus: {error}")));
+    }
+}
+
+/// Soloist menyimpan kunci di berkas yang izinnya longgar, jadi dihapus setelah dipakai.
+struct KeyFile(PathBuf);
+impl Drop for KeyFile {
+    fn drop(&mut self) {
+        if let Err(error) = fs::remove_file(&self.0)
+            && error.kind() != ErrorKind::NotFound
+        {
+            eprintln!("Kunci gagal dihapus, hapus manual {:?}: {error}", self.0);
+        }
+    }
+}
+
+struct Process {
+    child: Child,
+    _key: KeyFile,
+}
+impl Drop for Process {
+    fn drop(&mut self) {
+        // Diberi waktu untuk berhenti sendiri sebelum dipaksa.
+        #[cfg(unix)]
+        unsafe {
+            libc::kill(self.child.id() as i32, libc::SIGTERM);
+            let begin = Instant::now();
+            while begin.elapsed() < Duration::from_secs(3) {
+                if !matches!(self.child.try_wait(), Ok(None)) {
+                    return;
+                }
+                sleep(POLL);
+            }
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Memberikan kunci lewat stdin supaya tidak terlihat di daftar proses.
+fn save_key_file(binary: &Path, data: &Path, key: &str) -> Res<KeyFile> {
+    let file = KeyFile(data.join("credentials").join("api_key"));
+    let mut setup = Command::new(binary)
+        .arg("setup-api-key")
+        .arg("--data-dir")
+        .arg(data)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    writeln!(setup.stdin.take().ok_or("stdin tidak tersedia")?, "{key}")?;
+    if !setup.wait()?.success() {
+        return Err("Soloist menolak kunci ini. Periksa lalu masukkan lagi.".into());
+    }
+    Ok(file)
+}
+
+fn private_dir(path: &Path) -> io::Result<()> {
+    fs::create_dir_all(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+fn launch(binary: &Path, key: &str, options: Options) -> Res<Process> {
+    private_dir(&data_dir())?;
+    let data = data_dir().join("soloist");
+    private_dir(&data)?;
+    let _ = fs::remove_file(data.join("ws.port"));
+    let key_file = save_key_file(binary, &data, key)?;
+    let log = fs::File::create(data.join("soloist.log"))?;
+    let mut command = Command::new(binary);
+    command
+        .args(["--device-name", DEVICE_NAME, "--ws", "127.0.0.1:0"])
+        .args(["--initial-volume", &options.volume.to_string()])
+        .args(["--cache-size", &options.cache_mb.to_string()])
+        .arg("--data-dir")
+        .arg(&data)
+        .arg("--cache-dir")
+        .arg(data_dir().join("cache"))
+        .stdin(Stdio::null())
+        .stdout(log.try_clone()?)
+        .stderr(log);
+    // Soloist ikut berhenti walaupun aplikasi mati mendadak.
+    #[cfg(target_os = "linux")]
+    unsafe {
+        use std::os::unix::process::CommandExt;
+        command.pre_exec(
+            || match libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) {
+                0 => Ok(()),
+                _ => Err(io::Error::last_os_error()),
+            },
+        );
+    }
+    Ok(Process {
+        child: command.spawn()?,
+        _key: key_file,
+    })
+}
+
+fn check_running(process: &mut Process) -> Res<()> {
+    match process.child.try_wait()? {
+        None => Ok(()),
+        Some(status) if status.code() == Some(10) => {
+            Err("Versi Soloist ini sudah kedaluwarsa. Unduh versi terbaru.".into())
+        }
+        Some(status) => Err(format!("Soloist berhenti ({status}).").into()),
+    }
+}
+
+fn connect(process: &mut Process) -> Res<WebSocket<TcpStream>> {
+    let port_file = data_dir().join("soloist").join("ws.port");
+    let begin = Instant::now();
+    while begin.elapsed() < Duration::from_secs(20) {
+        check_running(process)?;
+        let port = fs::read_to_string(&port_file).ok();
+        let port = port.and_then(|port| port.trim().parse::<u16>().ok());
+        if let Some(port) = port
+            && let Ok(stream) = TcpStream::connect(("127.0.0.1", port))
+        {
+            stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+            let (socket, _) = tungstenite::client(format!("ws://127.0.0.1:{port}/"), stream)
+                .map_err(|error| error.to_string())?;
+            socket
+                .get_ref()
+                .set_read_timeout(Some(Duration::from_millis(5)))?;
+            return Ok(socket);
+        }
+        sleep(POLL);
+    }
+    Err("Soloist tidak merespons.".into())
+}
+
+fn read(socket: &mut WebSocket<TcpStream>) -> Res<Option<Value>> {
+    match socket.read() {
+        Ok(Message::Text(text)) => Ok(Some(serde_json::from_str(&text)?)),
+        Ok(_) => Ok(Some(Value::Null)),
+        Err(WsError::Io(error))
+            if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn session(
+    binary: &Path,
+    key: &str,
+    options: Options,
+    requests: &Receiver<Request>,
+    on_event: &dyn Fn(Event),
+) -> Res<End> {
+    let mut process = launch(binary, key, options)?;
+    let mut socket = connect(&mut process)?;
+    // Kapan pairing diminta jika login tersimpan tidak juga berhasil.
+    let mut pairing_at = Some(Instant::now() + LOGIN_WAIT);
+    loop {
+        loop {
+            match read(&mut socket) {
+                Ok(None) => break,
+                Ok(Some(Value::Null)) => {}
+                Ok(Some(message)) => {
+                    if message["type"] == "auth_state" {
+                        if message["logged_in"] == true {
+                            pairing_at = None;
+                            on_event(Event::Ready);
+                        } else if pairing_at.is_none() {
+                            pairing_at = Some(Instant::now() + LOGIN_WAIT);
+                        }
+                    }
+                    on_event(Event::Message(message));
+                }
+                Err(error) => {
+                    // Pesan dari proses yang berhenti lebih jelas daripada galat koneksi.
+                    sleep(Duration::from_millis(300));
+                    check_running(&mut process)?;
+                    return Err(error);
+                }
+            }
+        }
+        if pairing_at.is_some_and(|at| at <= Instant::now()) {
+            // Cukup diberi tahu sekali; auth_state berikutnya yang mengakhirinya.
+            pairing_at = Some(Instant::now() + Duration::from_secs(24 * 60 * 60));
+            on_event(Event::Pairing);
+        }
+        match requests.recv_timeout(POLL) {
+            Ok(Request::Send(command)) => socket.send(Message::text(command.to_string()))?,
+            Ok(Request::ForgetKey) => return Ok(End::ForgetKey),
+            Ok(Request::Key(_) | Request::Retry) | Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return Ok(End::Closed),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::player::Player;
+
+    /// Jalankan lewat alat/uji.sh, yang menyiapkan Soloist tiruan.
+    #[test]
+    #[ignore = "butuh Soloist tiruan"]
+    fn lagu_yang_berhenti_sendiri_diputar_lagi() {
+        assert!(
+            env::var_os("SPOTIFY_RUST_DATA").is_some(),
+            "pakai alat/uji.sh"
+        );
+        let (sender, events) = channel();
+        let handle = start(
+            Options {
+                volume: 40,
+                cache_mb: 200,
+            },
+            move |event| {
+                let _ = sender.send(event);
+            },
+        );
+        let mut player = Player::default();
+        let (mut now, mut plays, mut playing) = (0, 0, 0);
+        let end = Instant::now() + Duration::from_secs(6);
+        while let Ok(event) = events.recv_timeout(end.saturating_duration_since(Instant::now())) {
+            now += 10;
+            let commands = match event {
+                Event::Ready => player.play("spotify:track:0000000000000000000005"),
+                Event::Message(message) => {
+                    playing += u32::from(message["status"] == "playing");
+                    player.handle(&message, now)
+                }
+                Event::Starting => continue,
+                other => panic!("event tak terduga: {other:?}"),
+            };
+            for command in commands {
+                plays += u32::from(command["command"] == "play");
+                handle.send(Request::Send(command));
+            }
+        }
+        assert_eq!(plays, 2);
+        assert!(playing >= 2 && player.playing);
+        assert_eq!(
+            player.song.map(|song| song.title).as_deref(),
+            Some("Lagu nomor 5")
+        );
+        assert_eq!(player.queue.len(), 50);
+        drop(handle);
+        let key = data_dir()
+            .join("soloist")
+            .join("credentials")
+            .join("api_key");
+        assert!(!key.exists());
+    }
+}

@@ -1,0 +1,90 @@
+import { Theme, Label, TextButton } from "widgets.slint";
+
+export enum SetupStep { none, missing, key, starting, pairing, failed }
+
+component Body inherits Label {
+    font-size: 15px;
+    color: Theme.muted;
+    wrap: word-wrap;
+    overflow: clip;
+}
+
+// Ditampilkan sampai Soloist siap memutar musik.
+export component SetupPage inherits Rectangle {
+    in property <SetupStep> step;
+    // Lokasi program atau pesan kegagalan
+    in property <string> detail;
+    callback submit-key(string);
+    callback open-dashboard();
+    callback open-downloads();
+    callback retry();
+    callback change-key();
+
+    function submit() {
+        if input.text != "" {
+            root.submit-key(input.text);
+            input.text = "";
+        }
+    }
+
+    VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        y: max(0px, (parent.height - self.preferred-height) / 2);
+        width: min(520px, parent.width - 48px);
+        height: self.preferred-height;
+        spacing: 18px;
+
+        Label {
+            font-size: 30px;
+            font-weight: 800;
+            text: root.step == SetupStep.missing ? "Pasang Soloist"
+                : root.step == SetupStep.key ? "Masukkan kunci Soloist"
+                : root.step == SetupStep.pairing ? "Pilih perangkat ini di Spotify"
+                : root.step == SetupStep.failed ? "Pemutar belum bisa dijalankan"
+                : "Menyiapkan pemutar...";
+        }
+
+        if root.step == SetupStep.missing: Body {
+            text: "Soloist adalah pemutar resmi dari Spotify. Unduh versi untuk komputermu, lalu taruh programnya di:\n\n" + root.detail;
+        }
+        if root.step == SetupStep.key: Body {
+            text: "1. Buka dashboard Soloist dengan akun Spotify Premium.\n2. Buat kunci API, lalu salin.\n3. Tempel di bawah ini.\n\nKunci disimpan di penyimpanan kunci sistem. Jangan bagikan ke orang lain.";
+        }
+        if root.step == SetupStep.starting: Body { text: "Biasanya hanya beberapa detik."; }
+        if root.step == SetupStep.pairing: Body {
+            text: "1. Buka aplikasi Spotify di HP atau komputer pada jaringan yang sama.\n2. Putar lagu apa saja, lalu ketuk ikon perangkat.\n3. Pilih \"Spotify Rust\".\n\nLangkah ini cukup sekali. Kalau perangkatnya tidak muncul, periksa Wi-Fi, VPN, dan firewall.";
+        }
+        if root.step == SetupStep.failed: Body { text: root.detail; }
+
+        field := Rectangle {
+            visible: root.step == SetupStep.key;
+            height: root.step == SetupStep.key ? 48px : 0px;
+            border-radius: 12px;
+            background: Theme.raised;
+            border-width: input.has-focus ? 2px : 1px;
+            border-color: input.has-focus ? Theme.text : #4d4d4d;
+            input := TextInput {
+                x: 16px;
+                width: parent.width - 32px;
+                enabled: root.step == SetupStep.key;
+                input-type: password;
+                single-line: true;
+                color: Theme.text;
+                font-size: 15px;
+                vertical-alignment: center;
+                accessible-label: "Kunci API Soloist";
+                accepted => { root.submit(); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            if root.step == SetupStep.key: TextButton { width: 130px; text: "Simpan"; clicked => { root.submit(); } }
+            if root.step == SetupStep.key: TextButton { width: 190px; text: "Buka dashboard"; clicked => { root.open-dashboard(); } }
+            if root.step == SetupStep.missing: TextButton { width: 190px; text: "Buka halaman unduhan"; clicked => { root.open-downloads(); } }
+            if root.step == SetupStep.missing || root.step == SetupStep.failed: TextButton { width: 130px; text: "Coba lagi"; clicked => { root.retry(); } }
+            if root.step == SetupStep.failed: TextButton { width: 130px; text: "Ganti kunci"; clicked => { root.change-key(); } }
+        }
+    }
+}

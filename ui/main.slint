@@ -1,7 +1,8 @@
 import { ListView } from "std-widgets.slint";
-import { Theme, Track, View, Panel, Label, IconButton, PlayButton, Bar, CoverRow, TrackRow, Avatar, MenuRow, Card, Tile } from "widgets.slint";
+import { Theme, Track, View, Panel, RepeatMode, Label, IconButton, PlayButton, Bar, CoverRow, TrackRow, Avatar, TextButton, MenuRow, Card, Tile } from "widgets.slint";
 import { Settings, SettingsPage } from "settings.slint";
-export { Track, View, Panel, Settings }
+import { SetupPage, SetupStep } from "setup.slint";
+export { Theme, Track, View, Panel, RepeatMode, Settings, SetupStep }
 
 export component Main inherits Window {
     in property <[Track]> tracks;
@@ -15,37 +16,53 @@ export component Main inherits Window {
     in property <image> header-cover;
     in property <image> current-cover;
     in property <string> elapsed: "0:00";
-    in-out property <Track> current;
-    in-out property <int> current-row: 0;
+    in property <Track> current;
+    in property <bool> has-song;
+    in property <bool> playing;
+    in property <float> progress;
+    in property <float> volume;
+    in property <bool> shuffle;
+    in property <RepeatMode> repeat;
+    in property <bool> can-next;
+    in property <bool> can-previous;
+    in property <bool> can-seek;
+    in property <bool> can-shuffle;
+    in property <bool> can-repeat;
+    // Koleksi, pencarian, dan profil baru tampil setelah Web API tersambung
+    in property <bool> library-ready;
+    in property <SetupStep> setup: SetupStep.starting;
+    in property <string> setup-detail;
+    in-out property <string> notice;
     in-out property <int> selected-playlist: 0;
-    in-out property <bool> playing: true;
-    in-out property <float> progress;
     in-out property <View> view: View.home;
     in-out property <Panel> panel: Panel.now;
     in-out property <length> scroll: 0px;
     // Meminta Rust memuat sampul besar untuk pilihan yang baru
     callback selection-changed();
     callback open-in-spotify(string);
-    property <bool> liked;
+    callback play-link(string) -> bool;
+    callback play-uri(string);
+    callback toggle-play();
+    callback next();
+    callback previous();
+    callback toggle-shuffle();
+    callback cycle-repeat();
+    callback seek(float);
+    callback change-volume(float);
+    callback submit-key(string);
+    callback retry();
+    callback change-key();
     // Panel yang dibuka lagi setelah diciutkan
     property <Panel> last-panel: Panel.now;
     property <bool> panel-fits: root.width >= 1000px;
     property <bool> panel-visible: root.panel != Panel.none && root.panel-fits;
-    property <length> library-width: Settings.library-collapsed ? 80px : root.width >= 900px ? 290px : 220px;
+    property <length> library-width: !root.library-ready ? 0px : Settings.library-collapsed ? 80px : root.width >= 900px ? 290px : 220px;
     property <length> panel-width: root.panel-visible ? 290px : root.panel-fits ? 48px : 0px;
     property <bool> wide: root.width - root.library-width - root.panel-width >= 590px;
     property <Track> playlist: root.playlists[root.selected-playlist];
 
-    function play(row: int) {
-        if row >= 0 && row < root.tracks.length {
-            root.current = root.tracks[row];
-            root.current-row = row;
-            root.progress = 0;
-            root.playing = true;
-            root.liked = false;
-            root.selection-changed();
-        }
-    }
+    property <length> cards-top: !root.library-ready ? 292px : root.wide ? 436px : 504px;
+
     function open-playlist(row: int) {
         root.selected-playlist = row;
         root.view = View.playlist;
@@ -56,7 +73,8 @@ export component Main inherits Window {
         root.panel = root.panel == panel ? Panel.none : panel;
     }
 
-    title: "Uji tampilan";
+    title: root.has-song && root.playing ? root.current.title + " • " + root.current.artist : "Spotify";
+    icon: @image-url("spotify-icon.svg");
     preferred-width: 1280px;
     preferred-height: 760px;
     min-width: 760px;
@@ -113,9 +131,14 @@ export component Main inherits Window {
                     font-size: 15px;
                     vertical-alignment: center;
                     single-line: true;
-                    accessible-label: "Cari lagu";
+                    accepted => {
+                        if root.play-link(self.text) {
+                            self.text = "";
+                        }
+                    }
+                    accessible-label: "Tautan Spotify";
                 }
-                if search.text == "": Label { x: 46px; text: "Apa yang ingin kamu putar?"; font-size: 15px; color: Theme.muted; }
+                if search.text == "": Label { x: 46px; text: "Tempel tautan lagu, album, atau playlist"; font-size: 15px; color: Theme.muted; }
             }
         }
 
@@ -124,7 +147,7 @@ export component Main inherits Window {
             vertical-stretch: 1;
 
             // Koleksi
-            Rectangle {
+            if root.library-ready: Rectangle {
                 width: root.library-width;
                 border-radius: Theme.radius;
                 background: Theme.panel;
@@ -173,7 +196,7 @@ export component Main inherits Window {
 
                 if root.view == View.home: Flickable {
                     content-width: self.width;
-                    content-height: root.wide ? 720px : 788px;
+                    content-height: root.cards-top + 284px;
                     Label { x: 28px; y: 22px; text: root.greeting; font-size: 30px; font-weight: 800; }
                     Rectangle {
                         x: 24px;
@@ -190,17 +213,17 @@ export component Main inherits Window {
                                 alignment: center;
                                 spacing: 6px;
                                 horizontal-stretch: 1;
-                                Label { text: root.playing ? "Sedang diputar" : "Dijeda"; font-size: 13px; color: Theme.muted; }
-                                Label { text: root.current.title; font-size: 32px; font-weight: 800; }
-                                Label { text: root.current.artist; font-size: 15px; color: Theme.muted; }
+                                Label { text: !root.has-song ? "Belum ada lagu" : root.playing ? "Sedang diputar" : "Dijeda"; font-size: 13px; color: Theme.muted; }
+                                Label { text: root.has-song ? root.current.title : "Tempel tautan lagu di atas"; font-size: 32px; font-weight: 800; }
+                                Label { text: root.has-song ? root.current.artist : "Atau pilih Spotify Rust dari aplikasi Spotify lain"; font-size: 15px; color: Theme.muted; }
                             }
                             VerticalLayout {
                                 alignment: center;
-                                PlayButton { width: 60px; fill: Theme.accent; playing: root.playing; clicked => { root.playing = !root.playing; } }
+                                if root.has-song: PlayButton { width: 60px; fill: Theme.accent; playing: root.playing; clicked => { root.toggle-play(); } }
                             }
                         }
                     }
-                    for tile[i] in root.playlists: Rectangle {
+                    for tile[i] in root.library-ready ? root.playlists : []: Rectangle {
                         property <int> columns: root.wide ? 3 : 2;
                         property <length> cell: (middle.width - 48px + 12px) / self.columns;
                         visible: i < 6;
@@ -214,22 +237,24 @@ export component Main inherits Window {
                             clicked => { root.open-playlist(i); }
                         }
                     }
-                    Label { x: 24px; y: root.wide ? 436px : 504px; text: "Dari antreanmu"; font-size: 22px; font-weight: 700; }
+                    Label { x: 24px; y: root.cards-top; text: "Dari antreanmu"; visible: root.cards.length > 0; font-size: 22px; font-weight: 700; }
                     for card[i] in root.cards: Card {
                         x: 12px + mod(i, 6) * 172px;
-                        y: root.wide ? 472px : 540px;
+                        y: root.cards-top + 36px;
                         visible: self.x + self.width <= middle.width;
                         cover: card.cover;
                         title: card.title;
                         detail: card.artist;
-                        clicked => { root.play(i); }
+                        clicked => { root.play-uri(card.uri); }
                     }
                 }
 
                 if root.view == View.settings: SettingsPage {
                     width: parent.width;
                     height: parent.height;
+                    library-ready: root.library-ready;
                     open-in-spotify(page) => { root.open-in-spotify(page); }
+                    change-key() => { root.change-key(); }
                 }
 
                 if root.view == View.playlist || root.view == View.profile: VerticalLayout {
@@ -263,7 +288,7 @@ export component Main inherits Window {
                         alignment: start;
                         if root.view == View.playlist: VerticalLayout {
                             alignment: center;
-                            PlayButton { width: 52px; fill: Theme.accent; playing: root.playing; clicked => { root.playing = !root.playing; } }
+                            PlayButton { width: 52px; fill: Theme.accent; playing: root.playing; clicked => { root.toggle-play(); } }
                         }
                         if root.view == View.profile: Label { text: "Lagu teratas"; font-size: 22px; font-weight: 700; }
                     }
@@ -290,9 +315,9 @@ export component Main inherits Window {
                             for track[i] in root.tracks: TrackRow {
                                 track: track;
                                 number: i + 1;
-                                active: i == root.current-row;
+                                active: track.uri == root.current.uri;
                                 show-album: root.wide;
-                                clicked => { root.play(i); }
+                                clicked => { root.play-uri(track.uri); }
                             }
                         }
                     }
@@ -338,11 +363,12 @@ export component Main inherits Window {
                     if root.panel == Panel.now: VerticalLayout {
                         padding: 8px;
                         spacing: 8px;
-                        Image { source: root.current-cover; width: 258px; height: 258px; }
+                        if root.has-song: Image { source: root.current-cover; width: 258px; height: 258px; }
                         Label { height: 32px; text: root.current.title; font-size: 22px; font-weight: 700; }
-                        Label { text: root.current.artist; color: Theme.muted; }
+                        Label { text: root.has-song ? root.current.artist : "Belum ada lagu yang diputar"; color: Theme.muted; }
+                        if root.has-song: TextButton { text: "Buka di Spotify"; clicked => { root.open-in-spotify(root.current.uri); } }
                     }
-                    if root.panel == Panel.queue: CoverRow {
+                    if root.panel == Panel.queue && root.has-song: CoverRow {
                         cover: root.current.cover;
                         title: root.current.title;
                         detail: root.current.artist;
@@ -351,7 +377,7 @@ export component Main inherits Window {
                     Label { height: 36px; text: "  Berikutnya"; color: Theme.muted; font-size: 13px; }
                     ListView {
                         vertical-stretch: 1;
-                        for track in root.queue: CoverRow { cover: track.cover; title: track.title; detail: track.artist; }
+                        for track in root.queue: CoverRow { cover: track.cover; title: track.title; detail: track.artist; clicked => { root.play-uri(track.uri); } }
                     }
                 }
             }
@@ -371,7 +397,7 @@ export component Main inherits Window {
                 spacing: 12px;
                 VerticalLayout {
                     alignment: center;
-                    Image { source: root.current.cover; width: 56px; height: 56px; }
+                    if root.has-song: Image { source: root.current.cover; width: 56px; height: 56px; }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -379,15 +405,6 @@ export component Main inherits Window {
                     horizontal-stretch: 1;
                     Label { text: root.current.title; }
                     Label { text: root.current.artist; font-size: 12px; color: Theme.muted; }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    IconButton {
-                        icon: root.liked ? @image-url("icons/heart-full.svg") : @image-url("icons/heart.svg");
-                        label: "Sukai lagu";
-                        active: root.liked;
-                        clicked => { root.liked = !root.liked; }
-                    }
                 }
             }
             VerticalLayout {
@@ -397,16 +414,22 @@ export component Main inherits Window {
                 HorizontalLayout {
                     alignment: center;
                     spacing: 14px;
-                    IconButton { icon: @image-url("icons/shuffle.svg"); label: "Acak"; clicked => { self.active = !self.active; } }
-                    IconButton { icon: @image-url("icons/previous.svg"); label: "Sebelumnya"; clicked => { root.play(root.current-row - 1); } }
-                    PlayButton { width: 34px; playing: root.playing; clicked => { root.playing = !root.playing; } }
-                    IconButton { icon: @image-url("icons/next.svg"); label: "Berikutnya"; clicked => { root.play(root.current-row + 1); } }
-                    IconButton { icon: @image-url("icons/repeat.svg"); label: "Ulangi"; clicked => { self.active = !self.active; } }
+                    IconButton { icon: @image-url("icons/shuffle.svg"); label: "Acak"; active: root.shuffle; enabled: root.can-shuffle; clicked => { root.toggle-shuffle(); } }
+                    IconButton { icon: @image-url("icons/previous.svg"); label: "Sebelumnya"; enabled: root.can-previous; clicked => { root.previous(); } }
+                    PlayButton { width: 34px; playing: root.playing; clicked => { root.toggle-play(); } }
+                    IconButton { icon: @image-url("icons/next.svg"); label: "Berikutnya"; enabled: root.can-next; clicked => { root.next(); } }
+                    IconButton {
+                        icon: root.repeat == RepeatMode.one ? @image-url("icons/repeat-one.svg") : @image-url("icons/repeat.svg");
+                        label: root.repeat == RepeatMode.off ? "Ulangi semua" : root.repeat == RepeatMode.all ? "Ulangi satu lagu" : "Matikan ulangi";
+                        active: root.repeat != RepeatMode.off;
+                        enabled: root.can-repeat;
+                        clicked => { root.cycle-repeat(); }
+                    }
                 }
                 HorizontalLayout {
                     spacing: 8px;
                     Label { width: 36px; text: root.elapsed; font-size: 12px; color: Theme.muted; horizontal-alignment: right; }
-                    Bar { horizontal-stretch: 1; label: "Posisi lagu"; value <=> root.progress; }
+                    Bar { horizontal-stretch: 1; label: "Posisi lagu"; value: root.progress; enabled: root.can-seek; changed(at) => { root.seek(at); } }
                     Label { width: 36px; text: root.current.duration; font-size: 12px; color: Theme.muted; }
                 }
             }
@@ -428,7 +451,7 @@ export component Main inherits Window {
                 }
                 VerticalLayout {
                     alignment: center;
-                    Bar { width: min(100px, root.width * 0.09); label: "Volume"; value: 0.6; }
+                    Bar { width: min(100px, root.width * 0.09); label: "Volume"; value: root.volume; changed(level) => { root.change-volume(level); } }
                 }
             }
         }
@@ -437,7 +460,7 @@ export component Main inherits Window {
 
     // Pengaturan dan profil
     IconButton {
-        x: root.width - 104px;
+        x: root.width - (root.library-ready ? 104px : 52px);
         y: 16px;
         icon: @image-url("icons/settings.svg");
         label: "Pengaturan";
@@ -445,7 +468,7 @@ export component Main inherits Window {
         active: root.view == View.settings;
         clicked => { root.view = View.settings; }
     }
-    Avatar {
+    if root.library-ready: Avatar {
         x: root.width - 56px;
         y: 12px;
         width: 40px;
@@ -470,5 +493,40 @@ export component Main inherits Window {
                 MenuRow { text: "Buka akun di Spotify"; clicked => { root.open-in-spotify("account"); } }
             }
         }
+    }
+
+    if root.setup != SetupStep.none: Rectangle {
+        background: Theme.base;
+        // Menahan klik ke tampilan di belakangnya
+        TouchArea {}
+        Image {
+            x: 20px;
+            y: 18px;
+            width: 102px;
+            height: 28px;
+            source: @image-url("spotify-logo.svg");
+        }
+        SetupPage {
+            step: root.setup;
+            detail: root.setup-detail;
+            submit-key(key) => { root.submit-key(key); }
+            open-dashboard() => { root.open-in-spotify("soloist-key"); }
+            open-downloads() => { root.open-in-spotify("soloist-download"); }
+            retry() => { root.retry(); }
+            change-key() => { root.change-key(); }
+        }
+    }
+
+    if root.notice != "": Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.height - 148px;
+        width: min(560px, root.width - 48px);
+        height: 48px;
+        border-radius: 12px;
+        background: Theme.text;
+        accessible-role: text;
+        accessible-label: root.notice;
+        Label { x: 16px; width: parent.width - 32px; text: root.notice; color: #000000; horizontal-alignment: center; }
+        TouchArea { clicked => { root.notice = ""; } }
     }
 }

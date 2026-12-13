@@ -1,0 +1,51 @@
+//! Pengaturan pengguna, disimpan saat aplikasi ditutup.
+use crate::{Main, Settings, Theme, soloist};
+use serde_json::{Value, json};
+use slint::{Color, ComponentHandle};
+use std::{fs, io, path::PathBuf};
+
+const CACHE_MB: [u32; 3] = [200, 500, 1000];
+
+fn path() -> PathBuf {
+    soloist::data_dir().join("settings.json")
+}
+
+/// Memasang pengaturan tersimpan ke jendela; hasilnya opsi untuk Soloist.
+pub fn load(window: &Main) -> soloist::Options {
+    let text = fs::read_to_string(path()).unwrap_or_default();
+    let saved: Value = serde_json::from_str(&text).unwrap_or_default();
+    let (theme, settings) = (window.global::<Theme>(), window.global::<Settings>());
+    if let Some(accent) = saved["accent"]
+        .as_u64()
+        .and_then(|color| u32::try_from(color).ok())
+    {
+        theme.set_accent(Color::from_argb_encoded(accent | 0xff00_0000));
+    }
+    theme.set_compact(saved["compact"] == true);
+    settings.set_library_collapsed(saved["library_collapsed"] == true);
+    if let Some(volume) = saved["start_volume"].as_f64() {
+        settings.set_start_volume(volume.clamp(0.0, 1.0) as f32);
+    }
+    let cache = saved["cache_limit"]
+        .as_u64()
+        .unwrap_or(0)
+        .min(CACHE_MB.len() as u64 - 1);
+    settings.set_cache_limit(cache as i32);
+    soloist::Options {
+        volume: (settings.get_start_volume() * 100.0).round() as u32,
+        cache_mb: CACHE_MB[cache as usize],
+    }
+}
+
+pub fn save(window: &Main) -> io::Result<()> {
+    let (theme, settings) = (window.global::<Theme>(), window.global::<Settings>());
+    let saved = json!({
+        "accent": theme.get_accent().as_argb_encoded(),
+        "compact": theme.get_compact(),
+        "library_collapsed": settings.get_library_collapsed(),
+        "start_volume": settings.get_start_volume(),
+        "cache_limit": settings.get_cache_limit(),
+    });
+    fs::create_dir_all(soloist::data_dir())?;
+    fs::write(path(), saved.to_string())
+}

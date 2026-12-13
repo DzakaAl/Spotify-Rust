@@ -1,17 +1,24 @@
 [package]
-name = "uji-ui"
+name = "spotify-rust"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [dependencies]
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
 # Memuat fontconfig saat program berjalan, jadi tidak butuh pkg-config.
 fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
-slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
-
+ctrlc = { version = "3.5.4", features = ["termination"] }
+dirs = "7"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
+keyring = "4.2"
+open = "5"
 serde_json = "1.0.157"
+tungstenite = "0.30.0"
 ureq = "3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [build-dependencies]
 slint-build = "1.19.1"

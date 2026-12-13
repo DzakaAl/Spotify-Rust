@@ -1,15 +1,11 @@
 import { Theme, Label, SettingRow, Switch, Choice, TextButton, Bar } from "widgets.slint";
 
-// Hanya pilihan yang didukung Soloist atau bisa dikerjakan aplikasi sendiri.
+// Hanya pilihan yang sudah berfungsi.
 export global Settings {
     in-out property <bool> library-collapsed: false;
-    // Opsi Soloist: --audio-device, --initial-volume, --cache-size
-    in-out property <int> audio-device: 0;
     in-out property <float> start-volume: 0.4;
+    // 200 MB, 500 MB, atau 1 GB
     in-out property <int> cache-limit: 0;
-    in-out property <bool> close-to-tray: true;
-    in-out property <bool> start-at-login: false;
-    in-out property <bool> media-keys: true;
 }
 
 component Heading inherits Label {
@@ -19,7 +15,9 @@ component Heading inherits Label {
 }
 
 export component SettingsPage inherits Flickable {
+    in property <bool> library-ready;
     callback open-in-spotify(string);
+    callback change-key();
     content-width: self.width;
     content-height: page.preferred-height;
     page := VerticalLayout {
@@ -34,6 +32,11 @@ export component SettingsPage inherits Flickable {
             title: "Langganan dan privasi";
             detail: "Dikelola di situs Spotify";
             TextButton { width: 130px; text: "Buka akun"; clicked => { root.open-in-spotify("account"); } }
+        }
+        SettingRow {
+            title: "Kunci Soloist";
+            detail: "Menghapus kunci lama dan menghentikan musik";
+            TextButton { width: 130px; text: "Ganti kunci"; clicked => { root.change-key(); } }
         }
 
         Heading { text: "Tampilan"; }
@@ -62,12 +65,12 @@ export component SettingsPage inherits Flickable {
                 }
             }
         }
-        SettingRow {
+        if root.library-ready: SettingRow {
             title: "Daftar ringkas";
             detail: "Menampilkan lebih banyak lagu sekaligus";
             Switch { label: "Daftar ringkas"; checked <=> Theme.compact; }
         }
-        SettingRow {
+        if root.library-ready: SettingRow {
             title: "Ciutkan koleksi";
             detail: "Hanya menampilkan sampul di sebelah kiri";
             Switch { label: "Ciutkan koleksi"; checked <=> Settings.library-collapsed; }
@@ -75,38 +78,19 @@ export component SettingsPage inherits Flickable {
 
         Heading { text: "Pemutaran"; }
         SettingRow {
-            title: "Keluaran audio";
-            detail: "Perangkat tempat musik diputar";
-            Choice { label: "Keluaran audio"; options: ["Bawaan sistem", "Speaker", "HDMI"]; selected <=> Settings.audio-device; }
-        }
-        SettingRow {
             title: "Volume awal";
             detail: round(Settings.start-volume * 100) + "% saat aplikasi dibuka";
-            Bar { width: 180px; label: "Volume awal"; value <=> Settings.start-volume; }
+            Bar {
+                width: 180px;
+                label: "Volume awal";
+                value: Settings.start-volume;
+                changed(value) => { Settings.start-volume = value; }
+            }
         }
-
-        Heading { text: "Penyimpanan"; }
         SettingRow {
             title: "Batas cache lagu";
-            detail: "Ruang disk yang boleh dipakai Soloist";
+            detail: "Berlaku setelah aplikasi dibuka ulang";
             Choice { label: "Batas cache lagu"; options: ["200 MB", "500 MB", "1 GB"]; selected <=> Settings.cache-limit; }
-        }
-
-        Heading { text: "Aplikasi"; }
-        SettingRow {
-            title: "Tutup ke tray";
-            detail: "Musik tetap berjalan saat jendela ditutup";
-            Switch { label: "Tutup ke tray"; checked <=> Settings.close-to-tray; }
-        }
-        SettingRow {
-            title: "Buka saat komputer menyala";
-            detail: "Aplikasi berjalan otomatis setelah kamu masuk";
-            Switch { label: "Buka saat komputer menyala"; checked <=> Settings.start-at-login; }
-        }
-        SettingRow {
-            title: "Tombol media";
-            detail: "Kendalikan musik dari keyboard atau headset";
-            Switch { label: "Tombol media"; checked <=> Settings.media-keys; }
         }
     }
 }

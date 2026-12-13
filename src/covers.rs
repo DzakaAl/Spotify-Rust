@@ -1,5 +1,5 @@
 //! Sampul dari CDN Spotify: diunduh di thread lain, disimpan secukupnya di RAM.
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use slint::{Rgba8Pixel, SharedPixelBuffer};
 use std::{
     cell::RefCell,
     collections::{HashSet, VecDeque},
@@ -112,8 +112,4 @@ pub fn round(pixels: &mut Pixels) {
         let distance = edge(i % size).hypot(edge(i / size));
         pixel.a = ((radius - distance + 0.5).clamp(0.0, 1.0) * 255.0) as u8;
     }
-}
-
-pub fn image(pixels: Pixels) -> Image {
-    Image::from_rgba8(pixels)
 }

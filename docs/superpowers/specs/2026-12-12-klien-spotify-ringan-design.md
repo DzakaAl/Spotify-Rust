@@ -52,12 +52,13 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 ## Tampilan
 
 - Susunannya mengikuti Spotify supaya akrab: koleksi di kiri, isi playlist di tengah, antrean di kanan, pemutar di bawah, pencarian di atas.
-- Logo resmi Spotify tampil utuh di bilah atas sebagai sumber konten. Panduan Spotify melarangnya dipakai sebagai ikon atau nama aplikasi ini.
+- Logo resmi Spotify tampil utuh di bilah atas sebagai sumber konten. Pengguna memutuskan nama yang tampil dan ikon tetap Spotify karena dipakai sendiri; panduan Spotify melarangnya, jadi keduanya harus diganti sebelum aplikasi dibagikan. Nama internal dan nama perangkat: `spotify-rust`.
 - Sampul asli dari CDN Spotify, tidak dipotong atau ditutupi, dan disimpan di RAM dengan batas 4 MB.
 - Latar hitam dan panel abu-abu gelap seperti Spotify, dengan sudut lebih membulat dan pemutar mengambang.
 - Halaman: beranda, playlist, profil (nama dan foto dari Web API), dan pengaturan (akun, tampilan, keluaran audio, volume awal, batas cache, tray, buka otomatis, tombol media).
 - Profil hanya ditampilkan; tanpa fitur edit karena Web API hanya bisa membacanya.
 - Panel kanan: sedang diputar dan antrean. Koleksi dan panel kanan bisa diciutkan.
+- Fitur yang belum tersambung disembunyikan: koleksi, pencarian, profil, keluaran audio, tray, buka otomatis, dan tombol media. Kotak atas sementara menerima tautan Spotify.
 - Fitur yang tidak didukung API tidak ditampilkan. Soloist tidak punya opsi untuk kualitas audio, crossfade, equalizer, normalisasi, maupun sakelar autoplay.
 - Tanpa lirik: Soloist tidak menyediakannya, dan [kebijakan developer Spotify](https://developer.spotify.com/policy) (berlaku 7 Januari 2027) melarang integrasi dengan lirik dari layanan lain.
 - Batas Web API: pencarian maksimal 10 hasil per permintaan; simpan lagu lewat `/me/library`. Aturan membaca isi playlist milik orang lain perlu dicek saat dibangun.
@@ -108,7 +109,7 @@ Target < 100 MB tercapai dengan sisa 2,6 MB. UI contoh sudah memuat sampul lewat
 ## Urutan pengerjaan
 
 1. Uji kelayakan (`uji-soloist/`, sekali pakai): pairing, satu lagu, autoplay, antrean, RAM/CPU. Jika gagal, berhenti dan tinjau.
-2. Ukur jendela Slint kecil (`uji-ui/`, sekali pakai) bersama Soloist selama 30 menit; tinjau jika total lewat 100 MB. Lalu penyiapan, tutorial, keychain, dan pengelola Soloist.
+2. Ukur jendela Slint bersama Soloist selama 30 menit (selesai). Penyiapan, keychain, dan pengelola Soloist (selesai; pengunduh Soloist otomatis belum).
 3. Pemutar dan panel antrean.
 4. Pencarian, library, dan playlist.
 5. Tombol media, paket tiga OS, dan pengukuran.

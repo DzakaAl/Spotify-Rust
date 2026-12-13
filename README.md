@@ -2,7 +2,28 @@
 
 Klien Spotify desktop ringan dengan Rust untuk Linux, macOS, dan Windows. Audio diputar oleh [Spotify Soloist](https://developer.spotify.com/documentation/soloist); pencarian dan library memakai Spotify Web API.
 
-Status: tahap 1 (uji kelayakan) lolos, tahap 2 dimulai. Aplikasinya belum ada. Proyek ini tidak berafiliasi dengan Spotify.
+Status: pemutar sudah jalan (tahap 3); koleksi, pencarian, dan profil belum. Untuk pemakaian pribadi. Proyek ini tidak berafiliasi dengan Spotify.
+
+## Menjalankan
+
+Butuh Spotify Premium dan Rust.
+
+1. Unduh Soloist dari [halaman resmi](https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates), lalu taruh programnya di `~/.local/share/spotify-rust/bin/soloist` (Linux). Di macOS dan Windows, aplikasi menampilkan lokasinya.
+2. Jalankan `cargo run --release`, lalu ikuti petunjuk di layar: masukkan kunci Soloist dan pilih perangkat **Spotify Rust** dari aplikasi Spotify. Keduanya cukup sekali.
+3. Tempel tautan lagu, album, atau playlist di kotak atas, lalu tekan Enter.
+
+## Mengembangkan
+
+- `alat/uji.sh`: semua tes, termasuk alur putar dengan Soloist tiruan.
+- `alat/ukur.sh`: mengukur RAM aplikasi dan Soloist yang sedang berjalan (Linux).
+- Mencoba UI tanpa akun, dengan lagu buatan:
+
+  ```sh
+  SPOTIFY_RUST_DATA=/tmp/uji-spotify UJI_KUNCI=uji TIRUAN_MODE=memutar \
+      SOLOIST_BIN=alat/soloist-tiruan.py cargo run
+  ```
+
+Logo di `ui/` berasal dari [panduan desain Spotify](https://developer.spotify.com/documentation/design) dan milik Spotify.
 
 ## Rencana
 
@@ -30,21 +51,3 @@ Butuh Spotify Premium, Rust, dan aplikasi Spotify di jaringan yang sama untuk pa
 4. Masukkan kunci saat diminta, lalu pilih perangkat **Uji Soloist** dari aplikasi Spotify.
 
 Pengukuran RAM/CPU hanya tersedia di Linux.
-
-## Mengukur UI bersama Soloist (tahap 2, Linux)
-
-`uji-ui` adalah tampilan contoh; tombolnya belum mengendalikan musik. Lagu dan sampulnya diambil dari antrean terakhir yang dicatat `uji-soloist`. Setel `UJI_BUATAN=1` untuk memakai data buatan.
-
-1. Di `uji-soloist/`, putar musik selama 35 menit:
-
-   ```sh
-   cargo run --release -- "https://open.spotify.com/track/..." 35
-   ```
-
-2. Setelah muncul `[INFO] Musik diputar`, buka terminal kedua di `uji-ui/` dan ukur 30 menit:
-
-   ```sh
-   cargo run --release -- 1800 "$(cat ../uji-soloist/data/soloist.pid)" | tee target/hasil.csv
-   ```
-
-Logo Spotify di `uji-ui/ui/spotify-logo.svg` berasal dari [panduan desain Spotify](https://developer.spotify.com/documentation/design) dan milik Spotify; dipakai hanya untuk menandai sumber konten.
