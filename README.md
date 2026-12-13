@@ -13,6 +13,21 @@ Butuh Spotify Premium dan Rust.
 3. Di beranda, pilih **Hubungkan** dan ikuti langkahnya untuk memunculkan playlist, pencarian, dan profil. Butuh Client ID dari [dashboard Spotify](https://developer.spotify.com/dashboard) dengan Redirect URI `http://127.0.0.1:8000/callback`; Client Secret tidak dipakai.
 4. Cari lagu di kotak atas, atau tempel tautan lagu, album, atau playlist.
 
+Versi siap pakai untuk Linux, macOS (Apple Silicon), dan Windows ada di halaman [Releases](https://github.com/DzakaAl/Spotify-Rust/releases). Programnya belum ditandatangani, jadi macOS dan Windows menampilkan peringatan saat pertama dibuka.
+
+## Rilis otomatis
+
+Setiap push ke `main` yang mengubah aplikasi menerbitkan versi baru. Nomornya mengikuti jenis commit:
+
+| Commit | Contoh kenaikan |
+|---|---|
+| `feat(x): ...` | 0.1.0 → 0.2.0 |
+| `fix`, `perf`, `refactor`, `style(x): ...` | 0.2.0 → 0.2.1 |
+| `feat(x)!: ...` (dengan tanda seru) | 0.2.1 → 1.0.0 → 2.0.0 |
+| `docs`, `chore`, `test`, `ci(x): ...` | tidak rilis |
+
+Versi juga bisa dinaikkan manual dari tab Actions → Rilis → Run workflow.
+
 ## Mengembangkan
 
 - `alat/uji.sh`: semua tes, termasuk alur putar dan login dengan Soloist dan Web API tiruan.

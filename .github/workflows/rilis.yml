@@ -1,0 +1,112 @@
+name: Rilis
+
+on:
+  push:
+    branches: [main]
+    paths: [src/**, ui/**, build.rs, Cargo.toml, Cargo.lock, .github/workflows/rilis.yml]
+  workflow_dispatch:
+    inputs:
+      naik:
+        description: Bagian versi yang dinaikkan
+        type: choice
+        options: [otomatis, major, minor, patch]
+        default: otomatis
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rilis
+
+jobs:
+  versi:
+    runs-on: ubuntu-22.04
+    outputs:
+      versi: ${{ steps.versi.outputs.versi }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: versi
+        env:
+          NAIK: ${{ inputs.naik || 'otomatis' }}
+        run: |
+          versi=$(alat/versi.sh "$NAIK")
+          echo "versi=$versi" >> "$GITHUB_OUTPUT"
+          echo "Versi berikutnya: ${versi:-tidak ada rilis}" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: versi
+    if: needs.versi.outputs.versi != ''
+    strategy:
+      matrix:
+        include:
+          # Ubuntu lama supaya programnya jalan di lebih banyak distro
+          - { os: ubuntu-22.04, nama: linux-x86_64 }
+          - { os: macos-15, nama: macos-arm64 }
+          - { os: windows-2025, nama: windows-x86_64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSI: ${{ needs.versi.outputs.versi }}
+      PAKET: spotify-rust-${{ needs.versi.outputs.versi }}-${{ matrix.nama }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update && rustup default stable
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ matrix.nama }}-${{ hashFiles('Cargo.lock') }}
+      - name: Tes
+        if: runner.os == 'Linux'
+        run: alat/uji.sh
+      - name: Pasang nomor versi
+        run: |
+          # Hanya baris versi pertama, yaitu versi paketnya
+          perl -0pi -e 's/^version = ".*?"/version = "$ENV{VERSI}"/m' Cargo.toml
+          grep -m1 '^version' Cargo.toml
+      - run: cargo build --release
+      - name: Kemas
+        run: |
+          mkdir "$PAKET" hasil
+          cp README.md "$PAKET/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/spotify-rust.exe "$PAKET/"
+            7z a "hasil/$PAKET.zip" "$PAKET"
+          else
+            cp target/release/spotify-rust "$PAKET/"
+            tar -czf "hasil/$PAKET.tar.gz" "$PAKET"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.nama }}
+          path: hasil/*
+          if-no-files-found: error
+          retention-days: 1
+
+  rilis:
+    needs: [versi, build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSI: ${{ needs.versi.outputs.versi }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          path: hasil
+          merge-multiple: true
+      - name: Terbitkan
+        run: |
+          terakhir=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)
+          git log --format='- %s (%h)' "${terakhir:+$terakhir..}HEAD" > catatan.md
+          (cd hasil && sha256sum -- * > SHA256SUMS)
+          gh release create "v$VERSI" hasil/* --target "$GITHUB_SHA" --title "v$VERSI" --notes-file catatan.md
