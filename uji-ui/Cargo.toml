@@ -1,0 +1,22 @@
+[package]
+name = "uji-ui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# Memuat fontconfig saat program berjalan, jadi tidak butuh pkg-config.
+fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+serde_json = "1.0.157"
+ureq = "3"
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,474 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Track, View, Panel, Label, IconButton, PlayButton, Bar, CoverRow, TrackRow, Avatar, MenuRow, Card, Tile } from "widgets.slint";
+import { Settings, SettingsPage } from "settings.slint";
+export { Track, View, Panel, Settings }
+
+export component Main inherits Window {
+    in property <[Track]> tracks;
+    in property <[Track]> queue;
+    in property <[Track]> playlists;
+    in property <[Track]> cards;
+    in property <string> user-name;
+    in property <string> user-initial;
+    in property <string> greeting;
+    // Sampul besar
+    in property <image> header-cover;
+    in property <image> current-cover;
+    in property <string> elapsed: "0:00";
+    in-out property <Track> current;
+    in-out property <int> current-row: 0;
+    in-out property <int> selected-playlist: 0;
+    in-out property <bool> playing: true;
+    in-out property <float> progress;
+    in-out property <View> view: View.home;
+    in-out property <Panel> panel: Panel.now;
+    in-out property <length> scroll: 0px;
+    // Meminta Rust memuat sampul besar untuk pilihan yang baru
+    callback selection-changed();
+    callback open-in-spotify(string);
+    property <bool> liked;
+    // Panel yang dibuka lagi setelah diciutkan
+    property <Panel> last-panel: Panel.now;
+    property <bool> panel-fits: root.width >= 1000px;
+    property <bool> panel-visible: root.panel != Panel.none && root.panel-fits;
+    property <length> library-width: Settings.library-collapsed ? 80px : root.width >= 900px ? 290px : 220px;
+    property <length> panel-width: root.panel-visible ? 290px : root.panel-fits ? 48px : 0px;
+    property <bool> wide: root.width - root.library-width - root.panel-width >= 590px;
+    property <Track> playlist: root.playlists[root.selected-playlist];
+
+    function play(row: int) {
+        if row >= 0 && row < root.tracks.length {
+            root.current = root.tracks[row];
+            root.current-row = row;
+            root.progress = 0;
+            root.playing = true;
+            root.liked = false;
+            root.selection-changed();
+        }
+    }
+    function open-playlist(row: int) {
+        root.selected-playlist = row;
+        root.view = View.playlist;
+        root.selection-changed();
+    }
+    function toggle(panel: Panel) {
+        root.last-panel = panel;
+        root.panel = root.panel == panel ? Panel.none : panel;
+    }
+
+    title: "Uji tampilan";
+    preferred-width: 1280px;
+    preferred-height: 760px;
+    min-width: 760px;
+    min-height: 480px;
+    background: Theme.base;
+
+    // Logo resmi sebagai sumber konten; jangan diwarnai ulang, dipotong, atau ditutupi.
+    Image {
+        x: 20px;
+        y: 18px;
+        width: 102px;
+        height: 28px;
+        source: @image-url("spotify-logo.svg");
+        accessible-role: image;
+        accessible-label: "Spotify";
+    }
+
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        padding: 8px;
+        spacing: 8px;
+
+        // Bilah atas
+        HorizontalLayout {
+            height: 48px;
+            alignment: center;
+            spacing: 8px;
+            Rectangle {
+                width: 48px;
+                border-radius: 24px;
+                background: Theme.raised;
+                IconButton {
+                    icon: @image-url("icons/home.svg");
+                    label: "Beranda";
+                    icon-size: 22px;
+                    active: root.view == View.home;
+                    clicked => { root.view = View.home; }
+                }
+            }
+            Rectangle {
+                width: min(440px, root.width - 340px);
+                border-radius: 24px;
+                background: Theme.raised;
+                border-width: search.has-focus ? 2px : 0px;
+                border-color: Theme.text;
+                Image { x: 14px; source: @image-url("icons/search.svg"); width: 20px; height: 20px; colorize: Theme.muted; }
+                search := TextInput {
+                    x: 46px;
+                    width: parent.width - 62px;
+                    color: Theme.text;
+                    font-size: 15px;
+                    vertical-alignment: center;
+                    single-line: true;
+                    accessible-label: "Cari lagu";
+                }
+                if search.text == "": Label { x: 46px; text: "Apa yang ingin kamu putar?"; font-size: 15px; color: Theme.muted; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            vertical-stretch: 1;
+
+            // Koleksi
+            Rectangle {
+                width: root.library-width;
+                border-radius: Theme.radius;
+                background: Theme.panel;
+                VerticalLayout {
+                    padding: 8px;
+                    HorizontalLayout {
+                        height: 48px;
+                        padding-left: Settings.library-collapsed ? 0 : 8px;
+                        spacing: 10px;
+                        if !Settings.library-collapsed: VerticalLayout {
+                            alignment: center;
+                            Image { source: @image-url("icons/library.svg"); width: 22px; height: 22px; colorize: Theme.muted; }
+                        }
+                        if !Settings.library-collapsed: Label { text: "Koleksi Kamu"; font-size: 16px; font-weight: 700; horizontal-stretch: 1; }
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                alignment: center;
+                                IconButton {
+                                    icon: Settings.library-collapsed ? @image-url("icons/chevron-right.svg") : @image-url("icons/chevron-left.svg");
+                                    label: Settings.library-collapsed ? "Lebarkan koleksi" : "Ciutkan koleksi";
+                                    clicked => { Settings.library-collapsed = !Settings.library-collapsed; }
+                                }
+                            }
+                        }
+                    }
+                    ListView {
+                        for playlist[i] in root.playlists: CoverRow {
+                            cover: playlist.cover;
+                            title: playlist.title;
+                            detail: playlist.artist;
+                            collapsed: Settings.library-collapsed;
+                            selected: root.view == View.playlist && i == root.selected-playlist;
+                            clicked => { root.open-playlist(i); }
+                        }
+                    }
+                }
+            }
+
+            // Bagian tengah
+            middle := Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Theme.radius;
+                background: Theme.panel;
+                clip: true;
+
+                if root.view == View.home: Flickable {
+                    content-width: self.width;
+                    content-height: root.wide ? 720px : 788px;
+                    Label { x: 28px; y: 22px; text: root.greeting; font-size: 30px; font-weight: 800; }
+                    Rectangle {
+                        x: 24px;
+                        y: 76px;
+                        width: middle.width - 48px;
+                        height: 192px;
+                        border-radius: Theme.radius;
+                        background: Theme.raised;
+                        HorizontalLayout {
+                            padding: 20px;
+                            spacing: 24px;
+                            Image { source: root.current-cover; width: 152px; height: 152px; }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                horizontal-stretch: 1;
+                                Label { text: root.playing ? "Sedang diputar" : "Dijeda"; font-size: 13px; color: Theme.muted; }
+                                Label { text: root.current.title; font-size: 32px; font-weight: 800; }
+                                Label { text: root.current.artist; font-size: 15px; color: Theme.muted; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                PlayButton { width: 60px; fill: Theme.accent; playing: root.playing; clicked => { root.playing = !root.playing; } }
+                            }
+                        }
+                    }
+                    for tile[i] in root.playlists: Rectangle {
+                        property <int> columns: root.wide ? 3 : 2;
+                        property <length> cell: (middle.width - 48px + 12px) / self.columns;
+                        visible: i < 6;
+                        x: 24px + mod(i, self.columns) * self.cell;
+                        y: 288px + floor(i / self.columns) * 68px;
+                        width: self.cell - 12px;
+                        height: 56px;
+                        if i < 6: Tile {
+                            cover: tile.cover;
+                            title: tile.title;
+                            clicked => { root.open-playlist(i); }
+                        }
+                    }
+                    Label { x: 24px; y: root.wide ? 436px : 504px; text: "Dari antreanmu"; font-size: 22px; font-weight: 700; }
+                    for card[i] in root.cards: Card {
+                        x: 12px + mod(i, 6) * 172px;
+                        y: root.wide ? 472px : 540px;
+                        visible: self.x + self.width <= middle.width;
+                        cover: card.cover;
+                        title: card.title;
+                        detail: card.artist;
+                        clicked => { root.play(i); }
+                    }
+                }
+
+                if root.view == View.settings: SettingsPage {
+                    width: parent.width;
+                    height: parent.height;
+                    open-in-spotify(page) => { root.open-in-spotify(page); }
+                }
+
+                if root.view == View.playlist || root.view == View.profile: VerticalLayout {
+                    Rectangle {
+                        height: 176px;
+                        HorizontalLayout {
+                            padding: 24px;
+                            spacing: 20px;
+                            if root.view == View.profile: Avatar { width: 128px; initial: root.user-initial; }
+                            if root.view == View.playlist: Image { source: root.header-cover; width: 128px; height: 128px; }
+                            VerticalLayout {
+                                alignment: end;
+                                spacing: 6px;
+                                horizontal-stretch: 1;
+                                Label { text: root.view == View.profile ? "Profil" : "Playlist"; font-size: 13px; }
+                                Label {
+                                    text: root.view == View.profile ? root.user-name : root.playlist.title;
+                                    font-size: 40px;
+                                    font-weight: 800;
+                                }
+                                Label {
+                                    text: root.view == View.profile ? root.playlists.length + " playlist" : root.playlist.artist;
+                                    color: #dedede;
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        height: 80px;
+                        padding-left: 24px;
+                        alignment: start;
+                        if root.view == View.playlist: VerticalLayout {
+                            alignment: center;
+                            PlayButton { width: 52px; fill: Theme.accent; playing: root.playing; clicked => { root.playing = !root.playing; } }
+                        }
+                        if root.view == View.profile: Label { text: "Lagu teratas"; font-size: 22px; font-weight: 700; }
+                    }
+                    HorizontalLayout {
+                        height: 32px;
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        spacing: 16px;
+                        Label { width: 28px; text: "#"; horizontal-alignment: right; color: Theme.muted; font-size: 13px; }
+                        Rectangle {
+                            width: 40px;
+                            Label { x: 0; width: 80px; text: "Judul"; color: Theme.muted; font-size: 13px; }
+                        }
+                        Rectangle { horizontal-stretch: 1; preferred-width: 0; }
+                        if root.wide: Label { horizontal-stretch: 1; preferred-width: 0; text: "Album"; color: Theme.muted; font-size: 13px; }
+                        Label { width: 44px; text: "Durasi"; horizontal-alignment: right; color: Theme.muted; font-size: 13px; }
+                    }
+                    Rectangle { height: 1px; background: Theme.hover; }
+                    HorizontalLayout {
+                        padding: 8px;
+                        vertical-stretch: 1;
+                        ListView {
+                            content-y <=> root.scroll;
+                            for track[i] in root.tracks: TrackRow {
+                                track: track;
+                                number: i + 1;
+                                active: i == root.current-row;
+                                show-album: root.wide;
+                                clicked => { root.play(i); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Panel kanan
+            if root.panel-fits && !root.panel-visible: Rectangle {
+                width: root.panel-width;
+                border-radius: Theme.radius;
+                background: Theme.panel;
+                IconButton {
+                    y: 16px;
+                    icon: @image-url("icons/chevron-left.svg");
+                    label: "Lebarkan panel kanan";
+                    clicked => { root.toggle(root.last-panel); }
+                }
+            }
+            if root.panel-visible: Rectangle {
+                width: 290px;
+                border-radius: Theme.radius;
+                background: Theme.panel;
+                VerticalLayout {
+                    padding: 8px;
+                    HorizontalLayout {
+                        height: 48px;
+                        padding-left: 8px;
+                        Label {
+                            text: root.panel == Panel.now ? "Sedang diputar" : "Antrean";
+                            font-size: 16px;
+                            font-weight: 700;
+                            horizontal-stretch: 1;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                icon: @image-url("icons/chevron-right.svg");
+                                label: "Ciutkan panel kanan";
+                                clicked => { root.toggle(root.panel); }
+                            }
+                        }
+                    }
+                    if root.panel == Panel.now: VerticalLayout {
+                        padding: 8px;
+                        spacing: 8px;
+                        Image { source: root.current-cover; width: 258px; height: 258px; }
+                        Label { height: 32px; text: root.current.title; font-size: 22px; font-weight: 700; }
+                        Label { text: root.current.artist; color: Theme.muted; }
+                    }
+                    if root.panel == Panel.queue: CoverRow {
+                        cover: root.current.cover;
+                        title: root.current.title;
+                        detail: root.current.artist;
+                        active: true;
+                    }
+                    Label { height: 36px; text: "  Berikutnya"; color: Theme.muted; font-size: 13px; }
+                    ListView {
+                        vertical-stretch: 1;
+                        for track in root.queue: CoverRow { cover: track.cover; title: track.title; detail: track.artist; }
+                    }
+                }
+            }
+        }
+
+        // Pemutar
+        Rectangle {
+            height: 80px;
+            border-radius: Theme.radius;
+            background: Theme.raised;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 16px;
+            spacing: 16px;
+            HorizontalLayout {
+                width: root.width * 0.27;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Image { source: root.current.cover; width: 56px; height: 56px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    horizontal-stretch: 1;
+                    Label { text: root.current.title; }
+                    Label { text: root.current.artist; font-size: 12px; color: Theme.muted; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        icon: root.liked ? @image-url("icons/heart-full.svg") : @image-url("icons/heart.svg");
+                        label: "Sukai lagu";
+                        active: root.liked;
+                        clicked => { root.liked = !root.liked; }
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 14px;
+                    IconButton { icon: @image-url("icons/shuffle.svg"); label: "Acak"; clicked => { self.active = !self.active; } }
+                    IconButton { icon: @image-url("icons/previous.svg"); label: "Sebelumnya"; clicked => { root.play(root.current-row - 1); } }
+                    PlayButton { width: 34px; playing: root.playing; clicked => { root.playing = !root.playing; } }
+                    IconButton { icon: @image-url("icons/next.svg"); label: "Berikutnya"; clicked => { root.play(root.current-row + 1); } }
+                    IconButton { icon: @image-url("icons/repeat.svg"); label: "Ulangi"; clicked => { self.active = !self.active; } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Label { width: 36px; text: root.elapsed; font-size: 12px; color: Theme.muted; horizontal-alignment: right; }
+                    Bar { horizontal-stretch: 1; label: "Posisi lagu"; value <=> root.progress; }
+                    Label { width: 36px; text: root.current.duration; font-size: 12px; color: Theme.muted; }
+                }
+            }
+            HorizontalLayout {
+                width: root.width * 0.27;
+                alignment: end;
+                spacing: 4px;
+                VerticalLayout {
+                    alignment: center;
+                    IconButton { icon: @image-url("icons/now-playing.svg"); label: "Sedang diputar"; active: root.panel == Panel.now; clicked => { root.toggle(Panel.now); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    IconButton { icon: @image-url("icons/queue.svg"); label: "Antrean"; active: root.panel == Panel.queue; clicked => { root.toggle(Panel.queue); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Image { source: @image-url("icons/volume.svg"); width: 18px; height: 18px; colorize: Theme.muted; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Bar { width: min(100px, root.width * 0.09); label: "Volume"; value: 0.6; }
+                }
+            }
+        }
+        }
+    }
+
+    // Pengaturan dan profil
+    IconButton {
+        x: root.width - 104px;
+        y: 16px;
+        icon: @image-url("icons/settings.svg");
+        label: "Pengaturan";
+        icon-size: 22px;
+        active: root.view == View.settings;
+        clicked => { root.view = View.settings; }
+    }
+    Avatar {
+        x: root.width - 56px;
+        y: 12px;
+        width: 40px;
+        initial: root.user-initial;
+        accessible-role: button;
+        accessible-label: "Profil " + root.user-name;
+        accessible-action-default => { menu.show(); }
+        TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    }
+    menu := PopupWindow {
+        x: root.width - 208px;
+        y: 58px;
+        width: 192px;
+        height: 128px;
+        Rectangle {
+            border-radius: 6px;
+            background: #282828;
+            VerticalLayout {
+                padding: 4px;
+                MenuRow { text: "Profil"; clicked => { root.view = View.profile; } }
+                MenuRow { text: "Pengaturan"; clicked => { root.view = View.settings; } }
+                MenuRow { text: "Buka akun di Spotify"; clicked => { root.open-in-spotify("account"); } }
+            }
+        }
+    }
+}

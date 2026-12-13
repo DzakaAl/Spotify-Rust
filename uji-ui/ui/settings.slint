@@ -1,0 +1,112 @@
+import { Theme, Label, SettingRow, Switch, Choice, TextButton, Bar } from "widgets.slint";
+
+// Hanya pilihan yang didukung Soloist atau bisa dikerjakan aplikasi sendiri.
+export global Settings {
+    in-out property <bool> library-collapsed: false;
+    // Opsi Soloist: --audio-device, --initial-volume, --cache-size
+    in-out property <int> audio-device: 0;
+    in-out property <float> start-volume: 0.4;
+    in-out property <int> cache-limit: 0;
+    in-out property <bool> close-to-tray: true;
+    in-out property <bool> start-at-login: false;
+    in-out property <bool> media-keys: true;
+}
+
+component Heading inherits Label {
+    height: 56px;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+export component SettingsPage inherits Flickable {
+    callback open-in-spotify(string);
+    content-width: self.width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        x: 0;
+        y: 0;
+        width: min(root.width, 760px);
+        padding: 28px;
+        Label { height: 52px; text: "Pengaturan"; font-size: 30px; font-weight: 800; }
+
+        Heading { text: "Akun"; }
+        SettingRow {
+            title: "Langganan dan privasi";
+            detail: "Dikelola di situs Spotify";
+            TextButton { width: 130px; text: "Buka akun"; clicked => { root.open-in-spotify("account"); } }
+        }
+
+        Heading { text: "Tampilan"; }
+        SettingRow {
+            title: "Warna aksen";
+            detail: "Dipakai tombol utama dan lagu yang diputar";
+            HorizontalLayout {
+                spacing: 10px;
+                for choice in [
+                    { name: "Hijau", value: #1ed760 },
+                    { name: "Biru", value: #5aa9ff },
+                    { name: "Jingga", value: #ff9f5a },
+                    { name: "Merah muda", value: #ff7eb6 },
+                ]: Rectangle {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 15px;
+                    border-width: Theme.accent == choice.value ? 2px : 0px;
+                    border-color: Theme.text;
+                    accessible-role: radio-button;
+                    accessible-label: choice.name;
+                    accessible-checked: Theme.accent == choice.value;
+                    accessible-action-default => { Theme.accent = choice.value; }
+                    Rectangle { width: 20px; height: 20px; border-radius: 10px; background: choice.value; }
+                    TouchArea { mouse-cursor: pointer; clicked => { Theme.accent = choice.value; } }
+                }
+            }
+        }
+        SettingRow {
+            title: "Daftar ringkas";
+            detail: "Menampilkan lebih banyak lagu sekaligus";
+            Switch { label: "Daftar ringkas"; checked <=> Theme.compact; }
+        }
+        SettingRow {
+            title: "Ciutkan koleksi";
+            detail: "Hanya menampilkan sampul di sebelah kiri";
+            Switch { label: "Ciutkan koleksi"; checked <=> Settings.library-collapsed; }
+        }
+
+        Heading { text: "Pemutaran"; }
+        SettingRow {
+            title: "Keluaran audio";
+            detail: "Perangkat tempat musik diputar";
+            Choice { label: "Keluaran audio"; options: ["Bawaan sistem", "Speaker", "HDMI"]; selected <=> Settings.audio-device; }
+        }
+        SettingRow {
+            title: "Volume awal";
+            detail: round(Settings.start-volume * 100) + "% saat aplikasi dibuka";
+            Bar { width: 180px; label: "Volume awal"; value <=> Settings.start-volume; }
+        }
+
+        Heading { text: "Penyimpanan"; }
+        SettingRow {
+            title: "Batas cache lagu";
+            detail: "Ruang disk yang boleh dipakai Soloist";
+            Choice { label: "Batas cache lagu"; options: ["200 MB", "500 MB", "1 GB"]; selected <=> Settings.cache-limit; }
+        }
+
+        Heading { text: "Aplikasi"; }
+        SettingRow {
+            title: "Tutup ke tray";
+            detail: "Musik tetap berjalan saat jendela ditutup";
+            Switch { label: "Tutup ke tray"; checked <=> Settings.close-to-tray; }
+        }
+        SettingRow {
+            title: "Buka saat komputer menyala";
+            detail: "Aplikasi berjalan otomatis setelah kamu masuk";
+            Switch { label: "Buka saat komputer menyala"; checked <=> Settings.start-at-login; }
+        }
+        SettingRow {
+            title: "Tombol media";
+            detail: "Kendalikan musik dari keyboard atau headset";
+            Switch { label: "Tombol media"; checked <=> Settings.media-keys; }
+        }
+    }
+}
