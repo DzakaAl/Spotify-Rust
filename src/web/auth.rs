@@ -11,8 +11,9 @@ use std::{
 };
 use url::Url;
 
-/// Didaftarkan pengguna di dashboard. Untuk PKCE, Spotify menerima port loopback mana pun.
-pub const REDIRECT_URI: &str = "http://127.0.0.1:8000/callback";
+/// Didaftarkan pengguna di dashboard. Portnya sengaja yang jarang dipakai server development.
+pub const REDIRECT_URI: &str = "http://127.0.0.1:27483/callback";
+const PORT: u16 = 27483;
 const SCOPES: &str = "playlist-read-private user-library-read user-library-modify user-top-read \
                       playlist-modify-private playlist-modify-public \
                       user-read-playback-state user-modify-playback-state";
@@ -35,10 +36,13 @@ pub fn login(
     on_event: &dyn Fn(Event),
 ) -> Result<Option<Client>, Error> {
     let other = |error: std::io::Error| Error::Other(format!("Login tidak bisa dimulai: {error}"));
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(other)?;
+    // Kalau portnya terpakai, port lain tetap diterima Spotify untuk login PKCE.
+    let listener = TcpListener::bind(("127.0.0.1", PORT))
+        .or_else(|_| TcpListener::bind("127.0.0.1:0"))
+        .map_err(other)?;
     listener.set_nonblocking(true).map_err(other)?;
     let port = listener.local_addr().map_err(other)?.port();
-    let redirect = REDIRECT_URI.replace("8000", &port.to_string());
+    let redirect = REDIRECT_URI.replace(&PORT.to_string(), &port.to_string());
     let (verifier, state) = (random()?, random()?);
     let challenge = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
     let query = [
