@@ -1,6 +1,6 @@
 # Klien Spotify ringan (Rust): rancangan
 
-Status: pendekatan Soloist + Web API dipilih pengguna; rancangan rinci menunggu persetujuan. Menggantikan rancangan librespot.
+Status: disetujui pengguna pada 2026-12-13; uji tahap 1 lolos. Menggantikan rancangan librespot.
 
 ## Tujuan
 
@@ -63,12 +63,28 @@ Build berlaku 90 hari. Aplikasi memeriksa versi baru dalam 30 hari terakhir dan 
 
 ## Target keringanan
 
-UI < 100 MB RAM; UI < 1% satu core saat diam dan < 3% saat memutar. Beban Soloist diukur terpisah dan ikut dilaporkan dalam total. Target total saat memutar < 250 MB, ditinjau setelah pengukuran.
+Total RAM saat memutar di Linux < 100 MB: UI maksimal 40 MB, Soloist sekitar 60 MB (dipantau, di luar kendali aplikasi). CPU UI < 1% satu core saat diam dan < 3% saat memutar. Target macOS dan Windows ditentukan setelah diukur.
+
+- Slint memakai renderer software, dengan animasi sederhana.
+- Sampul dimuat dalam ukuran kecil; hanya yang terlihat disimpan di RAM, sisanya di disk.
+- Daftar dimuat per halaman.
+- Jendela dilepas saat ditutup ke tray.
+
+## Hasil uji tahap 1 (2026-12-13, Linux, Soloist 2.0.0.24)
+
+- Satu lagu diputar, antrean terisi 80 lagu `autoplay`, dan musik berlanjut ke lagu berikutnya.
+- Soloist: 56 MB RAM dan 8,6% satu core. Ini sampel 10 detik di awal lagu dengan log lengkap aktif.
+- Percobaan pertama gagal: lagu berhenti sekitar 0,4 detik setelah mulai. Penyebabnya belum pasti; dugaan: bertabrakan dengan perpindahan musik saat pairing, atau terpengaruh klien lain yang sedang berjalan.
+
+Akibatnya untuk pengelola Soloist:
+
+- Setelah pairing, tunggu pemutar stabil dan pastikan lagu benar-benar berjalan; jika berhenti sendiri, coba sekali lagi.
+- `logged_in: false` saat mulai bisa berarti login tersimpan masih diproses; tunggu beberapa detik sebelum meminta pairing.
 
 ## Urutan pengerjaan
 
 1. Uji kelayakan (`uji-soloist/`, sekali pakai): pairing, satu lagu, autoplay, antrean, RAM/CPU. Jika gagal, berhenti dan tinjau.
-2. Penyiapan, tutorial, keychain, dan pengelola Soloist.
+2. Ukur jendela Slint kecil (`uji-ui/`, sekali pakai) bersama Soloist selama 30 menit; tinjau jika total lewat 100 MB. Lalu penyiapan, tutorial, keychain, dan pengelola Soloist.
 3. Pemutar dan panel antrean.
 4. Pencarian, library, dan playlist.
 5. Tombol media, paket tiga OS, dan pengukuran.

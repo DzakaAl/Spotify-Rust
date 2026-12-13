@@ -2,7 +2,7 @@
 
 Klien Spotify desktop ringan dengan Rust untuk Linux, macOS, dan Windows. Audio diputar oleh [Spotify Soloist](https://developer.spotify.com/documentation/soloist); pencarian dan library memakai Spotify Web API.
 
-Status: tahap 1, uji kelayakan. Aplikasinya belum ada. Proyek ini tidak berafiliasi dengan Spotify.
+Status: tahap 1 (uji kelayakan) lolos, tahap 2 dimulai. Aplikasinya belum ada. Proyek ini tidak berafiliasi dengan Spotify.
 
 ## Rencana
 
