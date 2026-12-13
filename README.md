@@ -26,7 +26,7 @@ Setiap push ke `main` yang mengubah aplikasi menerbitkan versi baru. Nomornya me
 | `feat(x)!: ...` (dengan tanda seru) | 0.2.1 → 1.0.0 → 2.0.0 |
 | `docs`, `chore`, `test`, `ci(x): ...` | tidak rilis |
 
-Versi juga bisa dinaikkan manual dari tab Actions → Rilis → Run workflow.
+Versi juga bisa dinaikkan manual dari tab Actions → Liftoff 🚀 → Run workflow.
 
 ## Mengembangkan
 

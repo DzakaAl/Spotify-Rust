@@ -1,0 +1,122 @@
+name: Liftoff 🚀
+run-name: "Liftoff 🚀 ${{ github.event.head_commit.message || 'manual launch' }}"
+
+on:
+  push:
+    branches: [main]
+    paths: [src/**, ui/**, build.rs, Cargo.toml, Cargo.lock]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        options: [auto, major, minor, patch]
+        default: auto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: liftoff
+
+jobs:
+  version:
+    name: 🧭 Plot the version
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Calculate next version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          version=$(alat/versi.sh "$BUMP")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Next version: ${version:-no release needed}" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: 🔨 Forge (${{ matrix.target }})
+    needs: version
+    if: needs.version.outputs.version != ''
+    strategy:
+      matrix:
+        include:
+          # Ubuntu lama supaya programnya jalan di lebih banyak distro
+          - { os: ubuntu-22.04, target: linux-x86_64 }
+          - { os: macos-15, target: macos-arm64 }
+          - { os: windows-2025, target: windows-x86_64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PACKAGE: spotify-rust-${{ needs.version.outputs.version }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Restore cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
+      - name: Run tests
+        if: runner.os == 'Linux'
+        run: alat/uji.sh
+      - name: Stamp version
+        run: |
+          # Hanya baris versi pertama, yaitu versi paketnya
+          perl -0pi -e 's/^version = ".*?"/version = "$ENV{VERSION}"/m' Cargo.toml
+          grep -m1 '^version' Cargo.toml
+      - name: Build
+        run: cargo build --release
+      - name: Package
+        run: |
+          mkdir "$PACKAGE" dist
+          cp README.md "$PACKAGE/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/spotify-rust.exe "$PACKAGE/"
+            7z a "dist/$PACKAGE.zip" "$PACKAGE"
+          else
+            cp target/release/spotify-rust "$PACKAGE/"
+            tar -czf "dist/$PACKAGE.tar.gz" "$PACKAGE"
+          fi
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: 🚀 Launch release
+    needs: [version, build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Collect packages
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        run: |
+          last=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)
+          git log --format='- %s (%h)' "${last:+$last..}HEAD" > notes.md
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
