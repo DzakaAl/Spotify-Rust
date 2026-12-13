@@ -96,7 +96,7 @@ pub struct Player {
     /// URI playlist atau album yang sedang diputar.
     pub context: String,
     /// Volume awal dari pengaturan; kosong setelah dipakai atau diubah pengguna.
-    pub start_volume: Option<u64>,
+    start_volume: Option<u64>,
     active: bool,
     active_at: u64,
     position: Position,
@@ -118,6 +118,10 @@ fn toggle(name: &str, enabled: bool) -> Value {
 }
 
 impl Player {
+    pub fn with_volume(volume: u64) -> Self {
+        Self { start_volume: Some(volume), ..Self::default() }
+    }
+
     /// Memperbarui status dari satu event; hasilnya perintah yang perlu dikirim.
     pub fn handle(&mut self, event: &Value, now: u64) -> Vec<Value> {
         match event["type"].as_str().unwrap_or_default() {
@@ -418,7 +422,7 @@ mod tests {
     #[test]
     fn volume_awal_dipertahankan_sekali() {
         let changed = |volume: u64| json!({"type": "volume_changed", "volume": volume});
-        let mut player = Player { start_volume: Some(40), ..Player::default() };
+        let mut player = Player::with_volume(40);
         player.handle(&json!({"type": "device_changed", "is_active": true}), 1000);
         assert_eq!(player.handle(&changed(100), 1500)[0]["volume"], 40);
         // Perubahan berikutnya, misalnya dari HP, dibiarkan.

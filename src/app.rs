@@ -347,8 +347,7 @@ impl App {
     fn reset_player(&self) {
         let Some(window) = self.window.upgrade() else { return };
         let volume = window.global::<ui::Settings>().get_start_volume();
-        let start_volume = Some((volume * 100.0).round() as u64);
-        *self.player.borrow_mut() = Player { start_volume, ..Player::default() };
+        *self.player.borrow_mut() = Player::with_volume((volume * 100.0).round() as u64);
         self.render();
     }
 
