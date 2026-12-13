@@ -1,6 +1,6 @@
 //! Pengaturan pengguna, disimpan saat aplikasi ditutup.
 use crate::{
-    soloist,
+    i18n, soloist,
     ui::{App, Settings, Theme},
 };
 use serde_json::{Value, json};
@@ -18,6 +18,11 @@ pub fn load(window: &App) -> soloist::Options {
     let text = fs::read_to_string(path()).unwrap_or_default();
     let saved: Value = serde_json::from_str(&text).unwrap_or_default();
     let (theme, settings) = (window.global::<Theme>(), window.global::<Settings>());
+    let names: Vec<slint::SharedString> = i18n::names().map(Into::into).collect();
+    settings.set_languages(slint::ModelRc::new(slint::VecModel::from(names)));
+    let language = i18n::find(saved["language"].as_str());
+    settings.set_language(language as i32);
+    i18n::select(language);
     if let Some(accent) = saved["accent"].as_u64().and_then(|color| u32::try_from(color).ok()) {
         theme.set_accent(Color::from_argb_encoded(accent | 0xff00_0000));
     }
@@ -47,6 +52,7 @@ pub fn save(window: &App, skip_connect: bool) -> io::Result<()> {
         "compact": theme.get_compact(),
         "library_collapsed": settings.get_library_collapsed(),
         "start_volume": settings.get_start_volume(),
+        "language": i18n::code(settings.get_language() as usize),
         "skip_connect": skip_connect,
         "cache_limit": settings.get_cache_limit(),
     });

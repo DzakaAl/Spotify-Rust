@@ -1,17 +1,19 @@
 import { Theme } from "theme.slint";
-import { Account, Library, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, Settings, Setup, SetupStep, Shell, Track, View, WindowAction, WindowButton } from "state.slint";
+import { Account, Describe, ItemKind, Library, ListStatus, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, SearchTab, Settings, Setup, SetupStep, Shell, SortBy, Track, View, WindowAction, WindowButton } from "state.slint";
 import { Label } from "components/basics.slint";
 import { TitleBar } from "panels/title-bar.slint";
 import { LibraryPanel } from "panels/library.slint";
 import { SidePanel } from "panels/side-panel.slint";
 import { PlayerBar } from "panels/player-bar.slint";
 import { HomePage } from "pages/home.slint";
-import { TracksPage } from "pages/tracks.slint";
+import { ListPage } from "pages/list.slint";
+import { SearchPage } from "pages/search.slint";
+import { ArtistPage, ProfilePage } from "pages/people.slint";
 import { SettingsPage } from "pages/settings.slint";
 import { SetupPage } from "pages/setup.slint";
 import { Overlays } from "overlays/overlays.slint";
 
-export { Theme, Account, Library, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, Settings, Setup, SetupStep, Shell, Track, View, WindowAction, WindowButton }
+export { Theme, Account, Describe, ItemKind, Library, ListStatus, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, SearchTab, Settings, Setup, SetupStep, Shell, SortBy, Track, View, WindowAction, WindowButton }
 
 export component App inherits Window {
     // Yang menciut lebih dulu adalah koleksi, lalu panel kanan menutupi halaman,
@@ -63,10 +65,10 @@ export component App inherits Window {
         clip: true;
         if Navigation.view == View.home: HomePage { width: parent.width; height: parent.height; }
         if Navigation.view == View.settings: SettingsPage { width: parent.width; height: parent.height; }
-        if Navigation.view == View.playlist || Navigation.view == View.profile || Navigation.view == View.search: TracksPage {
-            width: parent.width;
-            height: parent.height;
-        }
+        if Navigation.view == View.list: ListPage { width: parent.width; height: parent.height; }
+        if Navigation.view == View.search: SearchPage { width: parent.width; height: parent.height; }
+        if Navigation.view == View.profile: ProfilePage { width: parent.width; height: parent.height; }
+        if Navigation.view == View.artist: ArtistPage { width: parent.width; height: parent.height; }
     }
 
     if Setup.step == SetupStep.none && root.show-panel: SidePanel {

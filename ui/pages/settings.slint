@@ -30,6 +30,27 @@ component SettingRow inherits Rectangle {
     }
 }
 
+// Turun baris kalau jendelanya sempit
+component LanguageGrid inherits Rectangle {
+    property <int> columns: max(1, floor((root.width + 8px) / 150px));
+    property <length> cell: (root.width + 8px) / root.columns;
+    height: ceil(Settings.languages.length / root.columns) * 40px;
+    for language[i] in Settings.languages: Rectangle {
+        x: mod(i, root.columns) * root.cell;
+        y: floor(i / root.columns) * 40px;
+        width: root.cell - 8px;
+        height: 32px;
+        border-radius: 16px;
+        background: i == Settings.language ? Theme.text : touch.has-hover ? #2f2f2f : Theme.hover;
+        accessible-role: radio-button;
+        accessible-label: language;
+        accessible-checked: i == Settings.language;
+        accessible-action-default => { Settings.change-language(i); }
+        touch := TouchArea { mouse-cursor: pointer; clicked => { Settings.change-language(i); } }
+        Label { width: 100%; text: language; horizontal-alignment: center; color: i == Settings.language ? #000000 : Theme.text; }
+    }
+}
+
 // Hanya pilihan yang sudah berfungsi.
 export component SettingsPage inherits Flickable {
     content-width: self.width;
@@ -39,20 +60,20 @@ export component SettingsPage inherits Flickable {
         y: 0;
         width: min(root.width, 820px);
         padding: 24px;
-        Label { height: 52px; text: "Pengaturan"; font-size: 32px; font-weight: 800; }
+        Label { height: 52px; text: @tr("Pengaturan"); font-size: 32px; font-weight: 800; }
 
-        Heading { text: "Akun"; }
+        Heading { text: @tr("Akun"); }
         SettingRow {
-            title: "Langganan dan privasi";
-            detail: "Dikelola di situs Spotify";
-            TextButton { outline: true; text: "Buka akun"; clicked => { Shell.open-page("account"); } }
+            title: @tr("Langganan dan privasi");
+            detail: @tr("Dikelola di situs Spotify");
+            TextButton { outline: true; text: @tr("Buka akun"); clicked => { Shell.open-page("account"); } }
         }
         SettingRow {
-            title: "Koleksi dan pencarian";
-            detail: Library.ready ? "Terhubung ke akunmu" : "Belum terhubung";
+            title: @tr("Koleksi dan pencarian");
+            detail: Library.ready ? @tr("Terhubung ke akunmu") : @tr("Belum terhubung");
             TextButton {
                 outline: true;
-                text: Library.ready ? "Putuskan" : "Hubungkan";
+                text: Library.ready ? @tr("Putuskan") : @tr("Hubungkan");
                 clicked => {
                     if Library.ready {
                         Account.disconnect();
@@ -63,28 +84,31 @@ export component SettingsPage inherits Flickable {
             }
         }
         SettingRow {
-            title: "Kunci Soloist";
-            detail: "Tersimpan. Menggantinya menghentikan musik.";
-            TextButton { outline: true; text: "Ganti kunci"; clicked => { Setup.change-key(); } }
+            title: @tr("Kunci Soloist");
+            detail: @tr("Tersimpan. Menggantinya menghentikan musik.");
+            TextButton { outline: true; text: @tr("Ganti kunci"); clicked => { Setup.change-key(); } }
         }
 
         SettingRow {
-            title: "Logout";
-            detail: "Keluar dari akun di komputer ini";
-            TextButton { outline: true; text: "Logout"; clicked => { Overlay.kind = OverlayKind.log-out; } }
+            title: @tr("Logout");
+            detail: @tr("Keluar dari akun di komputer ini");
+            TextButton { outline: true; text: @tr("Logout"); clicked => { Overlay.kind = OverlayKind.log-out; } }
         }
 
-        Heading { text: "Tampilan"; }
+        Heading { text: @tr("Bahasa"); }
+        LanguageGrid {}
+
+        Heading { text: @tr("Tampilan"); }
         SettingRow {
-            title: "Warna aksen";
-            detail: "Dipakai tombol utama dan lagu yang diputar";
+            title: @tr("Warna aksen");
+            detail: @tr("Dipakai tombol utama dan lagu yang diputar");
             HorizontalLayout {
                 spacing: 8px;
                 for choice in [
-                    { name: "Hijau", value: #1ed760 },
-                    { name: "Biru", value: #5aa9ff },
-                    { name: "Jingga", value: #ff9f5a },
-                    { name: "Merah muda", value: #ff7eb6 },
+                    { name: @tr("Hijau"), value: #1ed760 },
+                    { name: @tr("Biru"), value: #5aa9ff },
+                    { name: @tr("Jingga"), value: #ff9f5a },
+                    { name: @tr("Merah muda"), value: #ff7eb6 },
                 ]: Rectangle {
                     width: 28px;
                     height: 28px;
@@ -101,28 +125,28 @@ export component SettingsPage inherits Flickable {
             }
         }
         if Library.ready: SettingRow {
-            title: "Daftar ringkas";
-            detail: "Menampilkan lebih banyak lagu sekaligus";
-            Switch { label: "Daftar ringkas"; checked <=> Theme.compact; }
+            title: @tr("Daftar ringkas");
+            detail: @tr("Menampilkan lebih banyak lagu sekaligus");
+            Switch { label: @tr("Daftar ringkas"); checked <=> Theme.compact; }
         }
         if Library.ready: SettingRow {
-            title: "Ciutkan koleksi";
-            detail: "Hanya menampilkan sampul di sebelah kiri";
-            Switch { label: "Ciutkan koleksi"; checked <=> Settings.library-collapsed; }
+            title: @tr("Ciutkan koleksi");
+            detail: @tr("Hanya menampilkan sampul di sebelah kiri");
+            Switch { label: @tr("Ciutkan koleksi"); checked <=> Settings.library-collapsed; }
         }
 
-        Heading { text: "Pemutaran"; }
+        Heading { text: @tr("Pemutaran"); }
         SettingRow {
-            title: "Volume awal";
-            detail: round(Settings.start-volume * 100) + "% saat aplikasi dibuka";
-            Slider { width: 160px; label: "Volume awal"; value: Settings.start-volume; changed(value) => { Settings.start-volume = value; } }
+            title: @tr("Volume awal");
+            detail: @tr("{}% saat aplikasi dibuka", round(Settings.start-volume * 100));
+            Slider { width: 160px; label: @tr("Volume awal"); value: Settings.start-volume; changed(value) => { Settings.start-volume = value; } }
         }
         SettingRow {
-            title: "Batas cache lagu";
-            detail: "Berlaku setelah aplikasi dibuka ulang";
-            Choice { label: "Batas cache lagu"; options: ["200 MB", "500 MB", "1 GB"]; selected <=> Settings.cache-limit; }
+            title: @tr("Batas cache lagu");
+            detail: @tr("Berlaku setelah aplikasi dibuka ulang");
+            Choice { label: @tr("Batas cache lagu"); options: ["200 MB", "500 MB", "1 GB"]; selected: Settings.cache-limit; picked(i) => { Settings.cache-limit = i; } }
         }
 
-        Label { height: 64px; text: "Versi " + Shell.version; font-size: 13px; color: Theme.muted; }
+        Label { height: 64px; text: @tr("Versi {}", Shell.version); font-size: 13px; color: Theme.muted; }
     }
 }

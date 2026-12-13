@@ -5,12 +5,13 @@ mod parse;
 pub use auth::{REDIRECT_URI, valid_client_id};
 
 use crate::{
+    i18n::{msg, tr, tr_with},
     player::Song,
     secrets::{self, Secret},
     soloist::DEVICE_NAME,
 };
 use auth::login;
-use parse::{image_url, playlist, song};
+use parse::{album, image_url, item, playlist, song};
 use serde_json::{Value, json};
 use std::{
     sync::mpsc::{Receiver, Sender, channel},
@@ -22,6 +23,9 @@ use url::Url;
 
 const PAGE: usize = 50;
 const SEARCH_PAGE: usize = 10;
+/// Batas Spotify untuk album artis.
+const ALBUM_PAGE: usize = 10;
+const MAX_ALBUM_PAGES: usize = 5;
 const MAX_PLAYLIST_PAGES: usize = 10;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +33,7 @@ pub enum Source {
     Liked,
     Top,
     Playlist(String),
+    Album(String),
     Search(String),
 }
 
@@ -40,6 +45,12 @@ pub enum Request {
         source: Source,
         offset: usize,
     },
+    /// Halaman pertama pencarian: lagu, artis, album, dan playlist sekaligus.
+    Search(String),
+    TopArtists,
+    /// Keterangan lengkap artis, album, atau playlist.
+    Details(String),
+    ArtistAlbums(String),
     CheckLiked(String),
     SetLiked(String, bool),
     Play(Play),
@@ -56,12 +67,33 @@ pub enum Request {
         playlist: Song,
         track: String,
     },
+    /// Memindahkan lagu di posisi `from` ke sebelum posisi `before`.
+    MoveInPlaylist {
+        uri: String,
+        from: usize,
+        before: usize,
+    },
+    EditPlaylist {
+        uri: String,
+        name: String,
+        description: String,
+        public: bool,
+    },
+    /// Menyimpan atau melepas playlist dan album dari koleksi.
+    SaveItem {
+        uri: String,
+        saved: bool,
+    },
 }
 
 /// Permintaan memutar yang tidak bisa dilakukan Soloist sendiri.
 pub enum Play {
-    /// Mulai dari lagu tertentu di dalam playlist.
-    Playlist { uri: String, track: String },
+    /// Mulai dari lagu tertentu di dalam playlist atau album.
+    Playlist {
+        uri: String,
+        track: String,
+    },
+    Artist(String),
     /// Daftar lagu tanpa playlist, misalnya lagu yang disukai.
     Songs(Vec<String>),
 }
@@ -91,6 +123,18 @@ pub enum Event {
         source: Source,
         error: String,
     },
+    Found {
+        text: String,
+        artists: Vec<Song>,
+        albums: Vec<Song>,
+        playlists: Vec<Song>,
+    },
+    TopArtists(Vec<Song>),
+    Details(Song),
+    ArtistAlbums {
+        uri: String,
+        albums: Vec<Song>,
+    },
     Liked(String, bool),
     /// Web API tidak bisa memutar; URI ini diputar langsung lewat Soloist.
     PlayDirect(String),
@@ -107,10 +151,18 @@ enum Error {
 impl std::fmt::Display for Error {
     fn fmt(&self, out: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
-            Self::Expired => write!(out, "Login Spotify sudah tidak berlaku. Hubungkan lagi."),
-            Self::Status(403 | 404) => write!(out, "Spotify tidak mengizinkan data ini dibaca"),
-            Self::Status(429) => write!(out, "Terlalu banyak permintaan. Coba lagi nanti."),
-            Self::Status(code) => write!(out, "Spotify sedang bermasalah (kode {code})"),
+            Self::Expired => {
+                write!(out, "{}", tr("Login Spotify sudah tidak berlaku. Hubungkan lagi."))
+            }
+            Self::Status(403 | 404) => {
+                write!(out, "{}", tr("Spotify tidak mengizinkan data ini dibaca"))
+            }
+            Self::Status(429) => {
+                write!(out, "{}", tr("Terlalu banyak permintaan. Coba lagi nanti."))
+            }
+            Self::Status(code) => {
+                write!(out, "{}", tr_with("Spotify sedang bermasalah (kode {})", code))
+            }
             Self::Other(text) => write!(out, "{text}"),
         }
     }
@@ -118,7 +170,7 @@ impl std::fmt::Display for Error {
 
 impl From<ureq::Error> for Error {
     fn from(error: ureq::Error) -> Self {
-        Self::Other(format!("Spotify tidak bisa dihubungi: {error}"))
+        Self::Other(tr_with("Spotify tidak bisa dihubungi: {}", error))
     }
 }
 
@@ -171,7 +223,7 @@ fn run(requests: &Receiver<Request>, on_event: &dyn Fn(Event)) {
 
 fn logged_out(on_event: &dyn Fn(Event), expired: bool) {
     if let Err(error) = Secret::Login.delete() {
-        on_event(Event::Notice(format!("Login lama gagal dihapus: {error}")));
+        on_event(Event::Notice(tr_with("Login lama gagal dihapus: {}", error)));
     }
     if expired {
         on_event(Event::Notice(Error::Expired.to_string()));
@@ -223,8 +275,8 @@ impl Client {
     fn save(&self, on_event: &dyn Fn(Event)) {
         let login = json!({"client_id": self.id, "refresh_token": self.refresh});
         if let Err(error) = Secret::Login.save(&login.to_string()) {
-            let text = "Login hanya berlaku sampai aplikasi ditutup";
-            on_event(Event::Notice(format!("{text}: {error}")));
+            let text = msg("Login hanya berlaku sampai aplikasi ditutup: {}");
+            on_event(Event::Notice(tr_with(text, error)));
         }
     }
 
@@ -368,10 +420,38 @@ impl Client {
                     Ok(())
                 }
             },
+            Request::Search(text) => {
+                let source = Source::Search(text.clone());
+                match self.search(&text, on_event) {
+                    Ok((songs, next)) => {
+                        on_event(Event::Songs { source, songs, next });
+                        Ok(())
+                    }
+                    Err(Error::Expired) => Err(Error::Expired),
+                    Err(error) => {
+                        on_event(Event::SongsFailed { source, error: error.to_string() });
+                        Ok(())
+                    }
+                }
+            }
+            Request::TopArtists => {
+                let query = [("limit", "10"), ("time_range", "short_term")];
+                self.get("/me/top/artists", &query, on_event)
+                    .map(|found| on_event(Event::TopArtists(list(&found, item))))
+            }
+            Request::Details(uri) => self.details(&uri, on_event),
+            Request::ArtistAlbums(uri) => self.artist_albums(uri, on_event),
             Request::CheckLiked(uri) => {
                 let query = [("uris", uri.as_str())];
-                self.get("/me/library/contains", &query, on_event)
-                    .map(|saved| on_event(Event::Liked(uri.clone(), saved[0] == true)))
+                // Hanya penanda kecil di layar, jadi kegagalannya tidak perlu dilaporkan.
+                match self.get("/me/library/contains", &query, on_event) {
+                    Err(Error::Expired) => Err(Error::Expired),
+                    saved => {
+                        let saved = saved.is_ok_and(|saved| saved[0] == true);
+                        on_event(Event::Liked(uri, saved));
+                        Ok(())
+                    }
+                }
             }
             Request::SetLiked(uri, liked) => {
                 let method = if liked { Method::PUT } else { Method::DELETE };
@@ -386,9 +466,13 @@ impl Client {
                 Err(_) => {
                     let uri = match play {
                         Play::Playlist { track, .. } => Some(track),
+                        Play::Artist(_) => None,
                         Play::Songs(songs) => songs.into_iter().next(),
                     };
-                    uri.into_iter().for_each(|uri| on_event(Event::PlayDirect(uri)));
+                    match uri {
+                        Some(uri) => on_event(Event::PlayDirect(uri)),
+                        None => on_event(Event::Notice(tr("Artis ini belum bisa diputar"))),
+                    }
                     Ok(())
                 }
                 Ok(()) => Ok(()),
@@ -408,17 +492,49 @@ impl Client {
             }
             Request::AddToPlaylist { playlist, track } => {
                 self.edit_playlist(Method::POST, &playlist.uri, &track, on_event).and_then(|()| {
-                    on_event(Event::Notice(format!("Ditambahkan ke {}", playlist.title)));
+                    on_event(Event::Notice(tr_with("Ditambahkan ke {}", &playlist.title)));
                     on_event(Event::PlaylistChanged(playlist.uri));
                     self.load_playlists(on_event)
                 })
             }
             Request::RemoveFromPlaylist { playlist, track } => {
-                self.edit_playlist(Method::DELETE, &playlist.uri, &track, on_event).and_then(|()| {
-                    on_event(Event::Notice(format!("Dihapus dari {}", playlist.title)));
-                    on_event(Event::PlaylistChanged(playlist.uri));
-                    self.load_playlists(on_event)
+                let result = self.edit_playlist(Method::DELETE, &playlist.uri, &track, on_event);
+                // Daftar di layar sudah diubah, jadi hanya dimuat ulang kalau gagal.
+                match &result {
+                    Ok(()) => {
+                        on_event(Event::Notice(tr_with("Dihapus dari {}", &playlist.title)));
+                    }
+                    Err(_) => on_event(Event::PlaylistChanged(playlist.uri)),
+                }
+                result.and_then(|()| self.load_playlists(on_event))
+            }
+            Request::MoveInPlaylist { uri, from, before } => {
+                let body = json!({"range_start": from, "insert_before": before});
+                let path = format!("/playlists/{}/items", id(&uri));
+                let result = editing(self.call(Method::PUT, &path, &[], Some(body), on_event));
+                if result.is_err() {
+                    on_event(Event::PlaylistChanged(uri));
+                }
+                result.map(drop)
+            }
+            Request::EditPlaylist { uri, name, description, public } => {
+                let mut body = json!({"name": name, "public": public});
+                // Spotify menolak deskripsi kosong.
+                if !description.is_empty() {
+                    body["description"] = description.into();
+                }
+                let path = format!("/playlists/{}", id(&uri));
+                editing(self.call(Method::PUT, &path, &[], Some(body), on_event)).and_then(|_| {
+                    self.load_playlists(on_event)?;
+                    self.details(&uri, on_event)
                 })
+            }
+            Request::SaveItem { uri, saved } => {
+                let method = if saved { Method::PUT } else { Method::DELETE };
+                let query = [("uris", uri.as_str())];
+                let result = editing(self.call(method, "/me/library", &query, None, on_event));
+                on_event(Event::Liked(uri.clone(), saved == result.is_ok()));
+                result.and_then(|_| self.load_playlists(on_event))
             }
             Request::Login(_) | Request::CancelLogin | Request::Logout => Ok(()),
         };
@@ -430,6 +546,53 @@ impl Client {
             }
             Ok(()) => Ok(()),
         }
+    }
+
+    fn search(
+        &mut self,
+        text: &str,
+        on_event: &dyn Fn(Event),
+    ) -> Result<(Vec<Song>, Option<usize>), Error> {
+        let query = [("q", text), ("type", "track,artist,album,playlist"), ("limit", "10")];
+        let found = self.get("/search", &query, on_event)?;
+        let user = self.user.clone();
+        on_event(Event::Found {
+            text: text.to_owned(),
+            artists: list(&found["artists"], item),
+            albums: list(&found["albums"], album),
+            playlists: list(&found["playlists"], |entry| playlist(entry, &user)),
+        });
+        let next = (!found["tracks"]["next"].is_null()).then_some(SEARCH_PAGE);
+        Ok((list(&found["tracks"], song), next))
+    }
+
+    fn details(&mut self, uri: &str, on_event: &dyn Fn(Event)) -> Result<(), Error> {
+        let kind = uri.split(':').nth(1).unwrap_or_default();
+        let found = self.get(&format!("/{kind}s/{}", id(uri)), &[], on_event)?;
+        let found = match kind {
+            "playlist" => playlist(&found, &self.user),
+            "album" => album(&found),
+            _ => item(&found),
+        };
+        found.into_iter().for_each(|found| on_event(Event::Details(found)));
+        Ok(())
+    }
+
+    fn artist_albums(&mut self, uri: String, on_event: &dyn Fn(Event)) -> Result<(), Error> {
+        let path = format!("/artists/{}/albums", id(&uri));
+        let mut albums = Vec::new();
+        for page in 0..MAX_ALBUM_PAGES {
+            let offset = (page * ALBUM_PAGE).to_string();
+            let query =
+                [("include_groups", "album,single"), ("limit", "10"), ("offset", offset.as_str())];
+            let found = self.get(&path, &query, on_event)?;
+            albums.extend(list(&found, album));
+            if found["next"].is_null() {
+                break;
+            }
+        }
+        on_event(Event::ArtistAlbums { uri, albums });
+        Ok(())
     }
 
     /// Satu halaman lagu dan posisi halaman berikutnya.
@@ -444,11 +607,12 @@ impl Client {
         let mut query = vec![("limit", limit_text.as_str()), ("offset", offset_text.as_str())];
         let path = match source {
             Source::Liked => "/me/tracks".to_owned(),
-            Source::Top => "/me/top/tracks".to_owned(),
-            Source::Playlist(uri) => {
-                let id = uri.rsplit(':').next().unwrap_or_default();
-                format!("/playlists/{id}/items")
+            Source::Top => {
+                query.push(("time_range", "short_term"));
+                "/me/top/tracks".to_owned()
             }
+            Source::Playlist(uri) => format!("/playlists/{}/items", id(uri)),
+            Source::Album(uri) => format!("/albums/{}/tracks", id(uri)),
             Source::Search(text) => {
                 query.extend([("q", text.as_str()), ("type", "track")]);
                 "/search".to_owned()
@@ -470,13 +634,12 @@ impl Client {
         track: &str,
         on_event: &dyn Fn(Event),
     ) -> Result<(), Error> {
-        let id = playlist.rsplit(':').next().unwrap_or_default();
         let body = if method == Method::POST {
             json!({"uris": [track]})
         } else {
             json!({"items": [{"uri": track}]})
         };
-        let path = format!("/playlists/{id}/items");
+        let path = format!("/playlists/{}/items", id(playlist));
         editing(self.call(method, &path, &[], Some(body), on_event)).map(drop)
     }
 
@@ -489,6 +652,7 @@ impl Client {
             Play::Playlist { uri, track } => {
                 json!({"context_uri": uri, "offset": {"uri": track}})
             }
+            Play::Artist(uri) => json!({"context_uri": uri}),
             Play::Songs(songs) => json!({"uris": songs}),
         };
         let query = [("device_id", device)];
@@ -496,12 +660,20 @@ impl Client {
     }
 }
 
+fn id(uri: &str) -> &str {
+    uri.rsplit(':').next().unwrap_or_default()
+}
+
+fn list(page: &Value, read: impl Fn(&Value) -> Option<Song>) -> Vec<Song> {
+    page["items"].as_array().into_iter().flatten().filter_map(read).collect()
+}
+
 /// Login lama belum meminta izin mengubah playlist.
 fn editing<T>(result: Result<T, Error>) -> Result<T, Error> {
     result.map_err(|error| match error {
-        Error::Status(403) => Error::Other(
-            "Izin mengubah playlist belum ada. Putuskan lalu hubungkan lagi di Pengaturan.".into(),
-        ),
+        Error::Status(403) => Error::Other(tr(
+            "Izin mengubah playlist belum ada. Putuskan lalu hubungkan lagi di Pengaturan.",
+        )),
         error => error,
     })
 }
@@ -568,9 +740,16 @@ mod tests {
         assert_eq!(songs.len(), 1);
         requests.send(Request::RemoveFromPlaylist { playlist: created, track }).unwrap();
         assert!(matches!(next(), Event::Notice(_)));
-        assert!(matches!(next(), Event::PlaylistChanged(_)));
         assert!(matches!(next(), Event::Playlists(_)));
         assert!(matches!(load(source, 0), Event::Songs { songs, .. } if songs.is_empty()));
+        requests.send(Request::Search("kata".into())).unwrap();
+        let Event::Found { artists, albums, playlists, .. } = next() else { panic!() };
+        assert_eq!((artists.len(), albums.len(), playlists.len()), (10, 10, 10));
+        assert!(matches!(next(), Event::Songs { next: Some(10), .. }));
+        requests.send(Request::ArtistAlbums(artists[0].uri.clone())).unwrap();
+        assert!(matches!(next(), Event::ArtistAlbums { albums, .. } if albums.len() == 12));
+        requests.send(Request::Details(albums[0].uri.clone())).unwrap();
+        assert!(matches!(next(), Event::Details(album) if album.album == "2020"));
         requests.send(Request::Logout).unwrap();
         assert!(matches!(next(), Event::LoggedOut));
     }

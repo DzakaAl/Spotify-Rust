@@ -14,43 +14,93 @@ fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
 
+fn artists(value: &Value) -> String {
+    let names = value.as_array().into_iter().flatten().filter_map(|artist| artist["name"].as_str());
+    names.collect::<Vec<_>>().join(", ")
+}
+
 /// Membaca lagu dari isi playlist (`item`), koleksi (`track`), atau lagu langsung.
 pub fn song(entry: &Value) -> Option<Song> {
     let track = ["item", "track"].iter().map(|key| &entry[*key]).find(|value| value.is_object());
     let track = track.unwrap_or(entry);
     let uri = track["uri"].as_str().filter(|uri| uri.starts_with("spotify:track:"))?;
-    let artists = track["artists"].as_array().into_iter().flatten();
-    let artists: Vec<&str> = artists.filter_map(|artist| artist["name"].as_str()).collect();
     let album = &track["album"];
     Some(Song {
         title: text(&track["name"]),
-        artist: artists.join(", "),
+        artist: artists(&track["artists"]),
         album: text(&album["name"]),
         uri: uri.to_owned(),
         duration_ms: track["duration_ms"].as_u64().unwrap_or(0),
         small: image_url(&album["images"], 64),
         medium: image_url(&album["images"], 300),
-        editable: false,
+        artist_uri: text(&track["artists"][0]["uri"]),
+        album_uri: text(&album["uri"]),
+        added_at: text(&entry["added_at"]),
+        ..Song::default()
     })
 }
 
-/// Playlist memakai bentuk yang sama dengan lagu: `artist` berisi keterangannya.
 pub fn playlist(entry: &Value, user: &str) -> Option<Song> {
-    let uri = entry["uri"].as_str()?;
     let total = entry["items"]["total"].as_u64().or(entry["tracks"]["total"].as_u64());
-    let detail = match total {
-        Some(total) => format!("Playlist • {total} lagu"),
-        None => "Playlist".to_owned(),
-    };
+    let owner = &entry["owner"];
+    Some(Song {
+        artist: text(if owner["display_name"].is_string() {
+            &owner["display_name"]
+        } else {
+            &owner["id"]
+        }),
+        description: plain(entry["description"].as_str().unwrap_or_default()),
+        count: total.unwrap_or(0) as u32,
+        editable: owner["id"] == user || entry["collaborative"] == true,
+        public: entry["public"] == true,
+        ..item(entry)?
+    })
+}
+
+pub fn album(entry: &Value) -> Option<Song> {
+    let year = entry["release_date"].as_str().and_then(|date| date.get(..4));
+    Some(Song {
+        artist: artists(&entry["artists"]),
+        album: year.unwrap_or_default().to_owned(),
+        artist_uri: text(&entry["artists"][0]["uri"]),
+        count: entry["total_tracks"].as_u64().unwrap_or(0) as u32,
+        ..item(entry)?
+    })
+}
+
+/// Nama, URI, dan gambar, yang sama untuk artis, album, dan playlist.
+pub fn item(entry: &Value) -> Option<Song> {
     Some(Song {
         title: text(&entry["name"]),
-        artist: detail,
-        uri: uri.to_owned(),
+        uri: entry["uri"].as_str()?.to_owned(),
         small: image_url(&entry["images"], 64),
         medium: image_url(&entry["images"], 300),
-        editable: entry["owner"]["id"] == user || entry["collaborative"] == true,
         ..Song::default()
     })
+}
+
+/// Deskripsi playlist memakai entitas dan tautan HTML.
+fn plain(html: &str) -> String {
+    let mut text = String::new();
+    let mut inside = false;
+    for letter in html.chars() {
+        match letter {
+            '<' => inside = true,
+            '>' if inside => inside = false,
+            _ if !inside => text.push(letter),
+            _ => {}
+        }
+    }
+    let entities = [
+        ("&#x27;", "'"),
+        ("&#39;", "'"),
+        ("&quot;", "\""),
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&#x2F;", "/"),
+        ("&amp;", "&"),
+    ];
+    entities.iter().fold(text, |text, (entity, letter)| text.replace(entity, letter))
 }
 
 #[cfg(test)]
@@ -75,6 +125,11 @@ mod tests {
         }
         assert_eq!(song(&json!({"item": null})), None);
         assert_eq!(song(&json!({"item": {"uri": "spotify:episode:a"}})), None);
+    }
+
+    #[test]
+    fn deskripsi_tanpa_html() {
+        assert_eq!(plain("Rock &amp; <a href=\"x\">Roll</a> &#x27;90"), "Rock & Roll '90");
     }
 
     #[test]

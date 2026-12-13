@@ -9,9 +9,9 @@ component ControlButton inherits Rectangle {
     width: root.themed ? 18px : 24px;
     height: self.width;
     accessible-role: AccessibleRole.button;
-    accessible-label: root.button.action == WindowAction.close ? "Tutup"
-        : root.button.action == WindowAction.minimize ? "Kecilkan"
-        : root.maximized ? "Pulihkan" : "Besarkan";
+    accessible-label: root.button.action == WindowAction.close ? @tr("Tutup")
+        : root.button.action == WindowAction.minimize ? @tr("Kecilkan")
+        : root.maximized ? @tr("Pulihkan") : @tr("Besarkan");
     accessible-action-default => { touch.clicked(); }
     touch := TouchArea { clicked => { Shell.window-action(root.button.action); } }
     if root.themed: Image {

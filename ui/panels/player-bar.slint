@@ -32,7 +32,7 @@ export component PlayerBar inherits Rectangle {
                 IconButton {
                     icon: Player.liked ? @image-url("../icons/liked.svg") : @image-url("../icons/like.svg");
                     icon-size: 18px;
-                    label: Player.liked ? "Hapus dari Lagu yang Disukai" : "Tambahkan ke Lagu yang Disukai";
+                    label: Player.liked ? @tr("Hapus dari Lagu yang Disukai") : @tr("Tambahkan ke Lagu yang Disukai");
                     colored: Player.liked;
                     clicked => { Player.toggle-like(); }
                 }
@@ -47,13 +47,13 @@ export component PlayerBar inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 spacing: 8px;
-                if root.wide: IconButton { icon: @image-url("../icons/shuffle.svg"); label: "Acak"; active: Player.shuffle; enabled: Player.can-shuffle; clicked => { Player.toggle-shuffle(); } }
-                IconButton { icon: @image-url("../icons/previous.svg"); label: "Sebelumnya"; enabled: Player.can-previous; clicked => { Player.previous(); } }
+                if root.wide: IconButton { icon: @image-url("../icons/shuffle.svg"); label: @tr("Acak"); active: Player.shuffle; enabled: Player.can-shuffle; clicked => { Player.toggle-shuffle(); } }
+                IconButton { icon: @image-url("../icons/previous.svg"); label: @tr("Sebelumnya"); enabled: Player.can-previous; clicked => { Player.previous(); } }
                 PlayButton { width: 33px; playing: Player.playing; clicked => { Player.toggle-play(); } }
-                IconButton { icon: @image-url("../icons/next.svg"); label: "Berikutnya"; enabled: Player.can-next; clicked => { Player.next(); } }
+                IconButton { icon: @image-url("../icons/next.svg"); label: @tr("Berikutnya"); enabled: Player.can-next; clicked => { Player.next(); } }
                 if root.wide: IconButton {
                     icon: Player.repeat == RepeatMode.one ? @image-url("../icons/repeat-one.svg") : @image-url("../icons/repeat.svg");
-                    label: Player.repeat == RepeatMode.off ? "Ulangi semua" : Player.repeat == RepeatMode.all ? "Ulangi satu lagu" : "Matikan ulangi";
+                    label: Player.repeat == RepeatMode.off ? @tr("Ulangi semua") : Player.repeat == RepeatMode.all ? @tr("Ulangi satu lagu") : @tr("Matikan ulangi");
                     active: Player.repeat != RepeatMode.off;
                     enabled: Player.can-repeat;
                     clicked => { Player.cycle-repeat(); }
@@ -62,7 +62,7 @@ export component PlayerBar inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 Label { width: 40px; text: Player.elapsed; font-size: 12px; color: Theme.muted; horizontal-alignment: right; }
-                Slider { horizontal-stretch: 1; label: "Posisi lagu"; value: Player.progress; enabled: Player.can-seek; changed(at) => { Player.seek(at); } }
+                Slider { horizontal-stretch: 1; label: @tr("Posisi lagu"); value: Player.progress; enabled: Player.can-seek; changed(at) => { Player.seek(at); } }
                 Label { width: 40px; text: Player.has-song ? Player.current.duration : "0:00"; font-size: 12px; color: Theme.muted; }
             }
         }
@@ -72,17 +72,17 @@ export component PlayerBar inherits Rectangle {
             alignment: end;
             VerticalLayout {
                 alignment: center;
-                IconButton { icon: @image-url("../icons/now-playing.svg"); label: "Sedang diputar"; active: Navigation.shown-panel == Panel.now; clicked => { Navigation.toggle(Panel.now); } }
+                IconButton { icon: @image-url("../icons/now-playing.svg"); label: @tr("Sedang diputar"); active: Navigation.shown-panel == Panel.now; clicked => { Navigation.toggle(Panel.now); } }
             }
             VerticalLayout {
                 alignment: center;
-                IconButton { icon: @image-url("../icons/queue.svg"); label: "Antrean"; active: Navigation.shown-panel == Panel.queue; clicked => { Navigation.toggle(Panel.queue); } }
+                IconButton { icon: @image-url("../icons/queue.svg"); label: @tr("Antrean"); active: Navigation.shown-panel == Panel.queue; clicked => { Navigation.toggle(Panel.queue); } }
             }
             if root.wide: VerticalLayout {
                 alignment: center;
                 IconButton {
                     icon: Player.volume <= 0 ? @image-url("../icons/volume-mute.svg") : Player.volume < 0.5 ? @image-url("../icons/volume-low.svg") : @image-url("../icons/volume.svg");
-                    label: Player.volume <= 0 ? "Bunyikan" : "Bisukan";
+                    label: Player.volume <= 0 ? @tr("Bunyikan") : @tr("Bisukan");
                     clicked => {
                         if Player.volume > 0 {
                             root.volume-before-mute = Player.volume;
@@ -95,7 +95,7 @@ export component PlayerBar inherits Rectangle {
             }
             if root.wide: VerticalLayout {
                 alignment: center;
-                Slider { width: min(125px, root.width * 0.1); label: "Volume"; value: Player.volume; changed(level) => { Player.change-volume(level); } }
+                Slider { width: min(125px, root.width * 0.1); label: @tr("Volume"); value: Player.volume; changed(level) => { Player.change-volume(level); } }
             }
         }
     }

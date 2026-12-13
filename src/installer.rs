@@ -1,5 +1,6 @@
 //! Mengunduh Soloist dari server resmi Spotify. Programnya tidak boleh ikut dibagikan
 //! bersama aplikasi ini, jadi tiap komputer mengambil salinannya sendiri.
+use crate::i18n::msg;
 use std::{
     fs::{self, File},
     io::{self, Read, Write},
@@ -33,7 +34,7 @@ pub fn outdated(program: &Path) -> bool {
 
 /// Mengunduh lalu mengganti `program`. `progress` menerima nilai 0 sampai 1.
 pub fn install(program: &Path, progress: &dyn Fn(f32)) -> Res<()> {
-    let archive = archive().ok_or("Soloist belum tersedia untuk jenis komputer ini")?;
+    let archive = archive().ok_or(msg("Soloist belum tersedia untuk jenis komputer ini"))?;
     let folder = program.parent().ok_or("folder Soloist tidak dikenali")?;
     fs::create_dir_all(folder)?;
     let download = Temporary(folder.join("soloist.unduhan"));
@@ -67,7 +68,7 @@ fn fetch(url: &str, target: &Path, progress: &dyn Fn(f32)) -> Res<()> {
     let mut response = agent.get(url).call()?;
     let total = response.body().content_length().unwrap_or(0);
     if total > SIZE_LIMIT {
-        return Err("ukuran unduhan tidak wajar".into());
+        return Err(msg("Ukuran unduhan tidak wajar").into());
     }
     let mut body = response.body_mut().with_config().limit(SIZE_LIMIT).reader();
     let mut file = File::create(target)?;
@@ -87,7 +88,7 @@ fn fetch(url: &str, target: &Path, progress: &dyn Fn(f32)) -> Res<()> {
     }
     file.flush()?;
     if total > 0 && done != total {
-        return Err("unduhan terputus".into());
+        return Err(msg("Unduhan terputus").into());
     }
     Ok(())
 }
@@ -103,7 +104,7 @@ fn extract(archive: &Path, target: &Path) -> Res<()> {
             return save(&mut entry, target);
         }
     }
-    Err("program Soloist tidak ada di dalam unduhan".into())
+    Err(msg("Program Soloist tidak ada di dalam unduhan").into())
 }
 
 #[cfg(windows)]
@@ -116,7 +117,7 @@ fn extract(archive: &Path, target: &Path) -> Res<()> {
             return save(&mut entry, target);
         }
     }
-    Err("program Soloist tidak ada di dalam unduhan".into())
+    Err(msg("Program Soloist tidak ada di dalam unduhan").into())
 }
 
 fn save(entry: &mut dyn Read, target: &Path) -> Res<()> {

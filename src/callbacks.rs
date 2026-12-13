@@ -1,5 +1,12 @@
 //! Menghubungkan tombol di UI ke tindakannya.
-use crate::{app::App, player::Player, soloist::Request, ui, web};
+use crate::{
+    app::App,
+    browse::Place,
+    i18n::{self, msg, tr, tr_with},
+    player::Player,
+    soloist::Request,
+    ui, web,
+};
 use slint::ComponentHandle;
 use std::rc::Rc;
 
@@ -33,25 +40,23 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
         let app = app.clone();
         move |uri| {
             app.act(|player| player.add_to_queue(&uri));
-            app.notify("Ditambahkan ke antrean");
+            app.notify(&tr("Ditambahkan ke antrean"));
         }
     });
 
+    let navigation = window.global::<ui::Navigation>();
+    navigation.on_go_home(call(|app| app.open(Place::Home)));
+    navigation.on_go_settings(call(|app| app.open(Place::Settings)));
+    navigation.on_go_profile(call(|app| app.open(Place::Profile)));
+    navigation.on_go_back(call(App::go_back));
+    navigation.on_go_forward(call(App::go_forward));
+    navigation.on_open_item({
+        let app = app.clone();
+        move |uri, title| app.open_item(&uri, &title)
+    });
+
     let library = window.global::<ui::Library>();
-    library.on_create_playlist({
-        let app = app.clone();
-        move |name, track| app.create_playlist(&name, &track)
-    });
-    library.on_add_to_playlist({
-        let app = app.clone();
-        move |playlist, track| app.add_to_playlist(&playlist.uri, &track)
-    });
-    library.on_remove_from_playlist({
-        let app = app.clone();
-        move |track| app.remove_from_playlist(&track)
-    });
-    library.on_open_selection(call(App::on_selection));
-    library.on_play_all(call(App::play_list));
+    library.on_play_page(call(App::play_page));
     library.on_search({
         let app = app.clone();
         move |text| app.search(&text)
@@ -59,6 +64,38 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
     library.on_play_track({
         let app = app.clone();
         move |row| app.play_track(row as usize)
+    });
+    library.on_filter_list({
+        let app = app.clone();
+        move |text| app.filter_list(&text)
+    });
+    library.on_sort_list({
+        let app = app.clone();
+        move |sort| app.sort_list(sort)
+    });
+    library.on_create_playlist({
+        let app = app.clone();
+        move |name, track| app.create_playlist(&name, &track)
+    });
+    library.on_edit_playlist({
+        let app = app.clone();
+        move |uri, name, description, public| app.edit_playlist(&uri, &name, &description, public)
+    });
+    library.on_save_item({
+        let app = app.clone();
+        move |uri, saved| app.save_item(&uri, saved)
+    });
+    library.on_add_to_playlist({
+        let app = app.clone();
+        move |playlist, track| app.add_to_playlist(&playlist, &track)
+    });
+    library.on_remove_from_playlist({
+        let app = app.clone();
+        move |track| app.remove_from_playlist(&track)
+    });
+    library.on_move_track({
+        let app = app.clone();
+        move |row, step| app.move_track(row as usize, step)
     });
 
     let account = window.global::<ui::Account>();
@@ -68,6 +105,16 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
     account.on_connect({
         let app = app.clone();
         move |id| login(&app, id.trim())
+    });
+
+    window.global::<ui::Settings>().on_change_language({
+        let weak = window.as_weak();
+        move |index| {
+            if let Some(window) = weak.upgrade() {
+                window.global::<ui::Settings>().set_language(index);
+                i18n::select(index as usize);
+            }
+        }
     });
 
     let setup = window.global::<ui::Setup>();
@@ -84,7 +131,7 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
         let app = app.clone();
         move |page| {
             if let Err(error) = open_page(&page) {
-                app.notify(&format!("Browser tidak bisa dibuka: {error}"));
+                app.notify(&tr_with("Browser tidak bisa dibuka: {}", error));
             }
         }
     });
@@ -93,13 +140,13 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
 fn submit_key(app: &App, key: &str) {
     let Some(window) = app.window.upgrade() else { return };
     let detail = if web::valid_client_id(key) {
-        "Itu Client ID, bukan kunci Soloist. Client ID diminta di langkah terakhir."
+        msg("Itu Client ID, bukan kunci Soloist. Client ID diminta di langkah terakhir.")
     } else if key.contains(char::is_whitespace) || key.len() < 16 {
-        "Kuncinya belum lengkap. Salin seluruh kode yang berawalan spak_."
+        msg("Kuncinya belum lengkap. Salin seluruh kode yang berawalan spak_.")
     } else {
         return app.request(Request::Key(key.to_owned()));
     };
-    window.global::<ui::Setup>().set_detail(detail.into());
+    window.global::<ui::Setup>().set_detail(tr(detail).into());
 }
 
 fn login(app: &App, id: &str) {
@@ -111,11 +158,13 @@ fn login(app: &App, id: &str) {
         app.ask_web(web::Request::Login(id.to_owned()));
     } else {
         let text = if id.starts_with("spak_") {
-            "Itu kunci Soloist, bukan Client ID. Client ID ada di halaman aplikasi yang kamu buat."
+            msg(
+                "Itu kunci Soloist, bukan Client ID. Client ID ada di halaman aplikasi yang kamu buat.",
+            )
         } else {
-            "Client ID terdiri dari 32 huruf dan angka"
+            msg("Client ID terdiri dari 32 huruf dan angka")
         };
-        account.set_error(text.into());
+        account.set_error(tr(text).into());
     }
 }
 

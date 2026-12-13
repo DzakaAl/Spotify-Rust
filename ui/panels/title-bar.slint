@@ -13,8 +13,9 @@ export component TitleBar inherits Rectangle {
     property <length> right-edge: 12px
         + (Shell.right-buttons.length > 0 ? right-controls.preferred-width + 12px : 0px);
     property <bool> show-logo: root.width >= 720px;
+    property <bool> show-history: root.width >= 820px;
     // Pencarian tetap di tengah selama tidak menabrak logo atau tombol jendela
-    property <length> side: max(root.left-edge + 124px, root.right-edge + 64px);
+    property <length> side: max(root.left-edge + (root.show-history ? 204px : 124px), root.right-edge + 64px);
     property <length> search-width: root.show-logo ? min(530px, root.width - 2 * root.side)
         : root.width - root.left-edge - root.right-edge - 60px;
     height: 64px;
@@ -48,6 +49,21 @@ export component TitleBar inherits Rectangle {
         accessible-label: "Spotify";
     }
 
+    if !root.simple && root.show-history: IconButton {
+        x: root.left-edge + 122px;
+        icon: @image-url("../icons/back.svg");
+        label: @tr("Kembali");
+        enabled: Navigation.can-go-back;
+        clicked => { Navigation.go-back(); }
+    }
+    if !root.simple && root.show-history: IconButton {
+        x: root.left-edge + 156px;
+        icon: @image-url("../icons/forward.svg");
+        label: @tr("Maju");
+        enabled: Navigation.can-go-forward;
+        clicked => { Navigation.go-forward(); }
+    }
+
     if !root.simple: HorizontalLayout {
         x: root.show-logo ? (root.width - root.search-width) / 2 : root.left-edge;
         width: root.search-width;
@@ -64,8 +80,8 @@ export component TitleBar inherits Rectangle {
                 height: 48px;
                 icon: Navigation.view == View.home ? @image-url("../icons/home-filled.svg") : @image-url("../icons/home.svg");
                 icon-size: 24px;
-                label: "Beranda";
-                clicked => { Navigation.open(View.home); }
+                label: @tr("Beranda");
+                clicked => { Navigation.go-home(); }
             }
         }
         Rectangle {
@@ -89,7 +105,7 @@ export component TitleBar inherits Rectangle {
                 font-size: 16px;
                 vertical-alignment: center;
                 single-line: true;
-                accessible-label: "Cari lagu atau tautan";
+                accessible-label: @tr("Cari lagu atau tautan");
                 accepted => {
                     if Library.search(self.text) {
                         self.text = "";
@@ -99,7 +115,7 @@ export component TitleBar inherits Rectangle {
             if search.text == "": Label {
                 x: 46px;
                 width: parent.width - 62px;
-                text: Library.ready ? "Apa yang ingin kamu putar?" : "Tempel tautan lagu, album, atau playlist";
+                text: Library.ready ? @tr("Apa yang ingin kamu putar?") : @tr("Tempel tautan lagu, album, atau playlist");
                 font-size: 16px;
                 color: Theme.muted;
             }
@@ -113,7 +129,7 @@ export component TitleBar inherits Rectangle {
         border-radius: 24px;
         background: account.has-hover ? Theme.hover : Theme.raised;
         accessible-role: button;
-        accessible-label: "Akun " + Account.name;
+        accessible-label: @tr("Akun {}", Account.name);
         accessible-action-default => { menu.show(); }
         account := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
         Avatar { width: 32px; initial: Account.initial; photo: Account.photo; }
@@ -128,11 +144,11 @@ export component TitleBar inherits Rectangle {
             background: Theme.popup;
             VerticalLayout {
                 padding: 4px;
-                if Library.ready: MenuRow { text: "Profil"; clicked => { Navigation.open-profile(); } }
-                MenuRow { text: "Akun Spotify"; external: true; clicked => { Shell.open-page("account"); } }
-                MenuRow { text: "Pengaturan"; clicked => { Navigation.open(View.settings); } }
+                if Library.ready: MenuRow { text: @tr("Profil"); clicked => { Navigation.go-profile(); } }
+                MenuRow { text: @tr("Akun Spotify"); external: true; clicked => { Shell.open-page("account"); } }
+                MenuRow { text: @tr("Pengaturan"); clicked => { Navigation.go-settings(); } }
                 Rectangle { height: 1px; background: #333333; }
-                MenuRow { text: "Logout"; clicked => { Overlay.kind = OverlayKind.log-out; } }
+                MenuRow { text: @tr("Logout"); clicked => { Overlay.kind = OverlayKind.log-out; } }
             }
         }
     }

@@ -3,8 +3,8 @@
 //! - `UJI_UKURAN=800x600`: ukuran jendela.
 //! - `UJI_TAMPILAN=playlist`: halaman yang dibuka setelah 2,5 detik.
 //! - `UJI_GAMBAR=berkas.ppm`: menyimpan gambar jendela setelah `UJI_TUNGGU` detik (4).
-use crate::{app::App, secrets, ui};
-use slint::{ComponentHandle, LogicalSize, Timer, TimerMode};
+use crate::{app::App, browse::Place, i18n, secrets, ui};
+use slint::{ComponentHandle, LogicalSize, Model, Timer, TimerMode};
 use std::{env, fs, rc::Rc, time::Duration};
 
 /// Timer yang dikembalikan harus disimpan selama jendela terbuka.
@@ -15,6 +15,11 @@ pub fn start(window: &ui::App, app: &Rc<App>) -> [Timer; 2] {
     }
     if let Some((width, height)) = env::var("UJI_UKURAN").ok().as_deref().and_then(parse_size) {
         window.window().set_size(LogicalSize::new(width, height));
+    }
+    if let Ok(code) = env::var("UJI_BAHASA")
+        && !code.is_empty()
+    {
+        i18n::select(i18n::find(Some(&code)));
     }
     if let Ok(view) = env::var("UJI_TAMPILAN") {
         let app = app.clone();
@@ -43,19 +48,44 @@ fn parse_size(text: &str) -> Option<(f32, f32)> {
 
 fn open_view(app: &App, view: &str) {
     let Some(window) = app.window.upgrade() else { return };
-    let navigation = window.global::<ui::Navigation>();
+    let overlay = window.global::<ui::Overlay>();
+    let playlist = |row| app.library.songs.borrow().get(row).cloned().unwrap_or_default();
     match view {
-        "playlist" => {
-            window.global::<ui::Library>().set_selected(2);
-            navigation.set_view(ui::View::Playlist);
-            app.on_selection();
-            app.play_list();
+        "playlist" | "menu" | "urutan" => {
+            app.open(Place::List(playlist(1)));
+            let row = match view {
+                "playlist" => return,
+                "urutan" => return overlay.invoke_open_at(ui::OverlayKind::SortMenu, 500.0, 300.0),
+                _ => 2,
+            };
+            let app = app.window.clone();
+            Timer::single_shot(Duration::from_millis(700), move || {
+                let Some(window) = app.upgrade() else { return };
+                let library = window.global::<ui::Library>();
+                let track = library.get_tracks().row_data(3).unwrap_or_default();
+                window.global::<ui::Overlay>().invoke_open_menu(track, row, 500.0, 300.0);
+            });
         }
-        "profil" => {
-            navigation.set_view(ui::View::Profile);
-            app.on_selection();
-        }
+        "suka" => app.open(Place::List(playlist(0))),
+        "playlist-lain" => app.open(Place::List(playlist(2))),
+        "album" => app.open_item("spotify:album:0000000000000000000003", "Album 3"),
+        "artis" => app.open_item("spotify:artist:0000000000000000000003", "Artis 3"),
+        "profil" => app.open(Place::Profile),
         "cari" => drop(app.search("contoh")),
+        "cari-lagu" => {
+            app.search("contoh");
+            window.global::<ui::Library>().set_tab(ui::SearchTab::Tracks);
+        }
+        "pengaturan" => app.open(Place::Settings),
+        "pilih" | "buat" | "edit" | "hapus" => {
+            overlay.set_track(crate::songs::track(&playlist(1), 64));
+            overlay.set_kind(match view {
+                "pilih" => ui::OverlayKind::Picker,
+                "buat" => ui::OverlayKind::Create,
+                "edit" => ui::OverlayKind::Edit,
+                _ => ui::OverlayKind::Delete,
+            });
+        }
         "hubungkan" => app.open_connect(),
         "unduh" => {
             let setup = window.global::<ui::Setup>();
@@ -69,19 +99,8 @@ fn open_view(app: &App, view: &str) {
             setup.set_step(ui::SetupStep::Missing);
         }
         "keluar" => window.global::<ui::Overlay>().set_kind(ui::OverlayKind::LogOut),
-        "pengaturan" => navigation.set_view(ui::View::Settings),
-        "antrean" => navigation.invoke_toggle(ui::Panel::Queue),
-        "menu" | "pilih" | "buat" => {
-            let overlay = window.global::<ui::Overlay>();
-            let track = window.global::<ui::Player>().get_current();
-            overlay.invoke_open_menu(track, 500.0, 300.0);
-            match view {
-                "pilih" => overlay.set_kind(ui::OverlayKind::Picker),
-                "buat" => overlay.set_kind(ui::OverlayKind::Create),
-                _ => {}
-            }
-        }
-        "panel" => navigation.set_overlay(true),
+        "antrean" => window.global::<ui::Navigation>().invoke_toggle(ui::Panel::Queue),
+        "panel" => window.global::<ui::Navigation>().set_overlay(true),
         _ => {}
     }
 }

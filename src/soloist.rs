@@ -1,5 +1,9 @@
 //! Menjalankan Soloist dan menghubungkan API lokalnya ke aplikasi.
-use crate::{installer, secrets::Secret};
+use crate::{
+    i18n::{msg, tr, tr_with},
+    installer,
+    secrets::Secret,
+};
 use serde_json::Value;
 use std::{
     env, fs,
@@ -21,10 +25,10 @@ const LOGIN_WAIT: Duration = Duration::from_secs(6);
 /// Seberapa sering penolakan login diperiksa selama pairing.
 const LOGIN_CHECK: Duration = Duration::from_secs(2);
 const EXPIRED: &str =
-    "Versi Soloist ini sudah kedaluwarsa, dan versi terbarunya belum bisa dipakai.";
-const LOGIN_REJECTED: &str = "Spotify menolak login Soloist.\n\n\
-    Tekan Coba lagi untuk memasangkan ulang perangkat ini. Kalau tetap ditolak, kunci Soloist \
-    kemungkinan sudah diganti atau dicabut. Buat kunci baru di dashboard, lalu tekan Ganti kunci.";
+    msg("Versi Soloist ini sudah kedaluwarsa, dan versi terbarunya belum bisa dipakai.");
+const LOGIN_REJECTED: &str = msg(
+    "Spotify menolak login Soloist. Tekan Coba lagi untuk memasangkan ulang perangkat ini. Kalau tetap ditolak, kunci Soloist kemungkinan sudah diganti atau dicabut: buat kunci baru di dashboard, lalu tekan Ganti kunci.",
+);
 /// Jeda maksimal sebelum perintah dari UI dikirim.
 const POLL: Duration = Duration::from_millis(50);
 
@@ -114,7 +118,10 @@ fn run(options: Options, requests: &Receiver<Request>, on_event: &dyn Fn(Event))
     loop {
         match prepare(&binary, expired, on_event) {
             Err(error) => {
-                on_event(Event::MissingProgram { path: binary.clone(), error: error.to_string() });
+                on_event(Event::MissingProgram {
+                    path: binary.clone(),
+                    error: tr(&error.to_string()),
+                });
             }
             Ok(()) => {
                 expired = false;
@@ -130,7 +137,7 @@ fn run(options: Options, requests: &Receiver<Request>, on_event: &dyn Fn(Event))
                             (expired, updated) = (true, true);
                         }
                         Err(error) => {
-                            on_event(Event::Failed(error.to_string()));
+                            on_event(Event::Failed(tr(&error.to_string())));
                             if !wait(requests, &mut key, on_event) {
                                 return;
                             }
@@ -175,8 +182,8 @@ fn wait(requests: &Receiver<Request>, key: &mut Option<String>, on_event: &dyn F
             Ok(Request::LogOut) => log_out(on_event),
             Ok(Request::Key(new)) => {
                 if let Err(error) = Secret::Soloist.save(&new) {
-                    let text = "Kunci hanya dipakai sampai aplikasi ditutup";
-                    on_event(Event::Notice(format!("{text}: {error}")));
+                    let text = msg("Kunci hanya dipakai sampai aplikasi ditutup: {}");
+                    on_event(Event::Notice(tr_with(text, error)));
                 }
                 *key = Some(new);
             }
@@ -190,7 +197,7 @@ fn log_out(on_event: &dyn Fn(Event)) {
         if let Err(error) = fs::remove_dir_all(data_dir().join(folder))
             && error.kind() != ErrorKind::NotFound
         {
-            on_event(Event::Notice(format!("Data login gagal dihapus: {error}")));
+            on_event(Event::Notice(tr_with("Data login gagal dihapus: {}", error)));
         }
     }
 }
@@ -198,7 +205,7 @@ fn log_out(on_event: &dyn Fn(Event)) {
 fn forget(key: &mut Option<String>, on_event: &dyn Fn(Event)) {
     *key = None;
     if let Err(error) = Secret::Soloist.delete() {
-        on_event(Event::Notice(format!("Kunci lama gagal dihapus: {error}")));
+        on_event(Event::Notice(tr_with("Kunci lama gagal dihapus: {}", error)));
     }
 }
 
@@ -263,7 +270,7 @@ fn save_key_file(binary: &Path, data: &Path, key: &str) -> Res<KeyFile> {
         .spawn()?;
     writeln!(setup.stdin.take().ok_or("stdin tidak tersedia")?, "{key}")?;
     if !setup.wait()?.success() {
-        return Err("Soloist menolak kunci ini. Periksa lalu masukkan lagi.".into());
+        return Err(msg("Soloist menolak kunci ini. Periksa lalu masukkan lagi.").into());
     }
     Ok(file)
 }
@@ -325,7 +332,7 @@ fn check_running(process: &mut Process) -> Res<()> {
     match process.child.try_wait()? {
         None => Ok(()),
         Some(status) if status.code() == Some(10) => Err(EXPIRED.into()),
-        Some(status) => Err(format!("Soloist berhenti ({status}).").into()),
+        Some(status) => Err(tr_with("Soloist berhenti ({}).", status).into()),
     }
 }
 
@@ -347,7 +354,7 @@ fn connect(process: &mut Process) -> Res<WebSocket<TcpStream>> {
         }
         sleep(POLL);
     }
-    Err("Soloist tidak merespons.".into())
+    Err(msg("Soloist tidak merespons.").into())
 }
 
 fn read(socket: &mut WebSocket<TcpStream>) -> Res<Option<Value>> {

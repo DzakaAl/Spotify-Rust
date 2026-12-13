@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Overlay, Track } from "../state.slint";
+import { Describe, ItemKind, Navigation, Overlay, OverlayKind, Player, Track } from "../state.slint";
 import { Label, Cover } from "basics.slint";
 import { IconButton } from "buttons.slint";
 
@@ -10,42 +10,40 @@ export component CoverRow inherits Rectangle {
     in property <bool> selected;
     // Hanya menampilkan sampul
     in property <bool> collapsed;
-    // Klik kanan membuka menu lagu
-    in property <bool> has-menu;
     callback clicked <=> touch.clicked;
     height: 64px;
     border-radius: 6px;
     background: root.selected && touch.has-hover ? #2b2b2b : root.selected || touch.has-hover ? Theme.raised : transparent;
     accessible-role: button;
-    accessible-label: root.track.title + ", " + root.track.artist;
+    accessible-label: Describe.title(root.track) + ", " + Describe.row(root.track);
     accessible-action-default => { touch.clicked(); }
     touch := TouchArea {
         mouse-cursor: pointer;
         pointer-event(event) => {
-            if root.has-menu && event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
-                Overlay.open-menu(root.track, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                Overlay.open-menu(root.track, -1, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
     }
     HorizontalLayout {
         padding: 8px;
         spacing: 12px;
-        Cover { source: root.track.cover; width: 48px; height: 48px; }
+        Cover { round: root.track.kind == ItemKind.artist; source: root.track.cover; width: 48px; height: 48px; }
         if !root.collapsed: VerticalLayout {
             alignment: center;
             spacing: 4px;
             horizontal-stretch: 1;
-            Label { text: root.track.title; font-size: 16px; color: root.active ? Theme.accent : Theme.text; }
-            Label { text: root.track.artist; color: Theme.muted; }
+            Label { text: Describe.title(root.track); font-size: 16px; color: root.active ? Theme.accent : Theme.text; }
+            Label { text: Describe.row(root.track); color: Theme.muted; }
         }
     }
 }
 
 export component TrackHeader inherits Rectangle {
     in property <bool> show-album;
+    in property <bool> show-added;
     // Lebar pasti supaya judul kolom sejajar dengan barisnya
-    property <length> title-width: root.show-album ? (root.width - 188px) * 0.58 : root.width - 172px;
-    property <length> album-width: (root.width - 188px) * 0.42;
+    property <length> rest: root.width - 172px - (root.show-album ? 16px : 0px) - (root.show-added ? 116px : 0px);
     height: 36px;
     HorizontalLayout {
         x: 0;
@@ -56,8 +54,9 @@ export component TrackHeader inherits Rectangle {
         padding-right: 16px;
         spacing: 16px;
         Label { width: 24px; text: "#"; horizontal-alignment: right; color: Theme.muted; }
-        Label { width: root.title-width; text: "Judul"; color: Theme.muted; }
-        if root.show-album: Label { width: root.album-width; text: "Album"; color: Theme.muted; }
+        Label { width: root.show-album ? root.rest * 0.58 : root.rest; text: @tr("Judul"); color: Theme.muted; }
+        if root.show-album: Label { width: root.rest * 0.42; text: @tr("Album"); color: Theme.muted; }
+        if root.show-added: Label { width: 100px; text: @tr("Ditambahkan"); color: Theme.muted; }
         Rectangle {
             width: 48px;
             Image { x: parent.width - 16px; source: @image-url("../icons/clock.svg"); width: 16px; height: 16px; colorize: Theme.muted; }
@@ -67,27 +66,49 @@ export component TrackHeader inherits Rectangle {
     Rectangle { y: root.height - 1px; height: 1px; background: Theme.overlay; }
 }
 
+// Teks yang membuka halaman artis atau album
+component LinkText inherits Rectangle {
+    in property <string> text;
+    in property <string> uri;
+    in property <bool> bright;
+    out property <bool> hovered: link.has-hover;
+    height: label.preferred-height;
+    label := Label {
+        x: 0;
+        width: min(self.preferred-width, root.width);
+        text: root.text;
+        color: root.bright ? Theme.text : Theme.muted;
+        link := TouchArea {
+            enabled: root.uri != "";
+            mouse-cursor: self.enabled ? pointer : default;
+            clicked => { Navigation.open-item(root.uri, root.text); }
+        }
+    }
+    if link.has-hover: Rectangle { x: 0; y: root.height - 1px; width: label.width; height: 1px; background: Theme.text; }
+}
+
 export component TrackRow inherits Rectangle {
     in property <Track> track;
     in property <int> number;
-    in property <bool> active;
+    // Posisi di daftar yang terbuka, untuk memindahkan lagu
+    in property <int> index: -1;
     in property <bool> show-album;
-    // Lebar pasti supaya judul kolom sejajar dengan barisnya
-    property <length> title-width: root.show-album ? (root.width - 188px) * 0.58 : root.width - 172px;
-    property <length> album-width: (root.width - 188px) * 0.42;
+    in property <bool> show-added;
     callback clicked <=> touch.clicked;
-    property <bool> hovered: touch.has-hover || more.hovered;
+    property <bool> active: Player.has-song && root.track.uri == Player.current.uri;
+    property <bool> hovered: touch.has-hover || more.hovered || artist.hovered;
+    property <length> rest: root.width - 172px - (root.show-album ? 16px : 0px) - (root.show-added ? 116px : 0px);
     height: Theme.compact ? 36px : 56px;
     border-radius: 4px;
     background: root.hovered ? Theme.overlay : transparent;
     accessible-role: button;
-    accessible-label: "Putar " + root.track.title + ", " + root.track.artist;
+    accessible-label: @tr("Putar {}, {}", root.track.title, root.track.artist);
     accessible-action-default => { touch.clicked(); }
     touch := TouchArea {
         mouse-cursor: pointer;
         pointer-event(event) => {
             if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
-                Overlay.open-menu(root.track, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                Overlay.open-menu(root.track, root.index, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
     }
@@ -111,7 +132,7 @@ export component TrackRow inherits Rectangle {
             if root.hovered: Image { x: parent.width - 14px; source: @image-url("../icons/play.svg"); width: 14px; height: 14px; }
         }
         HorizontalLayout {
-            width: root.title-width;
+            width: root.show-album ? root.rest * 0.58 : root.rest;
             spacing: 12px;
             if !Theme.compact: VerticalLayout {
                 alignment: center;
@@ -122,14 +143,22 @@ export component TrackRow inherits Rectangle {
                 spacing: 3px;
                 horizontal-stretch: 1;
                 Label { text: root.track.title; font-size: Theme.compact ? 14px : 16px; color: root.active ? Theme.accent : Theme.text; }
-                if !Theme.compact: Label { text: root.track.artist; color: root.hovered ? Theme.text : Theme.muted; }
+                artist := LinkText {
+                    visible: !Theme.compact;
+                    height: Theme.compact ? 0px : self.preferred-height;
+                    preferred-height: 19px;
+                    text: root.track.artist;
+                    uri: root.track.artist-uri;
+                    bright: root.hovered;
+                }
             }
         }
-        if root.show-album: Label {
-            width: root.album-width;
-            text: root.track.album;
-            color: root.hovered ? Theme.text : Theme.muted;
+        if root.show-album: VerticalLayout {
+            width: root.rest * 0.42;
+            alignment: center;
+            LinkText { preferred-height: 19px; text: root.track.album; uri: root.track.album-uri; bright: root.hovered; }
         }
+        if root.show-added: Label { width: 100px; text: root.track.added; color: Theme.muted; }
         Label { width: 48px; horizontal-alignment: right; text: root.track.duration; color: Theme.muted; }
         Rectangle { width: 20px; }
     }
@@ -137,33 +166,64 @@ export component TrackRow inherits Rectangle {
         x: root.width - 38px;
         visible: root.hovered;
         icon: @image-url("../icons/more.svg");
-        label: "Opsi untuk " + root.track.title;
-        clicked => { Overlay.open-menu(root.track, self.absolute-position.x + self.width, self.absolute-position.y + self.height); }
+        label: @tr("Opsi untuk {}", root.track.title);
+        clicked => { Overlay.open-menu(root.track, root.index, self.absolute-position.x + self.width, self.absolute-position.y + self.height); }
     }
 }
 
-// Kartu di beranda
+// Kartu lagu, album, artis, atau playlist
 export component Card inherits Rectangle {
     in property <Track> track;
-    callback clicked <=> touch.clicked;
     property <length> cover-size: root.width - 24px;
     height: root.cover-size + 76px;
     border-radius: 6px;
     background: touch.has-hover ? Theme.raised : transparent;
     accessible-role: button;
-    accessible-label: root.track.title + ", " + root.track.artist;
+    accessible-label: Describe.title(root.track) + ", " + Describe.row(root.track);
     accessible-action-default => { touch.clicked(); }
     touch := TouchArea {
         mouse-cursor: pointer;
+        clicked => {
+            if root.track.kind == ItemKind.track {
+                Player.play-uri(root.track.uri);
+            } else {
+                Navigation.open-item(root.track.uri, root.track.title);
+            }
+        }
         pointer-event(event) => {
             if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
-                Overlay.open-menu(root.track, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                Overlay.open-menu(root.track, -1, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
     }
-    Cover { x: 12px; y: 12px; width: root.cover-size; height: root.cover-size; source: root.track.cover; }
-    Label { x: 12px; y: root.cover-size + 20px; width: root.cover-size; text: root.track.title; font-size: 16px; }
-    Label { x: 12px; y: root.cover-size + 44px; width: root.cover-size; text: root.track.artist; color: Theme.muted; }
+    Cover { x: 12px; y: 12px; width: root.cover-size; height: root.cover-size; round: root.track.kind == ItemKind.artist; source: root.track.cover; }
+    Label { x: 12px; y: root.cover-size + 20px; width: root.cover-size; text: Describe.title(root.track); font-size: 16px; }
+    Label { x: 12px; y: root.cover-size + 44px; width: root.cover-size; text: Describe.row(root.track); color: Theme.muted; }
+}
+
+// Judul dengan kartu yang selalu memenuhi lebarnya
+export component CardSection inherits Rectangle {
+    in property <string> title;
+    in property <[Track]> items;
+    // 0 berarti semua
+    in property <int> rows: 1;
+    property <length> inner: root.width - 48px;
+    property <int> columns: clamp(floor(root.inner / 160px), 1, 10);
+    property <length> card-width: (root.inner + 24px) / root.columns;
+    property <length> card-height: root.card-width + 52px;
+    property <int> shown: root.rows == 0 ? root.items.length : min(root.items.length, root.rows * root.columns);
+    property <length> top: root.title == "" ? 0px : 44px;
+    height: root.items.length == 0 ? 0px : root.top + ceil(root.shown / root.columns) * root.card-height + 16px;
+    visible: root.items.length > 0;
+    if root.title != "": Label { x: 24px; y: 0; height: 36px; width: root.inner; text: root.title; font-size: 24px; font-weight: 800; }
+    for item[i] in root.items: Rectangle {
+        visible: i < root.shown;
+        x: 12px + mod(i, root.columns) * root.card-width;
+        y: root.top + floor(i / root.columns) * root.card-height;
+        width: root.card-width;
+        height: root.card-height;
+        if i < root.shown: Card { width: parent.width; track: item; }
+    }
 }
 
 // Pintasan lebar di beranda
@@ -174,9 +234,9 @@ export component Tile inherits Rectangle {
     border-radius: 4px;
     background: touch.has-hover ? #ffffff24 : #ffffff0d;
     accessible-role: button;
-    accessible-label: root.track.title;
+    accessible-label: Describe.title(root.track);
     accessible-action-default => { touch.clicked(); }
     touch := TouchArea { mouse-cursor: pointer; }
     Cover { x: 0; width: 48px; height: 48px; source: root.track.cover; }
-    Label { x: 56px; width: parent.width - 64px; text: root.track.title; font-weight: 700; }
+    Label { x: 56px; width: parent.width - 64px; text: Describe.title(root.track); font-weight: 700; }
 }

@@ -1,9 +1,29 @@
 // Keadaan aplikasi yang diisi dari Rust, dikelompokkan menurut urusannya.
 
-// Dipakai juga untuk playlist: `artist` berisi keterangannya.
-export struct Track { title: string, artist: string, album: string, duration: string, uri: string, editable: bool, cover: image }
+export enum ItemKind { track, playlist, album, artist, liked }
 
-export enum View { home, playlist, profile, search, settings }
+// Lagu atau item koleksi lain. Untuk playlist dan album, `artist` adalah pemilik
+// atau artisnya, dan `album` tahun terbit.
+export struct Track {
+    kind: ItemKind,
+    title: string,
+    artist: string,
+    album: string,
+    duration: string,
+    added: string,
+    uri: string,
+    artist-uri: string,
+    album-uri: string,
+    count: int,
+    editable: bool,
+    public: bool,
+    cover: image,
+}
+
+export enum View { home, list, artist, profile, search, settings }
+export enum SearchTab { all, tracks, artists, albums, playlists }
+export enum SortBy { custom, title, artist, album, added, duration }
+export enum ListStatus { ready, loading, empty, failed }
 export enum Panel { none, now, queue }
 export enum RepeatMode { off, all, one }
 export enum SetupStep { none, downloading, missing, key, starting, pairing, connect, failed }
@@ -49,24 +69,71 @@ export global Library {
     in property <[Track]> playlists;
     // Playlist milik pengguna, yang boleh diubah
     in property <[Track]> own-playlists;
+    // Semua playlist dengan sampul besar
+    in property <[Track]> playlist-cards;
+
+    // Playlist, album, atau artis yang dibuka
+    in property <Track> page;
+    in property <string> page-description;
+    in property <image> page-cover;
+    in property <color> page-tint: #262626;
+    // Total durasi; 0 selama belum semua lagu dimuat
+    in property <int> page-minutes;
+    in property <bool> playing;
+    in property <bool> saved;
     // Baris pertama selalu kosong: tempat kepala halaman, supaya ikut bergulir
     in property <[Track]> tracks;
-    in property <string> status;
+    in property <ListStatus> status;
+    in property <string> error;
+    in-out property <string> filter;
+    in property <SortBy> sort;
+    in property <bool> descending;
+    // Lagu boleh dipindahkan
+    in property <bool> reorderable;
+
     in property <string> search-text;
-    in property <image> header-cover;
-    in property <color> header-tint: #262626;
-    // Daftar yang dibuka adalah yang sedang diputar
-    in property <bool> playing;
-    in-out property <int> selected: 0;
-    callback open-selection();
+    in-out property <SearchTab> tab;
+    in property <[Track]> artists;
+    in property <[Track]> albums;
+    in property <[Track]> found-playlists;
+
     // Mencari lagu atau memutar tautan; hasilnya apakah kotaknya perlu dikosongkan
     callback search(string) -> bool;
     callback play-track(int);
-    callback play-all();
-    // Membuat playlist; lagu kedua boleh kosong, atau langsung dimasukkan
+    callback play-page();
+    callback filter-list(string);
+    callback sort-list(SortBy);
+    // Lagu kedua boleh kosong, atau langsung dimasukkan ke playlist baru
     callback create-playlist(string, string);
-    callback add-to-playlist(Track, string);
+    callback edit-playlist(string, string, string, bool);
+    callback save-item(string, bool);
+    callback add-to-playlist(string, string);
     callback remove-from-playlist(string);
+    callback move-track(int, int);
+}
+
+// Teks keterangan yang ikut berganti bahasa
+export global Describe {
+    public pure function title(item: Track) -> string {
+        item.kind == ItemKind.liked ? @tr("Lagu yang Disukai") : item.title
+    }
+    public pure function row(item: Track) -> string {
+        item.kind == ItemKind.liked ? @tr("Koleksi")
+            : item.kind == ItemKind.playlist ? @tr("Playlist • {}", item.artist)
+            : item.kind == ItemKind.album ? item.album + " • " + item.artist
+            : item.kind == ItemKind.artist ? @tr("Artis")
+            : item.artist
+    }
+    public pure function label(item: Track) -> string {
+        item.kind == ItemKind.album ? @tr("Album")
+            : item.kind == ItemKind.artist ? @tr("Artis")
+            : item.kind == ItemKind.playlist && item.public ? @tr("Playlist publik")
+            : item.kind == ItemKind.playlist && item.editable ? @tr("Playlist pribadi")
+            : @tr("Playlist")
+    }
+    public pure function length(minutes: int) -> string {
+        minutes >= 60 ? @tr("{} jam {} mnt", floor(minutes / 60), mod(minutes, 60)) : @tr("{} mnt", minutes)
+    }
 }
 
 export global Account {
@@ -85,6 +152,9 @@ export global Account {
 }
 
 export global Settings {
+    in property <[string]> languages;
+    in-out property <int> language;
+    callback change-language(int);
     in-out property <bool> library-collapsed: false;
     in-out property <float> start-volume: 0.4;
     // 200 MB, 500 MB, atau 1 GB
@@ -120,7 +190,9 @@ export global Shell {
 }
 
 export global Navigation {
-    in-out property <View> view: View.home;
+    in property <View> view: View.home;
+    in property <bool> can-go-back;
+    in property <bool> can-go-forward;
     in-out property <Panel> panel: Panel.now;
     in-out property <length> scroll: 0px;
     // Di jendela sempit, panel menutupi halaman dan hanya muncul jika diminta
@@ -128,20 +200,14 @@ export global Navigation {
     in-out property <bool> overlay;
     out property <Panel> shown-panel: self.narrow && !self.overlay ? Panel.none : self.panel;
 
-    public function open(view: View) {
-        self.view = view;
-        self.scroll = 0px;
-        self.overlay = false;
-    }
-    public function open-playlist(row: int) {
-        Library.selected = row;
-        self.open(View.playlist);
-        Library.open-selection();
-    }
-    public function open-profile() {
-        self.open(View.profile);
-        Library.open-selection();
-    }
+    callback go-home();
+    callback go-settings();
+    callback go-profile();
+    callback go-back();
+    callback go-forward();
+    // URI dan nama yang ditampilkan selama keterangan lengkapnya dimuat
+    callback open-item(string, string);
+
     public function toggle(panel: Panel) {
         if self.shown-panel == panel {
             self.close-panel();
@@ -158,19 +224,28 @@ export global Navigation {
     }
 }
 
-// Menu lagu dan dialog di atas semua halaman
-export enum OverlayKind { none, menu, picker, create, log-out }
+// Menu dan dialog di atas semua halaman
+export enum OverlayKind { none, track-menu, list-menu, sort-menu, picker, create, edit, delete, log-out }
 export global Overlay {
     in-out property <OverlayKind> kind;
     in-out property <Track> track;
+    // Baris di daftar yang terbuka, atau -1
+    in-out property <int> row: -1;
     in-out property <length> x;
     in-out property <length> y;
 
-    public function open-menu(track: Track, x: length, y: length) {
-        self.track = track;
+    public function open-at(kind: OverlayKind, x: length, y: length) {
         self.x = x;
         self.y = y;
-        self.kind = OverlayKind.menu;
+        self.kind = kind;
+    }
+    // Menu untuk lagu atau playlist; item lain tidak punya menu
+    public function open-menu(track: Track, row: int, x: length, y: length) {
+        if track.kind == ItemKind.track || track.kind == ItemKind.playlist || track.kind == ItemKind.album {
+            self.track = track;
+            self.row = row;
+            self.open-at(track.kind == ItemKind.track ? OverlayKind.track-menu : OverlayKind.list-menu, x, y);
+        }
     }
     // Tanpa lagu: hanya membuat playlist kosong
     public function create-empty() {

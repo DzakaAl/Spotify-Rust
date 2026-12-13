@@ -2,6 +2,7 @@
 # Semua tes, termasuk alur putar dan login dengan Soloist dan Web API tiruan.
 set -e
 cd "$(dirname "$0")/.."
+scripts/translations.py
 cargo test
 data=$(mktemp -d)
 tests/fake_web_api.py >"$data/web" &

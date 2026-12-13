@@ -4,7 +4,7 @@ run-name: "Liftoff 🚀 ${{ github.event.head_commit.message || 'manual launch' 
 on:
   push:
     branches: [main]
-    paths: [src/**, ui/**, assets/**, packaging/**, build.rs, Cargo.toml, Cargo.lock]
+    paths: [src/**, ui/**, assets/**, translations/**, packaging/**, build.rs, Cargo.toml, Cargo.lock]
   workflow_dispatch:
     inputs:
       bump:

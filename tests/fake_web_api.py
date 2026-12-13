@@ -9,7 +9,22 @@ liked, expired_once, created = set(), [], []
 
 def track(n, title="Lagu nomor"):
     return {"uri": f"spotify:track:{n:022}", "name": f"{title} {n}", "duration_ms": 150000 + n * 1000,
-            "artists": [{"name": f"Artis {n % 9}"}], "album": {"name": f"Album {n % 12}", "images": []}}
+            "artists": [artist(n % 9)], "album": album(n % 12)}
+
+
+def artist(n):
+    return {"uri": f"spotify:artist:{n:022}", "name": f"Artis {n}", "images": []}
+
+
+def album(n):
+    return {"uri": f"spotify:album:{n:022}", "name": f"Album {n}", "images": [], "artists": [artist(n % 9)],
+            "release_date": f"{2019 + n % 8}-01-02", "total_tracks": 12}
+
+
+def playlist(n):
+    return {"uri": f"spotify:playlist:{n:022}", "name": f"Playlist {n}", "images": [], "public": n % 3 == 0,
+            "description": "Lagu pilihan &amp; favorit", "items": {"total": 120},
+            "owner": {"id": "uji" if n % 2 else "lain", "display_name": "Pengguna Uji" if n % 2 else "Orang Lain"}}
 
 
 def page(total, query, make):
@@ -65,19 +80,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"snapshot_id": "a"})
         if path == "/me/playlists":
             offset = int(query["offset"])
-            result = page(60, query, lambda n: {
-                "uri": f"spotify:playlist:{n:022}", "name": f"Playlist {n}", "images": [],
-                "owner": {"id": "uji" if n % 2 else "lain"}, "items": {"total": 120}})
+            result = page(60, query, playlist)
             result["items"] = (created if offset == 0 else []) + result["items"]
             return self.reply(result)
         if path in ("/me/tracks", "/me/top/tracks"):
             return self.reply(page(120, query, lambda n: {"track": track(n)} if path == "/me/tracks" else track(n)))
+        if path == "/me/top/artists":
+            return self.reply(page(10, query, artist))
+        kind, _, rest = path[1:].partition("/")
+        number = int(rest[:22]) if rest[:22].isdigit() else 1
+        if kind == "artists":
+            return self.reply(page(12, query, album) if rest.endswith("/albums") else artist(number))
+        if kind == "albums":
+            return self.reply(page(12, query, track) if rest.endswith("/tracks") else album(number))
+        if kind == "playlists" and "/" not in rest:
+            return self.reply(playlist(number))
         if path.startswith("/playlists/"):
             if "terkunci" in path:
                 return self.reply({}, 404)
-            return self.reply(page(120, query, lambda n: {"item": track(n)}))
+            return self.reply(page(120, query, lambda n: {"item": track(n), "added_at": f"2026-{n % 12 + 1:02}-{n % 28 + 1:02}T00:00:00Z"}))
         if path == "/search":
-            return self.reply({"tracks": page(40, query, lambda n: track(n, query["q"]))})
+            query.setdefault("offset", 0)
+            makers = {"track": lambda n: track(n, query["q"]), "artist": artist, "album": album, "playlist": playlist}
+            return self.reply({kind + "s": page(40, query, makers[kind]) for kind in query["type"].split(",")})
         if path == "/me/library/contains":
             return self.reply([query["uris"] in liked])
         if path == "/me/library":

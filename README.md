@@ -17,8 +17,10 @@ Musik diputar oleh [Spotify Soloist](https://developer.spotify.com/documentation
 ## Fitur
 
 - Putar, jeda, lompat, geser posisi, volume, acak, dan ulangi
-- Playlist, Lagu yang Disukai, pencarian lagu, dan profil
-- Membuat playlist, serta menambah dan menghapus lagu (klik kanan pada lagu)
+- Playlist, Lagu yang Disukai, album, artis, dan profil
+- Pencarian lagu, artis, album, dan playlist
+- Playlist: buat, edit detail, hapus, tambah dan pindahkan lagu, cari, serta urutkan (klik kanan untuk menu)
+- Bahasa Indonesia, Inggris, Melayu, Spanyol, dan Jepang
 - Antrean yang terisi otomatis, termasuk saat memutar satu lagu
 - Tata letak yang menyesuaikan lebar jendela
 - Bilah judul yang mengikuti sistem, termasuk tombol dari tema GNOME
@@ -80,10 +82,12 @@ packaging/   installer untuk Linux, macOS, dan Windows
 scripts/     tes, pengukuran RAM, dan nomor versi
 src/         kode Rust
   app.rs       penghubung UI, Soloist, dan Web API
+  browse.rs    navigasi, daftar lagu, dan playlist
   player.rs    status pemutar
   soloist.rs   proses Soloist dan API lokalnya
   titlebar.rs  bilah judul tiap sistem
   web/         login dan Web API
+translations/  terjemahan (.po)
 tests/       Soloist dan Web API tiruan
 ui/          antarmuka Slint
   components/  tombol, baris lagu, dan masukan
@@ -93,6 +97,10 @@ ui/          antarmuka Slint
 ```
 
 Alasan di balik keputusannya ada di [docs/design.md](docs/design.md).
+
+### Menambah bahasa
+
+Salin salah satu folder di `translations/`, terjemahkan `msgstr`-nya, lalu tambahkan satu baris di `src/i18n.rs`. `scripts/translations.py` memeriksa teks yang terlewat.
 
 ### Rilis
 

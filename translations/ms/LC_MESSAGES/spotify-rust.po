@@ -1,0 +1,679 @@
+msgid ""
+msgstr ""
+"Language: ms\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Jeda"
+msgstr "Jeda"
+
+msgid "Putar"
+msgstr "Main"
+
+msgid "Judul"
+msgstr "Tajuk"
+
+msgid "Album"
+msgstr "Album"
+
+msgid "Ditambahkan"
+msgstr "Ditambah"
+
+msgid "Putar {}, {}"
+msgstr "Main {}, {}"
+
+msgid "Opsi untuk {}"
+msgstr "Pilihan untuk {}"
+
+msgid "Tutup"
+msgstr "Tutup"
+
+msgid "Kecilkan"
+msgstr "Kecilkan"
+
+msgid "Pulihkan"
+msgstr "Pulihkan"
+
+msgid "Besarkan"
+msgstr "Besarkan"
+
+msgid "Tambahkan ke playlist"
+msgstr "Tambah ke senarai main"
+
+msgid "Hapus dari playlist ini"
+msgstr "Buang dari senarai main ini"
+
+msgid "Tambahkan ke antrean"
+msgstr "Tambah ke giliran"
+
+msgid "Pindah ke atas"
+msgstr "Alih ke atas"
+
+msgid "Pindah ke bawah"
+msgstr "Alih ke bawah"
+
+msgid "Buka artis"
+msgstr "Buka artis"
+
+msgid "Buka album"
+msgstr "Buka album"
+
+msgid "Edit detail"
+msgstr "Edit butiran"
+
+msgid "Hapus playlist"
+msgstr "Padam senarai main"
+
+msgid "Hapus dari Koleksi Kamu"
+msgstr "Buang dari Koleksi Anda"
+
+msgid "Simpan ke Koleksi Kamu"
+msgstr "Simpan ke Koleksi Anda"
+
+msgid "Buat playlist"
+msgstr "Cipta senarai main"
+
+msgid "Urutan asli"
+msgstr "Susunan asal"
+
+msgid "Artis"
+msgstr "Artis"
+
+msgid "Tanggal ditambahkan"
+msgstr "Tarikh ditambah"
+
+msgid "Durasi"
+msgstr "Tempoh"
+
+msgid "Batal"
+msgstr "Batal"
+
+msgid "Playlist baru"
+msgstr "Senarai main baharu"
+
+msgid "Belum ada playlist milikmu."
+msgstr "Anda belum mempunyai senarai main."
+
+msgid "Nama playlist"
+msgstr "Nama senarai main"
+
+msgid "Playlist ini hanya bisa dilihat olehmu."
+msgstr "Hanya anda boleh melihat senarai main ini."
+
+msgid "\"{}\" langsung dimasukkan."
+msgstr "\"{}\" akan terus dimasukkan."
+
+msgid "Buat"
+msgstr "Cipta"
+
+msgid "Deskripsi"
+msgstr "Penerangan"
+
+msgid "Deskripsi (opsional)"
+msgstr "Penerangan (pilihan)"
+
+msgid "Tampil di profil publikmu"
+msgstr "Papar pada profil awam anda"
+
+msgid "Simpan"
+msgstr "Simpan"
+
+msgid "Hapus playlist?"
+msgstr "Padam senarai main?"
+
+msgid "\"{}\" akan dihapus dari Koleksi Kamu."
+msgstr "\"{}\" akan dibuang dari Koleksi Anda."
+
+msgid "Hapus"
+msgstr "Padam"
+
+msgid "Logout dari akun ini?"
+msgstr "Log keluar dari akaun ini?"
+
+msgid "Musik berhenti, lalu perangkat ini perlu dipasangkan dan dihubungkan lagi. Kunci Soloist tetap tersimpan."
+msgstr "Muzik akan berhenti dan peranti ini perlu dipadankan serta disambungkan semula. Kunci Soloist kekal disimpan."
+
+msgid "Logout"
+msgstr "Log keluar"
+
+msgid "Selamat datang"
+msgstr "Selamat datang"
+
+msgid "Tampilkan koleksimu"
+msgstr "Paparkan koleksi anda"
+
+msgid "Hubungkan akun untuk playlist, pencarian, dan profil"
+msgstr "Sambungkan akaun untuk senarai main, carian dan profil"
+
+msgid "Hubungkan"
+msgstr "Sambung"
+
+msgid "Dari antreanmu"
+msgstr "Dari giliran anda"
+
+msgid "Playlist kamu"
+msgstr "Senarai main anda"
+
+msgid "Memuat..."
+msgstr "Memuatkan..."
+
+msgid "Belum ada lagu di sini"
+msgstr "Belum ada lagu di sini"
+
+msgid "{}. Playlist ini tetap bisa diputar."
+msgstr "{}. Senarai main ini masih boleh dimainkan."
+
+msgid "{} lagu"
+msgstr "{} lagu"
+
+msgid "Acak"
+msgstr "Rawak"
+
+msgid "Opsi lainnya"
+msgstr "Pilihan lain"
+
+msgid "Cari di daftar ini"
+msgstr "Cari dalam senarai ini"
+
+msgid "Cari"
+msgstr "Cari"
+
+msgid "Urutkan"
+msgstr "Isih"
+
+msgid "Profil"
+msgstr "Profil"
+
+msgid "{} playlist"
+msgstr "{} senarai main"
+
+msgid "Artis teratas bulan ini"
+msgstr "Artis teratas bulan ini"
+
+msgid "Lagu teratas bulan ini"
+msgstr "Lagu teratas bulan ini"
+
+msgid "Playlist"
+msgstr "Senarai main"
+
+msgid "Mengikuti"
+msgstr "Mengikuti"
+
+msgid "Ikuti"
+msgstr "Ikuti"
+
+msgid "Diskografi"
+msgstr "Diskografi"
+
+msgid "Lagu • {}"
+msgstr "Lagu • {}"
+
+msgid "Hasil teratas"
+msgstr "Hasil teratas"
+
+msgid "Lagu"
+msgstr "Lagu"
+
+msgid "Jenis hasil"
+msgstr "Jenis hasil"
+
+msgid "Semua"
+msgstr "Semua"
+
+msgid "Pengaturan"
+msgstr "Tetapan"
+
+msgid "Akun"
+msgstr "Akaun"
+
+msgid "Langganan dan privasi"
+msgstr "Langganan dan privasi"
+
+msgid "Dikelola di situs Spotify"
+msgstr "Diurus di laman web Spotify"
+
+msgid "Buka akun"
+msgstr "Buka akaun"
+
+msgid "Koleksi dan pencarian"
+msgstr "Koleksi dan carian"
+
+msgid "Terhubung ke akunmu"
+msgstr "Disambungkan ke akaun anda"
+
+msgid "Belum terhubung"
+msgstr "Belum disambungkan"
+
+msgid "Putuskan"
+msgstr "Putuskan"
+
+msgid "Kunci Soloist"
+msgstr "Kunci Soloist"
+
+msgid "Tersimpan. Menggantinya menghentikan musik."
+msgstr "Disimpan. Menukarnya akan menghentikan muzik."
+
+msgid "Ganti kunci"
+msgstr "Tukar kunci"
+
+msgid "Keluar dari akun di komputer ini"
+msgstr "Keluar dari akaun pada komputer ini"
+
+msgid "Bahasa"
+msgstr "Bahasa"
+
+msgid "Tampilan"
+msgstr "Paparan"
+
+msgid "Warna aksen"
+msgstr "Warna aksen"
+
+msgid "Dipakai tombol utama dan lagu yang diputar"
+msgstr "Digunakan untuk butang utama dan lagu semasa"
+
+msgid "Hijau"
+msgstr "Hijau"
+
+msgid "Biru"
+msgstr "Biru"
+
+msgid "Jingga"
+msgstr "Jingga"
+
+msgid "Merah muda"
+msgstr "Merah jambu"
+
+msgid "Daftar ringkas"
+msgstr "Senarai padat"
+
+msgid "Menampilkan lebih banyak lagu sekaligus"
+msgstr "Memaparkan lebih banyak lagu sekali gus"
+
+msgid "Ciutkan koleksi"
+msgstr "Kuncupkan koleksi"
+
+msgid "Hanya menampilkan sampul di sebelah kiri"
+msgstr "Hanya memaparkan kulit di sebelah kiri"
+
+msgid "Pemutaran"
+msgstr "Main balik"
+
+msgid "Volume awal"
+msgstr "Kelantangan awal"
+
+msgid "{}% saat aplikasi dibuka"
+msgstr "{}% apabila aplikasi dibuka"
+
+msgid "Batas cache lagu"
+msgstr "Had cache lagu"
+
+msgid "Berlaku setelah aplikasi dibuka ulang"
+msgstr "Berkuat kuasa selepas aplikasi dibuka semula"
+
+msgid "Versi {}"
+msgstr "Versi {}"
+
+msgid "Memasang Soloist"
+msgstr "Memasang Soloist"
+
+msgid "Soloist gagal diunduh"
+msgstr "Soloist gagal dimuat turun"
+
+msgid "Soloist adalah pemutar resmi dari Spotify. Aplikasi ini mengunduhnya langsung dari server Spotify."
+msgstr "Soloist ialah pemain rasmi daripada Spotify. Aplikasi ini memuat turunnya terus dari pelayan Spotify."
+
+msgid "Periksa koneksi internet, lalu tekan Coba lagi."
+msgstr "Semak sambungan internet, kemudian tekan Cuba lagi."
+
+msgid "Kalau tetap gagal, unduh sendiri dan taruh program soloist di:"
+msgstr "Jika masih gagal, muat turun sendiri dan letakkan program soloist di:"
+
+msgid "Buka halaman unduhan"
+msgstr "Buka halaman muat turun"
+
+msgid "Coba lagi"
+msgstr "Cuba lagi"
+
+msgid "Masukkan kunci Soloist"
+msgstr "Masukkan kunci Soloist"
+
+msgid "Kunci ini mengizinkan komputermu memutar musik. Ini berbeda dari Client ID, yang diminta di langkah terakhir."
+msgstr "Kunci ini membenarkan komputer anda memainkan muzik. Ia berbeza daripada Client ID yang diminta pada langkah terakhir."
+
+msgid "Buka dashboard dan masuk dengan akun Spotify Premium."
+msgstr "Buka papan pemuka dan log masuk dengan akaun Spotify Premium."
+
+msgid "Buka dashboard Soloist"
+msgstr "Buka papan pemuka Soloist"
+
+msgid "Setujui ketentuannya kalau diminta, lalu buat kunci API (API key)."
+msgstr "Terima syaratnya jika diminta, kemudian jana kunci API (API key)."
+
+msgid "Salin kuncinya dan tempel di sini:"
+msgstr "Salin kunci itu dan tampal di sini:"
+
+msgid "Kunci API Soloist"
+msgstr "Kunci API Soloist"
+
+msgid "Lanjut"
+msgstr "Teruskan"
+
+msgid "Disimpan di penyimpanan kunci sistem, bukan di berkas biasa. Jangan bagikan ke orang lain."
+msgstr "Disimpan dalam storan kunci sistem, bukan dalam fail biasa. Jangan kongsikan dengan orang lain."
+
+msgid "Pilih perangkat ini di Spotify"
+msgstr "Pilih peranti ini di Spotify"
+
+msgid "Dengan cara ini Spotify tahu akun mana yang dipakai. Cukup sekali."
+msgstr "Dengan cara ini Spotify tahu akaun yang digunakan. Sekali sahaja."
+
+msgid "Sambungkan HP ke Wi-Fi yang sama dengan komputer ini."
+msgstr "Sambungkan telefon ke Wi-Fi yang sama dengan komputer ini."
+
+msgid "Buka aplikasi Spotify di HP dan putar lagu apa saja."
+msgstr "Buka aplikasi Spotify di telefon dan mainkan mana-mana lagu."
+
+msgid "Ketuk ikon perangkat di dekat lagu yang diputar, lalu pilih \"Spotify Rust\"."
+msgstr "Ketik ikon peranti berhampiran lagu yang dimainkan, kemudian pilih \"Spotify Rust\"."
+
+msgid "Halaman ini berlanjut sendiri setelah tersambung."
+msgstr "Halaman ini akan diteruskan sendiri selepas disambungkan."
+
+msgid "Tidak muncul? Periksa Wi-Fi, VPN, dan firewall. Pairing dari aplikasi desktop Linux kadang tidak berhasil, jadi pakai HP."
+msgstr "Tidak muncul? Semak Wi-Fi, VPN dan tembok api. Padanan dari aplikasi desktop Linux kadangkala gagal, jadi gunakan telefon."
+
+msgid "Hubungkan koleksimu"
+msgstr "Sambungkan koleksi anda"
+
+msgid "Supaya playlist, pencarian, dan profil muncul. Musik sudah bisa diputar tanpa langkah ini."
+msgstr "Supaya senarai main, carian dan profil muncul. Muzik sudah boleh dimainkan tanpa langkah ini."
+
+msgid "Buka dashboard, lalu tekan Create app."
+msgstr "Buka papan pemuka, kemudian tekan Create app."
+
+msgid "Buka dashboard Spotify"
+msgstr "Buka papan pemuka Spotify"
+
+msgid "Isi App name dan App description dengan bebas. Di Redirect URIs, tempel alamat ini. Kalau ada pilihan API, centang Web API."
+msgstr "Isi App name dan App description sesuka hati. Di Redirect URIs, tampal alamat ini. Jika ada pilihan API, tandakan Web API."
+
+msgid "Salin"
+msgstr "Salin"
+
+msgid "Alamat itu komputermu sendiri. Spotify mengirim izin login ke sana, jadi tidak lewat server mana pun."
+msgstr "Alamat itu ialah komputer anda sendiri. Spotify menghantar kebenaran log masuk ke situ, jadi ia tidak melalui mana-mana pelayan lain."
+
+msgid "Tekan Save, lalu salin Client ID dan tempel di sini. Client Secret tidak diperlukan."
+msgstr "Tekan Save, kemudian salin Client ID dan tampal di sini. Client Secret tidak diperlukan."
+
+msgid "32 huruf dan angka"
+msgstr "32 huruf dan nombor"
+
+msgid "Selesaikan login di browser. Halaman ini akan berlanjut sendiri."
+msgstr "Selesaikan log masuk dalam pelayar. Halaman ini akan diteruskan sendiri."
+
+msgid "Lewati"
+msgstr "Langkau"
+
+msgid "Pemutar tidak jalan"
+msgstr "Pemain tidak berjalan"
+
+msgid "↑ Yang disalin adalah kode berawalan spak_"
+msgstr "↑ Salin kod yang bermula dengan spak_"
+
+msgid "Spotify di HP"
+msgstr "Spotify di telefon"
+
+msgid "Pilih perangkat"
+msgstr "Pilih peranti"
+
+msgid "Sedang diputar di"
+msgstr "Sedang dimainkan di"
+
+msgid "HP ini"
+msgstr "Telefon ini"
+
+msgid "Perangkat lain"
+msgstr "Peranti lain"
+
+msgid "↑ Ketuk yang ini"
+msgstr "↑ Ketik yang ini"
+
+msgid "Musik Saya"
+msgstr "Muzik Saya"
+
+msgid "Untuk dipakai sendiri"
+msgstr "Untuk kegunaan sendiri"
+
+msgid "Setelah Save, halaman berikutnya menampilkan:"
+msgstr "Selepas Save, halaman seterusnya memaparkan:"
+
+msgid "Contoh"
+msgstr "Contoh"
+
+msgid "Kunci"
+msgstr "Kunci"
+
+msgid "Perangkat"
+msgstr "Peranti"
+
+msgid "Koleksi"
+msgstr "Koleksi"
+
+msgid "Menyiapkan pemutar..."
+msgstr "Menyediakan pemain..."
+
+msgid "Biasanya hanya beberapa detik."
+msgstr "Biasanya hanya beberapa saat."
+
+msgid "Koleksi Kamu"
+msgstr "Koleksi Anda"
+
+msgid "Lebarkan koleksi"
+msgstr "Kembangkan koleksi"
+
+msgid "Hapus dari Lagu yang Disukai"
+msgstr "Buang dari Lagu Disukai"
+
+msgid "Tambahkan ke Lagu yang Disukai"
+msgstr "Tambah ke Lagu Disukai"
+
+msgid "Sebelumnya"
+msgstr "Sebelumnya"
+
+msgid "Berikutnya"
+msgstr "Seterusnya"
+
+msgid "Ulangi semua"
+msgstr "Ulang semua"
+
+msgid "Ulangi satu lagu"
+msgstr "Ulang satu lagu"
+
+msgid "Matikan ulangi"
+msgstr "Matikan ulangan"
+
+msgid "Posisi lagu"
+msgstr "Kedudukan lagu"
+
+msgid "Sedang diputar"
+msgstr "Sedang dimainkan"
+
+msgid "Antrean"
+msgstr "Giliran"
+
+msgid "Bunyikan"
+msgstr "Nyahbisu"
+
+msgid "Bisukan"
+msgstr "Bisukan"
+
+msgid "Volume"
+msgstr "Kelantangan"
+
+msgid "Opsi lagu"
+msgstr "Pilihan lagu"
+
+msgid "Berikutnya di antrean"
+msgstr "Seterusnya dalam giliran"
+
+msgid "Tutup panel"
+msgstr "Tutup panel"
+
+msgid "Belum ada lagu yang diputar"
+msgstr "Tiada lagu sedang dimainkan"
+
+msgid "Kembali"
+msgstr "Kembali"
+
+msgid "Maju"
+msgstr "Maju"
+
+msgid "Beranda"
+msgstr "Laman utama"
+
+msgid "Cari lagu atau tautan"
+msgstr "Cari lagu atau pautan"
+
+msgid "Apa yang ingin kamu putar?"
+msgstr "Apa yang anda mahu mainkan?"
+
+msgid "Tempel tautan lagu, album, atau playlist"
+msgstr "Tampal pautan lagu, album atau senarai main"
+
+msgid "Akun {}"
+msgstr "Akaun {}"
+
+msgid "Akun Spotify"
+msgstr "Akaun Spotify"
+
+msgid "Lagu yang Disukai"
+msgstr "Lagu Disukai"
+
+msgid "Playlist • {}"
+msgstr "Senarai main • {}"
+
+msgid "Playlist publik"
+msgstr "Senarai main awam"
+
+msgid "Playlist pribadi"
+msgstr "Senarai main peribadi"
+
+msgid "{} jam {} mnt"
+msgstr "{} jam {} min"
+
+msgid "{} mnt"
+msgstr "{} min"
+
+msgid "Browser tidak bisa dibuka: {}"
+msgstr "Pelayar tidak dapat dibuka: {}"
+
+msgid "Spotify menolak perintah: {}"
+msgstr "Spotify menolak arahan: {}"
+
+msgid "Spotify menolak memutar lagu. Menyambung ulang..."
+msgstr "Spotify enggan memainkan lagu. Menyambung semula..."
+
+msgid "Tautan harus berupa lagu, album, atau playlist Spotify"
+msgstr "Pautan mestilah lagu, album atau senarai main Spotify"
+
+msgid "Ditambahkan ke antrean"
+msgstr "Ditambah ke giliran"
+
+msgid "Itu Client ID, bukan kunci Soloist. Client ID diminta di langkah terakhir."
+msgstr "Itu Client ID, bukan kunci Soloist. Client ID diminta pada langkah terakhir."
+
+msgid "Kuncinya belum lengkap. Salin seluruh kode yang berawalan spak_."
+msgstr "Kunci belum lengkap. Salin keseluruhan kod yang bermula dengan spak_."
+
+msgid "Itu kunci Soloist, bukan Client ID. Client ID ada di halaman aplikasi yang kamu buat."
+msgstr "Itu kunci Soloist, bukan Client ID. Client ID ada di halaman aplikasi yang anda cipta."
+
+msgid "Client ID terdiri dari 32 huruf dan angka"
+msgstr "Client ID terdiri daripada 32 huruf dan nombor"
+
+msgid "Soloist belum tersedia untuk jenis komputer ini"
+msgstr "Soloist belum tersedia untuk jenis komputer ini"
+
+msgid "Ukuran unduhan tidak wajar"
+msgstr "Saiz muat turun tidak wajar"
+
+msgid "Unduhan terputus"
+msgstr "Muat turun terputus"
+
+msgid "Program Soloist tidak ada di dalam unduhan"
+msgstr "Program Soloist tiada dalam muat turun"
+
+msgid "Versi Soloist ini sudah kedaluwarsa, dan versi terbarunya belum bisa dipakai."
+msgstr "Versi Soloist ini telah tamat tempoh, dan versi terbaharunya belum boleh digunakan."
+
+msgid "Spotify menolak login Soloist. Tekan Coba lagi untuk memasangkan ulang perangkat ini. Kalau tetap ditolak, kunci Soloist kemungkinan sudah diganti atau dicabut: buat kunci baru di dashboard, lalu tekan Ganti kunci."
+msgstr "Spotify menolak log masuk Soloist. Tekan Cuba lagi untuk memadankan semula peranti ini. Jika masih ditolak, kunci Soloist mungkin telah ditukar atau dibatalkan: cipta kunci baharu di papan pemuka, kemudian tekan Tukar kunci."
+
+msgid "Kunci hanya dipakai sampai aplikasi ditutup: {}"
+msgstr "Kunci hanya digunakan sehingga aplikasi ditutup: {}"
+
+msgid "Data login gagal dihapus: {}"
+msgstr "Data log masuk gagal dipadam: {}"
+
+msgid "Kunci lama gagal dihapus: {}"
+msgstr "Kunci lama gagal dipadam: {}"
+
+msgid "Soloist menolak kunci ini. Periksa lalu masukkan lagi."
+msgstr "Soloist menolak kunci ini. Semak dan masukkan semula."
+
+msgid "Soloist berhenti ({})."
+msgstr "Soloist berhenti ({})."
+
+msgid "Soloist tidak merespons."
+msgstr "Soloist tidak bertindak balas."
+
+msgid "Login tidak bisa dimulai: {}"
+msgstr "Log masuk tidak dapat dimulakan: {}"
+
+msgid "Waktu login habis. Coba lagi."
+msgstr "Masa log masuk tamat. Cuba lagi."
+
+msgid "Izin ditolak di halaman Spotify."
+msgstr "Kebenaran ditolak di halaman Spotify."
+
+msgid "Berhasil. Tab ini bisa ditutup."
+msgstr "Berjaya. Tab ini boleh ditutup."
+
+msgid "Izin ditolak. Kembali ke aplikasi untuk mencoba lagi."
+msgstr "Kebenaran ditolak. Kembali ke aplikasi untuk cuba lagi."
+
+msgid "Halaman tidak ditemukan."
+msgstr "Halaman tidak dijumpai."
+
+msgid "Login Spotify sudah tidak berlaku. Hubungkan lagi."
+msgstr "Log masuk Spotify sudah tidak sah. Sambung semula."
+
+msgid "Spotify tidak mengizinkan data ini dibaca"
+msgstr "Spotify tidak membenarkan data ini dibaca"
+
+msgid "Terlalu banyak permintaan. Coba lagi nanti."
+msgstr "Terlalu banyak permintaan. Cuba lagi nanti."
+
+msgid "Spotify sedang bermasalah (kode {})"
+msgstr "Spotify mengalami masalah (kod {})"
+
+msgid "Spotify tidak bisa dihubungi: {}"
+msgstr "Spotify tidak dapat dihubungi: {}"
+
+msgid "Login lama gagal dihapus: {}"
+msgstr "Log masuk lama gagal dipadam: {}"
+
+msgid "Login hanya berlaku sampai aplikasi ditutup: {}"
+msgstr "Log masuk hanya sah sehingga aplikasi ditutup: {}"
+
+msgid "Artis ini belum bisa diputar"
+msgstr "Artis ini belum boleh dimainkan"
+
+msgid "Ditambahkan ke {}"
+msgstr "Ditambah ke {}"
+
+msgid "Dihapus dari {}"
+msgstr "Dibuang dari {}"
+
+msgid "Izin mengubah playlist belum ada. Putuskan lalu hubungkan lagi di Pengaturan."
+msgstr "Kebenaran mengubah senarai main belum ada. Putuskan dan sambung semula di Tetapan."

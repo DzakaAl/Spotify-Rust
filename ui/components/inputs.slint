@@ -83,7 +83,8 @@ export component Switch inherits Rectangle {
 // Pilihan berjajar, misalnya batas cache
 export component Choice inherits Rectangle {
     in property <[string]> options;
-    in-out property <int> selected;
+    in property <int> selected;
+    callback picked(int);
     in property <string> label;
     height: 32px;
     accessible-role: groupbox;
@@ -96,8 +97,8 @@ export component Choice inherits Rectangle {
             accessible-role: radio-button;
             accessible-label: option;
             accessible-checked: i == root.selected;
-            accessible-action-default => { root.selected = i; }
-            touch := TouchArea { mouse-cursor: pointer; clicked => { root.selected = i; } }
+            accessible-action-default => { root.picked(i); }
+            touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
             HorizontalLayout {
                 padding-left: 12px;
                 padding-right: 12px;
@@ -138,4 +139,26 @@ export component Field inherits Rectangle {
         font-size: 15px;
         color: #6a6a6a;
     }
+}
+
+// Kotak kecil untuk menyaring daftar
+export component SearchField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    callback edited(string);
+    height: 32px;
+    border-radius: 4px;
+    background: #ffffff1a;
+    Image { x: 8px; source: @image-url("../icons/search.svg"); width: 16px; height: 16px; colorize: Theme.muted; }
+    input := TextInput {
+        x: 30px;
+        width: parent.width - 38px;
+        single-line: true;
+        color: Theme.text;
+        font-size: 13px;
+        vertical-alignment: center;
+        accessible-label: root.placeholder;
+        edited => { root.edited(self.text); }
+    }
+    if input.text == "": Label { x: 30px; width: parent.width - 38px; text: root.placeholder; font-size: 13px; color: Theme.muted; }
 }

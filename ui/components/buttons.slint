@@ -35,7 +35,7 @@ export component PlayButton inherits Rectangle {
     callback clicked <=> touch.clicked;
     height: self.width;
     accessible-role: button;
-    accessible-label: root.playing ? "Jeda" : "Putar";
+    accessible-label: root.playing ? @tr("Jeda") : @tr("Putar");
     accessible-action-default => { touch.clicked(); }
     touch := TouchArea { mouse-cursor: pointer; }
     Rectangle {
@@ -82,6 +82,7 @@ export component MenuRow inherits Rectangle {
     in property <string> text;
     // Membuka browser
     in property <bool> external;
+    in property <bool> checked;
     callback clicked <=> touch.clicked;
     height: 40px;
     border-radius: 2px;
@@ -90,6 +91,7 @@ export component MenuRow inherits Rectangle {
     accessible-label: root.text;
     accessible-action-default => { touch.clicked(); }
     touch := TouchArea { mouse-cursor: pointer; }
-    Label { x: 12px; width: parent.width - 48px; text: root.text; }
+    Label { x: 12px; width: parent.width - 48px; text: root.text; color: root.checked ? Theme.accent : Theme.text; }
+    if root.checked: Image { x: parent.width - 28px; source: @image-url("../icons/check.svg"); width: 14px; height: 14px; colorize: Theme.accent; }
     if root.external: Image { x: parent.width - 28px; source: @image-url("../icons/external.svg"); width: 16px; height: 16px; colorize: Theme.muted; }
 }

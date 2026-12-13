@@ -2,7 +2,7 @@ import { Theme } from "../theme.slint";
 import { Library, Navigation, Player, Setup } from "../state.slint";
 import { Label } from "../components/basics.slint";
 import { TextButton } from "../components/buttons.slint";
-import { Card, Tile } from "../components/tracks.slint";
+import { CardSection, Tile } from "../components/tracks.slint";
 
 export component HomePage inherits Flickable {
     property <length> inner: root.width - 48px;
@@ -10,19 +10,15 @@ export component HomePage inherits Flickable {
     property <length> tile-width: (root.inner + 8px) / root.tile-columns;
     property <int> tile-count: min(8, Library.playlists.length);
     property <length> top-height: Library.ready ? ceil(root.tile-count / root.tile-columns) * 56px : 88px;
-    property <length> cards-top: 92px + root.top-height;
-    // Kartu melebar supaya satu baris selalu penuh
-    property <int> card-columns: clamp(floor(root.inner / 160px), 1, 8);
-    property <length> card-width: (root.inner + 24px) / root.card-columns;
     content-width: self.width;
-    content-height: root.cards-top + (Player.cards.length > 0 ? 48px + root.card-width + 64px : 0px);
+    content-height: 92px + root.top-height + cards.height + lists.height + 24px;
 
     Rectangle {
         y: 0;
         height: 280px;
         background: @linear-gradient(180deg, Player.tint.mix(Theme.panel, 50%) 0%, Theme.panel 100%);
     }
-    Label { x: 24px; y: 20px; text: "Selamat datang"; font-size: 32px; font-weight: 800; }
+    Label { x: 24px; y: 20px; text: @tr("Selamat datang"); font-size: 32px; font-weight: 800; }
 
     if Library.ready: Rectangle {
         x: 24px;
@@ -35,7 +31,7 @@ export component HomePage inherits Flickable {
             y: floor(i / root.tile-columns) * 56px;
             width: root.tile-width - 8px;
             height: 48px;
-            if i < root.tile-count: Tile { track: playlist; clicked => { Navigation.open-playlist(i); } }
+            if i < root.tile-count: Tile { track: playlist; clicked => { Navigation.open-item(playlist.uri, playlist.title); } }
         }
     }
 
@@ -54,23 +50,16 @@ export component HomePage inherits Flickable {
                 alignment: center;
                 spacing: 4px;
                 horizontal-stretch: 1;
-                Label { text: "Tampilkan koleksimu"; font-size: 16px; font-weight: 700; }
-                Label { text: "Hubungkan akun untuk playlist, pencarian, dan profil"; color: Theme.muted; }
+                Label { text: @tr("Tampilkan koleksimu"); font-size: 16px; font-weight: 700; }
+                Label { text: @tr("Hubungkan akun untuk playlist, pencarian, dan profil"); color: Theme.muted; }
             }
             VerticalLayout {
                 alignment: center;
-                TextButton { text: "Hubungkan"; clicked => { Setup.open-connect(); } }
+                TextButton { text: @tr("Hubungkan"); clicked => { Setup.open-connect(); } }
             }
         }
     }
 
-    if Player.cards.length > 0: Label { x: 24px; y: root.cards-top; text: "Dari antreanmu"; font-size: 24px; font-weight: 800; }
-    for card[i] in Player.cards: Rectangle {
-        visible: i < root.card-columns;
-        x: 12px + i * root.card-width;
-        y: root.cards-top + 40px;
-        width: root.card-width;
-        height: root.card-width + 52px;
-        if i < root.card-columns: Card { width: parent.width; track: card; clicked => { Player.play-uri(card.uri); } }
-    }
+    cards := CardSection { x: 0; y: 92px + root.top-height; width: root.width; title: @tr("Dari antreanmu"); items: Player.cards; }
+    lists := CardSection { x: 0; y: cards.y + cards.height; width: root.width; title: @tr("Playlist kamu"); items: Library.playlist-cards; }
 }

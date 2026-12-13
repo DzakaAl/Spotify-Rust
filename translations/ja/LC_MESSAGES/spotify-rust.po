@@ -1,0 +1,679 @@
+msgid ""
+msgstr ""
+"Language: ja\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Jeda"
+msgstr "一時停止"
+
+msgid "Putar"
+msgstr "再生"
+
+msgid "Judul"
+msgstr "タイトル"
+
+msgid "Album"
+msgstr "アルバム"
+
+msgid "Ditambahkan"
+msgstr "追加日"
+
+msgid "Putar {}, {}"
+msgstr "{}、{}を再生"
+
+msgid "Opsi untuk {}"
+msgstr "{}のオプション"
+
+msgid "Tutup"
+msgstr "閉じる"
+
+msgid "Kecilkan"
+msgstr "最小化"
+
+msgid "Pulihkan"
+msgstr "元に戻す"
+
+msgid "Besarkan"
+msgstr "最大化"
+
+msgid "Tambahkan ke playlist"
+msgstr "プレイリストに追加"
+
+msgid "Hapus dari playlist ini"
+msgstr "このプレイリストから削除"
+
+msgid "Tambahkan ke antrean"
+msgstr "キューに追加"
+
+msgid "Pindah ke atas"
+msgstr "上へ移動"
+
+msgid "Pindah ke bawah"
+msgstr "下へ移動"
+
+msgid "Buka artis"
+msgstr "アーティストへ移動"
+
+msgid "Buka album"
+msgstr "アルバムへ移動"
+
+msgid "Edit detail"
+msgstr "詳細を編集"
+
+msgid "Hapus playlist"
+msgstr "プレイリストを削除"
+
+msgid "Hapus dari Koleksi Kamu"
+msgstr "マイライブラリから削除"
+
+msgid "Simpan ke Koleksi Kamu"
+msgstr "マイライブラリに保存"
+
+msgid "Buat playlist"
+msgstr "プレイリストを作成"
+
+msgid "Urutan asli"
+msgstr "カスタム順"
+
+msgid "Artis"
+msgstr "アーティスト"
+
+msgid "Tanggal ditambahkan"
+msgstr "追加した日付"
+
+msgid "Durasi"
+msgstr "再生時間"
+
+msgid "Batal"
+msgstr "キャンセル"
+
+msgid "Playlist baru"
+msgstr "新しいプレイリスト"
+
+msgid "Belum ada playlist milikmu."
+msgstr "プレイリストはまだありません。"
+
+msgid "Nama playlist"
+msgstr "プレイリスト名"
+
+msgid "Playlist ini hanya bisa dilihat olehmu."
+msgstr "このプレイリストは自分だけが見られます。"
+
+msgid "\"{}\" langsung dimasukkan."
+msgstr "「{}」がすぐに追加されます。"
+
+msgid "Buat"
+msgstr "作成"
+
+msgid "Deskripsi"
+msgstr "説明"
+
+msgid "Deskripsi (opsional)"
+msgstr "説明（任意）"
+
+msgid "Tampil di profil publikmu"
+msgstr "公開プロフィールに表示"
+
+msgid "Simpan"
+msgstr "保存"
+
+msgid "Hapus playlist?"
+msgstr "プレイリストを削除しますか？"
+
+msgid "\"{}\" akan dihapus dari Koleksi Kamu."
+msgstr "「{}」をマイライブラリから削除します。"
+
+msgid "Hapus"
+msgstr "削除"
+
+msgid "Logout dari akun ini?"
+msgstr "このアカウントからログアウトしますか？"
+
+msgid "Musik berhenti, lalu perangkat ini perlu dipasangkan dan dihubungkan lagi. Kunci Soloist tetap tersimpan."
+msgstr "音楽が停止し、このデバイスのペアリングと接続をやり直す必要があります。Soloistキーは保存されたままです。"
+
+msgid "Logout"
+msgstr "ログアウト"
+
+msgid "Selamat datang"
+msgstr "ようこそ"
+
+msgid "Tampilkan koleksimu"
+msgstr "ライブラリを表示"
+
+msgid "Hubungkan akun untuk playlist, pencarian, dan profil"
+msgstr "アカウントを接続すると、プレイリスト、検索、プロフィールが使えます"
+
+msgid "Hubungkan"
+msgstr "接続"
+
+msgid "Dari antreanmu"
+msgstr "キューから"
+
+msgid "Playlist kamu"
+msgstr "あなたのプレイリスト"
+
+msgid "Memuat..."
+msgstr "読み込み中..."
+
+msgid "Belum ada lagu di sini"
+msgstr "まだ曲がありません"
+
+msgid "{}. Playlist ini tetap bisa diputar."
+msgstr "{}。このプレイリストは再生できます。"
+
+msgid "{} lagu"
+msgstr "{}曲"
+
+msgid "Acak"
+msgstr "シャッフル"
+
+msgid "Opsi lainnya"
+msgstr "その他のオプション"
+
+msgid "Cari di daftar ini"
+msgstr "リスト内を検索"
+
+msgid "Cari"
+msgstr "検索"
+
+msgid "Urutkan"
+msgstr "並べ替え"
+
+msgid "Profil"
+msgstr "プロフィール"
+
+msgid "{} playlist"
+msgstr "プレイリスト{}件"
+
+msgid "Artis teratas bulan ini"
+msgstr "今月のトップアーティスト"
+
+msgid "Lagu teratas bulan ini"
+msgstr "今月のトップ曲"
+
+msgid "Playlist"
+msgstr "プレイリスト"
+
+msgid "Mengikuti"
+msgstr "フォロー中"
+
+msgid "Ikuti"
+msgstr "フォローする"
+
+msgid "Diskografi"
+msgstr "ディスコグラフィー"
+
+msgid "Lagu • {}"
+msgstr "曲 • {}"
+
+msgid "Hasil teratas"
+msgstr "トップの検索結果"
+
+msgid "Lagu"
+msgstr "曲"
+
+msgid "Jenis hasil"
+msgstr "結果の種類"
+
+msgid "Semua"
+msgstr "すべて"
+
+msgid "Pengaturan"
+msgstr "設定"
+
+msgid "Akun"
+msgstr "アカウント"
+
+msgid "Langganan dan privasi"
+msgstr "サブスクリプションとプライバシー"
+
+msgid "Dikelola di situs Spotify"
+msgstr "Spotifyのサイトで管理します"
+
+msgid "Buka akun"
+msgstr "アカウントを開く"
+
+msgid "Koleksi dan pencarian"
+msgstr "ライブラリと検索"
+
+msgid "Terhubung ke akunmu"
+msgstr "アカウントに接続済み"
+
+msgid "Belum terhubung"
+msgstr "未接続"
+
+msgid "Putuskan"
+msgstr "切断"
+
+msgid "Kunci Soloist"
+msgstr "Soloistキー"
+
+msgid "Tersimpan. Menggantinya menghentikan musik."
+msgstr "保存済み。変更すると音楽が停止します。"
+
+msgid "Ganti kunci"
+msgstr "キーを変更"
+
+msgid "Keluar dari akun di komputer ini"
+msgstr "このコンピューターでアカウントからログアウトします"
+
+msgid "Bahasa"
+msgstr "言語"
+
+msgid "Tampilan"
+msgstr "表示"
+
+msgid "Warna aksen"
+msgstr "アクセントカラー"
+
+msgid "Dipakai tombol utama dan lagu yang diputar"
+msgstr "メインボタンと再生中の曲に使われます"
+
+msgid "Hijau"
+msgstr "緑"
+
+msgid "Biru"
+msgstr "青"
+
+msgid "Jingga"
+msgstr "オレンジ"
+
+msgid "Merah muda"
+msgstr "ピンク"
+
+msgid "Daftar ringkas"
+msgstr "コンパクトリスト"
+
+msgid "Menampilkan lebih banyak lagu sekaligus"
+msgstr "一度により多くの曲を表示します"
+
+msgid "Ciutkan koleksi"
+msgstr "ライブラリを折りたたむ"
+
+msgid "Hanya menampilkan sampul di sebelah kiri"
+msgstr "左側にカバーのみを表示します"
+
+msgid "Pemutaran"
+msgstr "再生"
+
+msgid "Volume awal"
+msgstr "起動時の音量"
+
+msgid "{}% saat aplikasi dibuka"
+msgstr "アプリ起動時に{}%"
+
+msgid "Batas cache lagu"
+msgstr "曲のキャッシュ上限"
+
+msgid "Berlaku setelah aplikasi dibuka ulang"
+msgstr "アプリの再起動後に反映されます"
+
+msgid "Versi {}"
+msgstr "バージョン {}"
+
+msgid "Memasang Soloist"
+msgstr "Soloistをインストール中"
+
+msgid "Soloist gagal diunduh"
+msgstr "Soloistをダウンロードできませんでした"
+
+msgid "Soloist adalah pemutar resmi dari Spotify. Aplikasi ini mengunduhnya langsung dari server Spotify."
+msgstr "SoloistはSpotify公式のプレーヤーです。このアプリがSpotifyのサーバーから直接ダウンロードします。"
+
+msgid "Periksa koneksi internet, lalu tekan Coba lagi."
+msgstr "インターネット接続を確認して、「再試行」を押してください。"
+
+msgid "Kalau tetap gagal, unduh sendiri dan taruh program soloist di:"
+msgstr "それでも失敗する場合は、自分でダウンロードしてsoloistプログラムを次の場所に置いてください："
+
+msgid "Buka halaman unduhan"
+msgstr "ダウンロードページを開く"
+
+msgid "Coba lagi"
+msgstr "再試行"
+
+msgid "Masukkan kunci Soloist"
+msgstr "Soloistキーを入力"
+
+msgid "Kunci ini mengizinkan komputermu memutar musik. Ini berbeda dari Client ID, yang diminta di langkah terakhir."
+msgstr "このキーでコンピューターが音楽を再生できるようになります。最後のステップで使うClient IDとは別のものです。"
+
+msgid "Buka dashboard dan masuk dengan akun Spotify Premium."
+msgstr "ダッシュボードを開き、Spotify Premiumアカウントでログインします。"
+
+msgid "Buka dashboard Soloist"
+msgstr "Soloistダッシュボードを開く"
+
+msgid "Setujui ketentuannya kalau diminta, lalu buat kunci API (API key)."
+msgstr "規約への同意を求められたら同意し、APIキー（API key）を生成します。"
+
+msgid "Salin kuncinya dan tempel di sini:"
+msgstr "キーをコピーして、ここに貼り付けます："
+
+msgid "Kunci API Soloist"
+msgstr "Soloist APIキー"
+
+msgid "Lanjut"
+msgstr "続ける"
+
+msgid "Disimpan di penyimpanan kunci sistem, bukan di berkas biasa. Jangan bagikan ke orang lain."
+msgstr "通常のファイルではなく、システムのキーチェーンに保存されます。他の人と共有しないでください。"
+
+msgid "Pilih perangkat ini di Spotify"
+msgstr "Spotifyでこのデバイスを選択"
+
+msgid "Dengan cara ini Spotify tahu akun mana yang dipakai. Cukup sekali."
+msgstr "使用するアカウントをSpotifyに知らせるための操作です。一度だけで済みます。"
+
+msgid "Sambungkan HP ke Wi-Fi yang sama dengan komputer ini."
+msgstr "スマートフォンをこのコンピューターと同じWi-Fiに接続します。"
+
+msgid "Buka aplikasi Spotify di HP dan putar lagu apa saja."
+msgstr "スマートフォンでSpotifyを開き、好きな曲を再生します。"
+
+msgid "Ketuk ikon perangkat di dekat lagu yang diputar, lalu pilih \"Spotify Rust\"."
+msgstr "再生中の曲の近くにあるデバイスアイコンをタップし、「Spotify Rust」を選びます。"
+
+msgid "Halaman ini berlanjut sendiri setelah tersambung."
+msgstr "接続されると、このページは自動的に進みます。"
+
+msgid "Tidak muncul? Periksa Wi-Fi, VPN, dan firewall. Pairing dari aplikasi desktop Linux kadang tidak berhasil, jadi pakai HP."
+msgstr "表示されない場合は、Wi-Fi、VPN、ファイアウォールを確認してください。Linuxデスクトップアプリからのペアリングは失敗することがあるため、スマートフォンを使ってください。"
+
+msgid "Hubungkan koleksimu"
+msgstr "ライブラリを接続"
+
+msgid "Supaya playlist, pencarian, dan profil muncul. Musik sudah bisa diputar tanpa langkah ini."
+msgstr "プレイリスト、検索、プロフィールを表示するためのステップです。省略しても音楽は再生できます。"
+
+msgid "Buka dashboard, lalu tekan Create app."
+msgstr "ダッシュボードを開き、「Create app」を押します。"
+
+msgid "Buka dashboard Spotify"
+msgstr "Spotifyダッシュボードを開く"
+
+msgid "Isi App name dan App description dengan bebas. Di Redirect URIs, tempel alamat ini. Kalau ada pilihan API, centang Web API."
+msgstr "App nameとApp descriptionは自由に入力します。Redirect URIsにこのアドレスを貼り付けます。APIの選択肢があれば、Web APIにチェックを入れます。"
+
+msgid "Salin"
+msgstr "コピー"
+
+msgid "Alamat itu komputermu sendiri. Spotify mengirim izin login ke sana, jadi tidak lewat server mana pun."
+msgstr "このアドレスは自分のコンピューターです。Spotifyはログインの許可をここに送るため、他のサーバーは経由しません。"
+
+msgid "Tekan Save, lalu salin Client ID dan tempel di sini. Client Secret tidak diperlukan."
+msgstr "「Save」を押し、Client IDをコピーしてここに貼り付けます。Client Secretは不要です。"
+
+msgid "32 huruf dan angka"
+msgstr "32文字の英数字"
+
+msgid "Selesaikan login di browser. Halaman ini akan berlanjut sendiri."
+msgstr "ブラウザでログインを完了してください。このページは自動的に進みます。"
+
+msgid "Lewati"
+msgstr "スキップ"
+
+msgid "Pemutar tidak jalan"
+msgstr "プレーヤーが動作していません"
+
+msgid "↑ Yang disalin adalah kode berawalan spak_"
+msgstr "↑ spak_で始まるコードをコピーします"
+
+msgid "Spotify di HP"
+msgstr "スマートフォンのSpotify"
+
+msgid "Pilih perangkat"
+msgstr "デバイスを選択"
+
+msgid "Sedang diputar di"
+msgstr "再生中のデバイス"
+
+msgid "HP ini"
+msgstr "このスマートフォン"
+
+msgid "Perangkat lain"
+msgstr "他のデバイス"
+
+msgid "↑ Ketuk yang ini"
+msgstr "↑ これをタップします"
+
+msgid "Musik Saya"
+msgstr "マイミュージック"
+
+msgid "Untuk dipakai sendiri"
+msgstr "個人用"
+
+msgid "Setelah Save, halaman berikutnya menampilkan:"
+msgstr "「Save」の後、次のページに表示されます："
+
+msgid "Contoh"
+msgstr "例"
+
+msgid "Kunci"
+msgstr "キー"
+
+msgid "Perangkat"
+msgstr "デバイス"
+
+msgid "Koleksi"
+msgstr "ライブラリ"
+
+msgid "Menyiapkan pemutar..."
+msgstr "プレーヤーを準備中..."
+
+msgid "Biasanya hanya beberapa detik."
+msgstr "通常は数秒で終わります。"
+
+msgid "Koleksi Kamu"
+msgstr "マイライブラリ"
+
+msgid "Lebarkan koleksi"
+msgstr "ライブラリを展開"
+
+msgid "Hapus dari Lagu yang Disukai"
+msgstr "お気に入りの曲から削除"
+
+msgid "Tambahkan ke Lagu yang Disukai"
+msgstr "お気に入りの曲に追加"
+
+msgid "Sebelumnya"
+msgstr "前へ"
+
+msgid "Berikutnya"
+msgstr "次へ"
+
+msgid "Ulangi semua"
+msgstr "すべてリピート"
+
+msgid "Ulangi satu lagu"
+msgstr "1曲をリピート"
+
+msgid "Matikan ulangi"
+msgstr "リピートをオフ"
+
+msgid "Posisi lagu"
+msgstr "再生位置"
+
+msgid "Sedang diputar"
+msgstr "再生中"
+
+msgid "Antrean"
+msgstr "キュー"
+
+msgid "Bunyikan"
+msgstr "ミュート解除"
+
+msgid "Bisukan"
+msgstr "ミュート"
+
+msgid "Volume"
+msgstr "音量"
+
+msgid "Opsi lagu"
+msgstr "曲のオプション"
+
+msgid "Berikutnya di antrean"
+msgstr "次に再生"
+
+msgid "Tutup panel"
+msgstr "パネルを閉じる"
+
+msgid "Belum ada lagu yang diputar"
+msgstr "再生中の曲はありません"
+
+msgid "Kembali"
+msgstr "戻る"
+
+msgid "Maju"
+msgstr "進む"
+
+msgid "Beranda"
+msgstr "ホーム"
+
+msgid "Cari lagu atau tautan"
+msgstr "曲またはリンクを検索"
+
+msgid "Apa yang ingin kamu putar?"
+msgstr "何を再生しますか？"
+
+msgid "Tempel tautan lagu, album, atau playlist"
+msgstr "曲、アルバム、プレイリストのリンクを貼り付け"
+
+msgid "Akun {}"
+msgstr "{}のアカウント"
+
+msgid "Akun Spotify"
+msgstr "Spotifyアカウント"
+
+msgid "Lagu yang Disukai"
+msgstr "お気に入りの曲"
+
+msgid "Playlist • {}"
+msgstr "プレイリスト • {}"
+
+msgid "Playlist publik"
+msgstr "公開プレイリスト"
+
+msgid "Playlist pribadi"
+msgstr "非公開プレイリスト"
+
+msgid "{} jam {} mnt"
+msgstr "{}時間{}分"
+
+msgid "{} mnt"
+msgstr "{}分"
+
+msgid "Browser tidak bisa dibuka: {}"
+msgstr "ブラウザを開けませんでした：{}"
+
+msgid "Spotify menolak perintah: {}"
+msgstr "Spotifyがコマンドを拒否しました：{}"
+
+msgid "Spotify menolak memutar lagu. Menyambung ulang..."
+msgstr "Spotifyが曲の再生を拒否しました。再接続しています..."
+
+msgid "Tautan harus berupa lagu, album, atau playlist Spotify"
+msgstr "Spotifyの曲、アルバム、プレイリストのリンクを使ってください"
+
+msgid "Ditambahkan ke antrean"
+msgstr "キューに追加しました"
+
+msgid "Itu Client ID, bukan kunci Soloist. Client ID diminta di langkah terakhir."
+msgstr "それはClient IDで、Soloistキーではありません。Client IDは最後のステップで使います。"
+
+msgid "Kuncinya belum lengkap. Salin seluruh kode yang berawalan spak_."
+msgstr "キーが不完全です。spak_で始まるコード全体をコピーしてください。"
+
+msgid "Itu kunci Soloist, bukan Client ID. Client ID ada di halaman aplikasi yang kamu buat."
+msgstr "それはSoloistキーで、Client IDではありません。Client IDは作成したアプリのページにあります。"
+
+msgid "Client ID terdiri dari 32 huruf dan angka"
+msgstr "Client IDは32文字の英数字です"
+
+msgid "Soloist belum tersedia untuk jenis komputer ini"
+msgstr "この種類のコンピューターではSoloistを利用できません"
+
+msgid "Ukuran unduhan tidak wajar"
+msgstr "ダウンロードのサイズが異常です"
+
+msgid "Unduhan terputus"
+msgstr "ダウンロードが中断されました"
+
+msgid "Program Soloist tidak ada di dalam unduhan"
+msgstr "ダウンロードにSoloistプログラムが含まれていません"
+
+msgid "Versi Soloist ini sudah kedaluwarsa, dan versi terbarunya belum bisa dipakai."
+msgstr "このバージョンのSoloistは期限切れで、最新版もまだ使えません。"
+
+msgid "Spotify menolak login Soloist. Tekan Coba lagi untuk memasangkan ulang perangkat ini. Kalau tetap ditolak, kunci Soloist kemungkinan sudah diganti atau dicabut: buat kunci baru di dashboard, lalu tekan Ganti kunci."
+msgstr "SpotifyがSoloistのログインを拒否しました。「再試行」を押してこのデバイスをペアリングし直してください。それでも拒否される場合は、Soloistキーが変更または取り消された可能性があります。ダッシュボードで新しいキーを作成し、「キーを変更」を押してください。"
+
+msgid "Kunci hanya dipakai sampai aplikasi ditutup: {}"
+msgstr "キーはアプリを閉じるまでのみ使われます：{}"
+
+msgid "Data login gagal dihapus: {}"
+msgstr "ログインデータを削除できませんでした：{}"
+
+msgid "Kunci lama gagal dihapus: {}"
+msgstr "古いキーを削除できませんでした：{}"
+
+msgid "Soloist menolak kunci ini. Periksa lalu masukkan lagi."
+msgstr "Soloistがこのキーを拒否しました。確認してもう一度入力してください。"
+
+msgid "Soloist berhenti ({})."
+msgstr "Soloistが停止しました（{}）。"
+
+msgid "Soloist tidak merespons."
+msgstr "Soloistが応答しません。"
+
+msgid "Login tidak bisa dimulai: {}"
+msgstr "ログインを開始できませんでした：{}"
+
+msgid "Waktu login habis. Coba lagi."
+msgstr "ログインがタイムアウトしました。もう一度お試しください。"
+
+msgid "Izin ditolak di halaman Spotify."
+msgstr "Spotifyのページで許可が拒否されました。"
+
+msgid "Berhasil. Tab ini bisa ditutup."
+msgstr "完了しました。このタブは閉じてかまいません。"
+
+msgid "Izin ditolak. Kembali ke aplikasi untuk mencoba lagi."
+msgstr "許可が拒否されました。アプリに戻ってもう一度お試しください。"
+
+msgid "Halaman tidak ditemukan."
+msgstr "ページが見つかりません。"
+
+msgid "Login Spotify sudah tidak berlaku. Hubungkan lagi."
+msgstr "Spotifyのログインが無効になりました。もう一度接続してください。"
+
+msgid "Spotify tidak mengizinkan data ini dibaca"
+msgstr "Spotifyがこのデータの読み取りを許可していません"
+
+msgid "Terlalu banyak permintaan. Coba lagi nanti."
+msgstr "リクエストが多すぎます。しばらくしてからお試しください。"
+
+msgid "Spotify sedang bermasalah (kode {})"
+msgstr "Spotifyで問題が発生しています（コード{}）"
+
+msgid "Spotify tidak bisa dihubungi: {}"
+msgstr "Spotifyに接続できませんでした：{}"
+
+msgid "Login lama gagal dihapus: {}"
+msgstr "古いログインを削除できませんでした：{}"
+
+msgid "Login hanya berlaku sampai aplikasi ditutup: {}"
+msgstr "ログインはアプリを閉じるまで有効です：{}"
+
+msgid "Artis ini belum bisa diputar"
+msgstr "このアーティストは再生できません"
+
+msgid "Ditambahkan ke {}"
+msgstr "{}に追加しました"
+
+msgid "Dihapus dari {}"
+msgstr "{}から削除しました"
+
+msgid "Izin mengubah playlist belum ada. Putuskan lalu hubungkan lagi di Pengaturan."
+msgstr "プレイリストを編集する許可がまだありません。「設定」で切断してから接続し直してください。"

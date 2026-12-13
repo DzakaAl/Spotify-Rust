@@ -1,0 +1,189 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Describe, ItemKind, Library, ListStatus, Navigation, Overlay, OverlayKind, Player, SortBy } from "../state.slint";
+import { Label, Cover } from "../components/basics.slint";
+import { IconButton, PlayButton } from "../components/buttons.slint";
+import { SearchField } from "../components/inputs.slint";
+import { TrackHeader, TrackRow } from "../components/tracks.slint";
+
+// Pesan selama daftar kosong
+export component StatusText inherits Label {
+    text: Library.status == ListStatus.loading ? @tr("Memuat...")
+        : Library.status == ListStatus.empty ? @tr("Belum ada lagu di sini")
+        : Library.status == ListStatus.failed && Library.page.kind == ItemKind.playlist && Library.page.uri != ""
+            ? @tr("{}. Playlist ini tetap bisa diputar.", Library.error)
+        : Library.status == ListStatus.failed ? Library.error : "";
+    color: Theme.muted;
+    horizontal-alignment: center;
+    wrap: word-wrap;
+}
+
+// Sampul, judul, dan tombol. Menjadi baris pertama daftar supaya ikut bergulir.
+component ListHeader inherits Rectangle {
+    in property <bool> show-album;
+    in property <bool> show-added;
+    in property <bool> large;
+    in property <length> art;
+    in property <length> intro;
+    in property <length> status-height;
+    property <string> title: Describe.title(Library.page);
+    property <bool> album: Library.page.kind == ItemKind.album;
+    property <bool> liked: Library.page.kind == ItemKind.liked;
+
+    // Warna sampul memudar ke warna panel, seperti di Spotify
+    Rectangle {
+        y: 0;
+        height: root.intro;
+        background: @linear-gradient(180deg, Library.page-tint 0%, Library.page-tint.mix(Theme.panel, 45%) 100%);
+    }
+    Rectangle {
+        y: root.intro;
+        height: root.height - root.intro;
+        background: @linear-gradient(180deg, Library.page-tint.mix(Theme.panel, 28%) 0%, Theme.panel 100%);
+    }
+
+    HorizontalLayout {
+        x: 24px;
+        y: 24px;
+        width: root.width - 48px;
+        height: root.art;
+        spacing: root.large ? 24px : 16px;
+        Cover { width: root.art; height: root.art; source: Library.page-cover; }
+        VerticalLayout {
+            alignment: end;
+            spacing: 6px;
+            horizontal-stretch: 1;
+            Label { text: Describe.label(Library.page); }
+            Label {
+                text: root.title;
+                // Judul panjang mengecil dulu sebelum dipotong
+                font-size: clamp((root.width - root.art - 80px) / max(1, root.title.character-count) * 1.55, 24px, root.large ? 72px : 40px);
+                font-weight: 900;
+            }
+            if Library.page-description != "" && root.large: Label { text: Library.page-description; color: #ffffffb3; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if !root.liked: Label { text: Library.page.artist; font-weight: 700; }
+                if root.album: Label { text: "• " + Library.page.album; color: #ffffffb3; }
+                if Library.page.count > 0: Label { text: (root.liked ? "" : "• ") + @tr("{} lagu", Library.page.count); color: #ffffffb3; }
+                if Library.page-minutes > 0 && root.large: Label { text: "• " + Describe.length(Library.page-minutes); color: #ffffffb3; }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        x: 24px;
+        y: root.intro;
+        width: root.width - 48px;
+        height: 88px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            PlayButton { width: 56px; fill: Theme.accent; playing: Library.playing; clicked => { Library.play-page(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                width: 40px;
+                icon: @image-url("../icons/shuffle.svg");
+                icon-size: 24px;
+                label: @tr("Acak");
+                active: Player.shuffle;
+                enabled: Player.can-shuffle;
+                clicked => { Player.toggle-shuffle(); }
+            }
+        }
+        if !root.liked && !Library.page.editable: VerticalLayout {
+            alignment: center;
+            IconButton {
+                width: 40px;
+                icon: Library.saved ? @image-url("../icons/liked.svg") : @image-url("../icons/like.svg");
+                icon-size: 28px;
+                colored: Library.saved;
+                label: Library.saved ? @tr("Hapus dari Koleksi Kamu") : @tr("Simpan ke Koleksi Kamu");
+                clicked => { Library.save-item(Library.page.uri, !Library.saved); }
+            }
+        }
+        if !root.liked: VerticalLayout {
+            alignment: center;
+            IconButton {
+                width: 40px;
+                icon: @image-url("../icons/more.svg");
+                icon-size: 20px;
+                label: @tr("Opsi lainnya");
+                clicked => { Overlay.open-menu(Library.page, -1, self.absolute-position.x, self.absolute-position.y + self.height); }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            SearchField {
+                width: root.large ? 200px : 110px;
+                placeholder: root.large ? @tr("Cari di daftar ini") : @tr("Cari");
+                text: Library.filter;
+                edited(text) => {
+                    Library.filter = text;
+                    Library.filter-list(text);
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: @image-url("../icons/sort.svg");
+                label: @tr("Urutkan");
+                active: Library.sort != SortBy.custom;
+                clicked => { Overlay.open-at(OverlayKind.sort-menu, self.absolute-position.x + self.width - 220px, self.absolute-position.y + self.height); }
+            }
+        }
+    }
+    TrackHeader {
+        x: 8px;
+        y: root.height - 44px - root.status-height;
+        width: root.width - 16px;
+        show-album: root.show-album;
+        show-added: root.show-added;
+    }
+    if root.status-height > 0: StatusText {
+        x: 24px;
+        y: root.height - root.status-height;
+        width: root.width - 48px;
+        height: root.status-height;
+    }
+}
+
+// Playlist, album, dan Lagu yang Disukai
+export component ListPage inherits ListView {
+    property <bool> show-album: root.width >= 560px && Library.page.kind != ItemKind.album;
+    property <bool> show-added: root.width >= 760px && Library.page.kind != ItemKind.album;
+    property <bool> large: root.width >= 560px && root.height >= 400px;
+    property <length> art: root.large ? 176px : 112px;
+    property <length> intro: root.art + 40px;
+    property <length> status-height: Library.status == ListStatus.ready ? 0px : 96px;
+    property <length> header-height: root.intro + 132px + root.status-height;
+    content-y <=> Navigation.scroll;
+    for track[i] in Library.tracks: Rectangle {
+        height: i == 0 ? root.header-height : Theme.compact ? 36px : 56px;
+        if i == 0: ListHeader {
+            width: root.width;
+            height: root.header-height;
+            show-album: root.show-album;
+            show-added: root.show-added;
+            large: root.large;
+            art: root.art;
+            intro: root.intro;
+            status-height: root.status-height;
+        }
+        if i > 0: TrackRow {
+            x: 8px;
+            width: root.width - 16px;
+            track: track;
+            number: i;
+            index: i - 1;
+            show-album: root.show-album;
+            show-added: root.show-added;
+            clicked => { Library.play-track(i - 1); }
+        }
+    }
+}

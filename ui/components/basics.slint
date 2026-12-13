@@ -10,8 +10,10 @@ export component Label inherits Text {
 // Sampul, atau ikon nada selama gambarnya belum ada.
 export component Cover inherits Rectangle {
     in property <image> source;
+    // Foto artis
+    in property <bool> round;
     if root.source.width == 0: Rectangle {
-        border-radius: 4px;
+        border-radius: root.round ? self.width / 2 : 4px;
         background: #1c1c1c;
         Image {
             source: @image-url("../icons/note.svg");

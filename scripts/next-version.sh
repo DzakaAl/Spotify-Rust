@@ -14,7 +14,7 @@ if [ -z "$terakhir" ]; then
     exit 0
 fi
 if [ "$naik" = auto ]; then
-    commit=$(git log --format='%s%n%b' "$terakhir..HEAD" -- src ui assets packaging build.rs Cargo.toml Cargo.lock)
+    commit=$(git log --format='%s%n%b' "$terakhir..HEAD" -- src ui translations assets packaging build.rs Cargo.toml Cargo.lock)
     cocok() { printf '%s\n' "$commit" | grep -qE "$1"; }
     if cocok '^[a-z]+(\([^)]*\))?!: |^BREAKING CHANGE: '; then
         naik=major

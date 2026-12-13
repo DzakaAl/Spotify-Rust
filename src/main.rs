@@ -2,8 +2,10 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
+mod browse;
 mod callbacks;
 mod covers;
+mod i18n;
 mod installer;
 mod player;
 mod preview;

@@ -11,6 +11,8 @@ const FAILED_TRACKS: u32 = 3;
 const VOLUME_RESET_MS: u64 = 5000;
 const QUEUE_LIMIT: u32 = 50;
 
+/// Lagu, atau item koleksi lain dengan bentuk yang sama:
+/// untuk playlist dan album, `artist` adalah pemilik atau artisnya dan `album` tahun terbit.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Song {
     pub title: String,
@@ -21,8 +23,16 @@ pub struct Song {
     /// Alamat sampul 64 px dan 300 px.
     pub small: String,
     pub medium: String,
+    pub artist_uri: String,
+    pub album_uri: String,
+    /// Tanggal ditambahkan ke playlist, dalam format ISO.
+    pub added_at: String,
+    pub description: String,
+    /// Jumlah lagu di dalam playlist atau album.
+    pub count: u32,
     /// Playlist milik pengguna, yang isinya boleh diubah.
     pub editable: bool,
+    pub public: bool,
 }
 
 impl Song {
@@ -33,6 +43,7 @@ impl Song {
             let name = entity["decorations"]["identity"]["name"].as_str();
             name.unwrap_or_default().to_owned()
         };
+        let uri_of = |entity: &Value| entity["uri"].as_str().unwrap_or_default().to_owned();
         let cover = |size: &str| {
             let covers = info["visual_identity"]["cover"].as_array();
             let found = covers.and_then(|all| all.iter().find(|cover| cover["size"] == size));
@@ -48,7 +59,9 @@ impl Song {
             duration_ms: info["playback"]["duration_ms"].as_u64().unwrap_or(0),
             small: cover("small"),
             medium: cover("default"),
-            editable: false,
+            artist_uri: uri_of(&info["creators"][0]["entity"]),
+            album_uri: uri_of(&info["parent"]["entity"]),
+            ..Self::default()
         })
     }
 }

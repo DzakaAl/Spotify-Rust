@@ -60,7 +60,9 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 - Playlist bisa dibuat dan diubah isinya. Playlist baru bersifat privat. Login lama perlu dihubungkan ulang untuk mendapat izinnya.
 - Bilah atas menyatu dengan bilah judul. GNOME: susunan dan gambar tombol mengikuti tema GTK, atau gaya Adwaita jika temanya tidak punya gambar. macOS: tombol bawaan sistem. Windows dan desktop Linux lain: bilah judul sistem.
 - Sudut jendela di GNOME siku, karena renderer software di Wayland tidak mendukung transparansi.
-- Halaman: beranda, playlist, profil (nama dan foto dari Web API), dan pengaturan (akun, tampilan, keluaran audio, volume awal, batas cache, tray, buka otomatis, tombol media).
+- Halaman: beranda, playlist dan album, artis, pencarian, profil, dan pengaturan, dengan riwayat maju dan mundur.
+- Mengurutkan dan mencari di dalam playlist dikerjakan di aplikasi setelah semua lagunya dimuat (maksimal 3.000).
+- Teks sumber berbahasa Indonesia; terjemahan UI dan Rust memakai berkas `.po` yang sama.
 - Profil hanya ditampilkan; tanpa fitur edit karena Web API hanya bisa membacanya.
 - Panel kanan: sedang diputar dan antrean. Koleksi dan panel kanan bisa diciutkan.
 - Fitur yang belum tersambung disembunyikan: keluaran audio, tray, buka otomatis, dan tombol media. Koleksi, pencarian, profil, dan tombol suka muncul setelah Web API dihubungkan.

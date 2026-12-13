@@ -3,7 +3,7 @@ use crate::{
     app::{App, with_app},
     covers::{self, Key},
     player::Song,
-    ui::Track,
+    ui::{ItemKind, Track},
 };
 use slint::{Image, Model, ModelNotify, ModelTracker, Timer};
 use std::{cell::RefCell, rc::Rc, time::Duration};
@@ -20,12 +20,11 @@ const PLAY_LIMIT: usize = 100;
 const LIKED: &str = "lagu-disukai";
 
 pub fn liked_songs() -> Song {
-    Song {
-        title: "Lagu yang Disukai".into(),
-        artist: "Koleksi".into(),
-        uri: LIKED.into(),
-        ..Song::default()
-    }
+    Song { uri: LIKED.into(), ..Song::default() }
+}
+
+pub fn is_liked_songs(item: &Song) -> bool {
+    item.uri == LIKED
 }
 
 pub fn clock(ms: u64) -> String {
@@ -34,7 +33,7 @@ pub fn clock(ms: u64) -> String {
 
 pub fn cover_key(song: &Song, size: u32) -> Key {
     let url = if size > SMALL { &song.medium } else { &song.small };
-    Key { url: url.clone(), size, circle: false }
+    Key { url: url.clone(), size, circle: song.uri.starts_with("spotify:artist:") }
 }
 
 /// Sampul, atau gambar kosong selama belum termuat.
@@ -54,14 +53,38 @@ pub fn tint(song: &Song, size: u32) -> slint::Color {
     pixels.map_or(slint::Color::from_rgb_u8(38, 38, 38), |pixels| covers::tint(&pixels))
 }
 
+fn kind(uri: &str) -> ItemKind {
+    match uri.split(':').nth(1) {
+        _ if uri == LIKED => ItemKind::Liked,
+        Some("playlist") => ItemKind::Playlist,
+        Some("album") => ItemKind::Album,
+        Some("artist") => ItemKind::Artist,
+        _ => ItemKind::Track,
+    }
+}
+
+/// "2026-12-01T..." menjadi "01/12/2026".
+fn date(iso: &str) -> String {
+    match (iso.get(..4), iso.get(5..7), iso.get(8..10)) {
+        (Some(year), Some(month), Some(day)) => format!("{day}/{month}/{year}"),
+        _ => String::new(),
+    }
+}
+
 pub fn track(song: &Song, size: u32) -> Track {
     Track {
+        kind: kind(&song.uri),
         title: song.title.as_str().into(),
         artist: song.artist.as_str().into(),
         album: song.album.as_str().into(),
         duration: clock(song.duration_ms).into(),
+        added: date(&song.added_at).into(),
         uri: song.uri.as_str().into(),
+        artist_uri: song.artist_uri.as_str().into(),
+        album_uri: song.album_uri.as_str().into(),
+        count: song.count as i32,
         editable: song.editable,
+        public: song.public,
         cover: cover(song, size),
     }
 }

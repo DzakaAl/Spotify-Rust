@@ -11,11 +11,14 @@ use std::{
 };
 use url::Url;
 
+use crate::i18n::{msg, tr, tr_with};
+
 /// Didaftarkan pengguna di dashboard. Portnya sengaja yang jarang dipakai server development.
 pub const REDIRECT_URI: &str = "http://127.0.0.1:27483/callback";
 const PORT: u16 = 27483;
 const SCOPES: &str = "playlist-read-private user-library-read user-library-modify user-top-read \
                       playlist-modify-private playlist-modify-public \
+                      user-follow-read user-follow-modify \
                       user-read-playback-state user-modify-playback-state";
 const LOGIN_LIMIT: Duration = Duration::from_secs(300);
 
@@ -35,7 +38,8 @@ pub fn login(
     requests: &Receiver<Request>,
     on_event: &dyn Fn(Event),
 ) -> Result<Option<Client>, Error> {
-    let other = |error: std::io::Error| Error::Other(format!("Login tidak bisa dimulai: {error}"));
+    let other =
+        |error: std::io::Error| Error::Other(tr_with("Login tidak bisa dimulai: {}", error));
     // Kalau portnya terpakai, port lain tetap diterima Spotify untuk login PKCE.
     let listener = TcpListener::bind(("127.0.0.1", PORT))
         .or_else(|_| TcpListener::bind("127.0.0.1:0"))
@@ -68,7 +72,7 @@ pub fn login(
             }
             Err(error) if error.kind() == ErrorKind::WouldBlock => {
                 if begin.elapsed() > LOGIN_LIMIT {
-                    return Err(Error::Other("Waktu login habis. Coba lagi.".into()));
+                    return Err(Error::Other(tr("Waktu login habis. Coba lagi.")));
                 }
                 sleep(Duration::from_millis(100));
             }
@@ -101,14 +105,14 @@ fn callback(mut stream: TcpStream, state: &str) -> Option<Result<String, Error>>
         url.query_pairs().find(|(key, _)| key == name).map(|(_, value)| value.into_owned())
     };
     let ours = url.path() == "/callback" && value("state").as_deref() == Some(state);
-    let result = ours.then(|| {
-        value("code").ok_or_else(|| Error::Other("Izin ditolak di halaman Spotify.".into()))
-    });
+    let result = ours
+        .then(|| value("code").ok_or_else(|| Error::Other(tr("Izin ditolak di halaman Spotify."))));
     let (status, message) = match &result {
-        Some(Ok(_)) => ("200 OK", "Berhasil. Tab ini bisa ditutup."),
-        Some(Err(_)) => ("200 OK", "Izin ditolak. Kembali ke aplikasi untuk mencoba lagi."),
-        None => ("404 Not Found", "Halaman tidak ditemukan."),
+        Some(Ok(_)) => ("200 OK", msg("Berhasil. Tab ini bisa ditutup.")),
+        Some(Err(_)) => ("200 OK", msg("Izin ditolak. Kembali ke aplikasi untuk mencoba lagi.")),
+        None => ("404 Not Found", msg("Halaman tidak ditemukan.")),
     };
+    let message = tr(message);
     let body =
         format!("<!doctype html><meta charset=utf-8><title>Spotify Rust</title><p>{message}");
     let length = body.len();

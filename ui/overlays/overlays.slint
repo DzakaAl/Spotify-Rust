@@ -1,33 +1,88 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Account, Library, Navigation, Overlay, OverlayKind, Player, Track, View } from "../state.slint";
+import { Account, ItemKind, Library, Navigation, Overlay, OverlayKind, Player, SortBy, View } from "../state.slint";
 import { Label } from "../components/basics.slint";
 import { MenuRow, TextButton } from "../components/buttons.slint";
-import { Field } from "../components/inputs.slint";
+import { Field, Switch } from "../components/inputs.slint";
 import { CoverRow } from "../components/tracks.slint";
 
-component TrackMenu inherits Rectangle {
-    property <bool> removable: Navigation.view == View.playlist && Library.playlists[Library.selected].editable;
+component Menu inherits Rectangle {
     width: 240px;
-    height: 48px + (Library.ready ? 40px : 0px) + (root.removable ? 40px : 0px);
+    height: rows.preferred-height;
     border-radius: 4px;
     background: Theme.popup;
     border-width: 1px;
     border-color: #333333;
-    VerticalLayout {
+    rows := VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
         padding: 4px;
-        if Library.ready: MenuRow { text: "Tambahkan ke playlist"; clicked => { Overlay.kind = OverlayKind.picker; } }
-        MenuRow { text: "Tambahkan ke antrean"; clicked => { Player.add-to-queue(Overlay.track.uri); Overlay.close(); } }
-        if root.removable: MenuRow { text: "Hapus dari playlist ini"; clicked => { Library.remove-from-playlist(Overlay.track.uri); Overlay.close(); } }
+        @children
+    }
+}
+
+component Separator inherits Rectangle {
+    height: 1px;
+    background: #333333;
+}
+
+component TrackMenu inherits Menu {
+    property <bool> in-list: Overlay.row >= 0 && Navigation.view == View.list;
+    if Library.ready: MenuRow { text: @tr("Tambahkan ke playlist"); clicked => { Overlay.kind = OverlayKind.picker; } }
+    if root.in-list && Library.page.editable: MenuRow { text: @tr("Hapus dari playlist ini"); clicked => { Library.remove-from-playlist(Overlay.track.uri); Overlay.close(); } }
+    MenuRow { text: @tr("Tambahkan ke antrean"); clicked => { Player.add-to-queue(Overlay.track.uri); Overlay.close(); } }
+    if root.in-list && Library.reorderable: Separator {}
+    if root.in-list && Library.reorderable && Overlay.row > 0: MenuRow { text: @tr("Pindah ke atas"); clicked => { Library.move-track(Overlay.row, -1); Overlay.close(); } }
+    if root.in-list && Library.reorderable && Overlay.row < Library.tracks.length - 2: MenuRow { text: @tr("Pindah ke bawah"); clicked => { Library.move-track(Overlay.row, 1); Overlay.close(); } }
+    if Library.ready: Separator {}
+    if Library.ready && Overlay.track.artist-uri != "": MenuRow { text: @tr("Buka artis"); clicked => { Overlay.close(); Navigation.open-item(Overlay.track.artist-uri, Overlay.track.artist); } }
+    if Library.ready && Overlay.track.album-uri != "": MenuRow { text: @tr("Buka album"); clicked => { Overlay.close(); Navigation.open-item(Overlay.track.album-uri, Overlay.track.album); } }
+}
+
+// Menu playlist dan album
+component ListMenu inherits Menu {
+    property <bool> open: Library.page.uri == Overlay.track.uri;
+    MenuRow { text: @tr("Putar"); clicked => { Player.play-uri(Overlay.track.uri); Overlay.close(); } }
+    if Overlay.track.editable: MenuRow { text: @tr("Edit detail"); clicked => { Overlay.kind = OverlayKind.edit; } }
+    if Overlay.track.editable: MenuRow { text: @tr("Hapus playlist"); clicked => { Overlay.kind = OverlayKind.delete; } }
+    if !Overlay.track.editable && root.open: MenuRow {
+        text: Library.saved ? @tr("Hapus dari Koleksi Kamu") : @tr("Simpan ke Koleksi Kamu");
+        clicked => { Library.save-item(Overlay.track.uri, !Library.saved); Overlay.close(); }
+    }
+    Separator {}
+    MenuRow { text: @tr("Buat playlist"); clicked => { Overlay.create-empty(); } }
+}
+
+component SortMenu inherits Menu {
+    width: 220px;
+    for option in [
+        { name: @tr("Urutan asli"), value: SortBy.custom },
+        { name: @tr("Judul"), value: SortBy.title },
+        { name: @tr("Artis"), value: SortBy.artist },
+        { name: @tr("Album"), value: SortBy.album },
+        { name: @tr("Tanggal ditambahkan"), value: SortBy.added },
+        { name: @tr("Durasi"), value: SortBy.duration },
+    ]: MenuRow {
+        text: option.name + (Library.sort != option.value || option.value == SortBy.custom ? "" : Library.descending ? " ↓" : " ↑");
+        checked: Library.sort == option.value;
+        clicked => { Library.sort-list(option.value); Overlay.close(); }
     }
 }
 
 component Dialog inherits Rectangle {
     in property <string> title;
+    in property <length> available-width;
+    width: min(440px, root.available-width - 32px);
+    height: body.preferred-height;
     border-radius: 8px;
     background: Theme.popup;
     TouchArea {}
-    VerticalLayout {
+    body := VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
         padding: 24px;
         spacing: 16px;
         Label { height: 32px; text: root.title; font-size: 24px; font-weight: 800; }
@@ -35,19 +90,33 @@ component Dialog inherits Rectangle {
     }
 }
 
+component Note inherits Label {
+    color: Theme.muted;
+    wrap: word-wrap;
+}
+
+component DialogButtons inherits HorizontalLayout {
+    in property <string> confirm;
+    callback confirmed();
+    spacing: 12px;
+    alignment: end;
+    TextButton { outline: true; text: @tr("Batal"); clicked => { Overlay.close(); } }
+    TextButton { text: root.confirm; clicked => { root.confirmed(); } }
+}
+
 component PickerDialog inherits Dialog {
-    title: "Tambahkan ke playlist";
+    title: @tr("Tambahkan ke playlist");
     HorizontalLayout {
         alignment: start;
-        TextButton { text: "Playlist baru"; clicked => { Overlay.kind = OverlayKind.create; } }
+        TextButton { text: @tr("Playlist baru"); clicked => { Overlay.kind = OverlayKind.create; } }
     }
-    if Library.own-playlists.length == 0: Label { text: "Belum ada playlist milikmu."; color: Theme.muted; }
+    if Library.own-playlists.length == 0: Note { text: @tr("Belum ada playlist milikmu."); }
     ListView {
         vertical-stretch: 1;
         for playlist in Library.own-playlists: CoverRow {
             track: playlist;
             clicked => {
-                Library.add-to-playlist(playlist, Overlay.track.uri);
+                Library.add-to-playlist(playlist.uri, Overlay.track.uri);
                 Overlay.close();
             }
         }
@@ -55,7 +124,7 @@ component PickerDialog inherits Dialog {
 }
 
 component CreateDialog inherits Dialog {
-    title: "Playlist baru";
+    title: @tr("Playlist baru");
     function submit() {
         if input.text != "" {
             Library.create-playlist(input.text, Overlay.track.uri);
@@ -63,36 +132,63 @@ component CreateDialog inherits Dialog {
         }
     }
     init => { input.focus(); }
-    input := Field { label: "Nama playlist"; accepted => { root.submit(); } }
-    Label {
-        text: Overlay.track.uri == "" ? "Playlist ini hanya bisa dilihat olehmu." : "\"" + Overlay.track.title + "\" langsung dimasukkan.";
-        color: Theme.muted;
+    input := Field { label: @tr("Nama playlist"); placeholder: @tr("Nama playlist"); accepted => { root.submit(); } }
+    Note { text: Overlay.track.uri == "" ? @tr("Playlist ini hanya bisa dilihat olehmu.") : @tr("\"{}\" langsung dimasukkan.", Overlay.track.title); }
+    DialogButtons { confirm: @tr("Buat"); confirmed => { root.submit(); } }
+}
+
+component EditDialog inherits Dialog {
+    title: @tr("Edit detail");
+    function submit() {
+        if name.text != "" {
+            Library.edit-playlist(Overlay.track.uri, name.text, description.text, public.checked);
+            Overlay.close();
+        }
     }
+    init => {
+        name.text = Overlay.track.title;
+        public.checked = Overlay.track.public;
+        if Library.page.uri == Overlay.track.uri {
+            description.text = Library.page-description;
+        }
+        name.focus();
+    }
+    name := Field { label: @tr("Nama playlist"); placeholder: @tr("Nama playlist"); accepted => { root.submit(); } }
+    description := Field { label: @tr("Deskripsi"); placeholder: @tr("Deskripsi (opsional)"); accepted => { root.submit(); } }
     HorizontalLayout {
-        spacing: 12px;
-        alignment: end;
-        TextButton { outline: true; text: "Batal"; clicked => { Overlay.close(); } }
-        TextButton { text: "Buat"; clicked => { root.submit(); } }
+        Label { text: @tr("Tampil di profil publikmu"); horizontal-stretch: 1; }
+        public := Switch { label: @tr("Tampil di profil publikmu"); }
+    }
+    DialogButtons { confirm: @tr("Simpan"); confirmed => { root.submit(); } }
+}
+
+component DeleteDialog inherits Dialog {
+    title: @tr("Hapus playlist?");
+    Note { text: @tr("\"{}\" akan dihapus dari Koleksi Kamu.", Overlay.track.title); }
+    DialogButtons {
+        confirm: @tr("Hapus");
+        confirmed => {
+            Library.save-item(Overlay.track.uri, false);
+            Overlay.close();
+        }
     }
 }
 
 component LogOutDialog inherits Dialog {
-    title: "Logout dari akun ini?";
-    Label {
-        text: "Musik berhenti, lalu perangkat ini perlu dipasangkan dan dihubungkan lagi. Kunci Soloist tetap tersimpan.";
-        color: Theme.muted;
-        wrap: word-wrap;
-    }
-    HorizontalLayout {
-        spacing: 12px;
-        alignment: end;
-        TextButton { outline: true; text: "Batal"; clicked => { Overlay.close(); } }
-        TextButton { text: "Logout"; clicked => { Account.log-out(); Overlay.close(); } }
+    title: @tr("Logout dari akun ini?");
+    Note { text: @tr("Musik berhenti, lalu perangkat ini perlu dipasangkan dan dihubungkan lagi. Kunci Soloist tetap tersimpan."); }
+    DialogButtons {
+        confirm: @tr("Logout");
+        confirmed => {
+            Account.log-out();
+            Overlay.close();
+        }
     }
 }
 
 export component Overlays inherits Rectangle {
-    background: Overlay.kind == OverlayKind.menu ? transparent : #000000b3;
+    property <bool> menu: Overlay.kind == OverlayKind.track-menu || Overlay.kind == OverlayKind.list-menu || Overlay.kind == OverlayKind.sort-menu;
+    background: root.menu ? transparent : #000000b3;
     TouchArea {
         pointer-event(event) => {
             if event.kind == PointerEventKind.down {
@@ -101,20 +197,12 @@ export component Overlays inherits Rectangle {
         }
     }
     // Menu tetap di dalam jendela
-    if Overlay.kind == OverlayKind.menu: TrackMenu {
-        x: clamp(Overlay.x, 8px, root.width - self.width - 8px);
-        y: clamp(Overlay.y, 8px, root.height - self.height - 8px);
-    }
-    if Overlay.kind == OverlayKind.picker: PickerDialog {
-        width: min(440px, root.width - 32px);
-        height: min(520px, root.height - 32px);
-    }
-    if Overlay.kind == OverlayKind.create: CreateDialog {
-        width: min(440px, root.width - 32px);
-        height: 224px;
-    }
-    if Overlay.kind == OverlayKind.log-out: LogOutDialog {
-        width: min(440px, root.width - 32px);
-        height: 200px;
-    }
+    if Overlay.kind == OverlayKind.track-menu: TrackMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 8px); y: clamp(Overlay.y, 8px, root.height - self.height - 8px); }
+    if Overlay.kind == OverlayKind.list-menu: ListMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 8px); y: clamp(Overlay.y, 8px, root.height - self.height - 8px); }
+    if Overlay.kind == OverlayKind.sort-menu: SortMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 8px); y: clamp(Overlay.y, 8px, root.height - self.height - 8px); }
+    if Overlay.kind == OverlayKind.picker: PickerDialog { available-width: root.width; height: min(520px, root.height - 32px); }
+    if Overlay.kind == OverlayKind.create: CreateDialog { available-width: root.width; }
+    if Overlay.kind == OverlayKind.edit: EditDialog { available-width: root.width; }
+    if Overlay.kind == OverlayKind.delete: DeleteDialog { available-width: root.width; }
+    if Overlay.kind == OverlayKind.log-out: LogOutDialog { available-width: root.width; }
 }

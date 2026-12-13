@@ -1,0 +1,131 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Describe, ItemKind, Library, ListStatus, Navigation, Player, SearchTab, Track } from "../state.slint";
+import { Label, Cover } from "../components/basics.slint";
+import { PlayButton } from "../components/buttons.slint";
+import { Choice } from "../components/inputs.slint";
+import { CardSection, TrackHeader, TrackRow } from "../components/tracks.slint";
+import { StatusText } from "list.slint";
+
+// Kartu besar untuk hasil yang paling cocok
+component TopResult inherits Rectangle {
+    in property <Track> track;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : Theme.raised;
+    accessible-role: button;
+    accessible-label: Describe.title(root.track);
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if root.track.kind == ItemKind.track {
+                Library.play-track(0);
+            } else {
+                Navigation.open-item(root.track.uri, root.track.title);
+            }
+        }
+    }
+    Cover { x: 20px; y: 20px; width: 92px; height: 92px; round: root.track.kind == ItemKind.artist; source: root.track.cover; }
+    Label { x: 20px; y: 126px; width: parent.width - 40px; height: 42px; text: root.track.title; font-size: 32px; font-weight: 800; }
+    Label { x: 20px; y: 172px; width: parent.width - 100px; text: root.track.kind == ItemKind.track ? @tr("Lagu • {}", root.track.artist) : Describe.row(root.track); color: Theme.muted; }
+    if touch.has-hover: PlayButton {
+        x: parent.width - 68px;
+        y: parent.height - 68px;
+        width: 48px;
+        fill: Theme.accent;
+        clicked => { touch.clicked(); }
+    }
+}
+
+component AllResults inherits Flickable {
+    property <bool> side-by-side: root.width >= 680px;
+    property <int> songs: min(4, Library.tracks.length - 1);
+    property <length> top-width: root.side-by-side ? (root.width - 72px) * 0.4 : root.width - 48px;
+    content-width: self.width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        padding-bottom: 24px;
+        spacing: 16px;
+        if Library.status != ListStatus.ready: StatusText { height: 96px; }
+        if root.songs > 0: Rectangle {
+            height: root.side-by-side ? 272px : 528px;
+            Label { x: 24px; y: 0; height: 36px; text: @tr("Hasil teratas"); font-size: 24px; font-weight: 800; }
+            // Artis yang namanya persis dicari lebih cocok daripada lagunya
+            TopResult {
+                x: 24px;
+                y: 44px;
+                width: root.top-width;
+                height: 224px;
+                track: Library.artists.length > 0 && Library.artists[0].title.to-lowercase() == Library.search-text.to-lowercase()
+                    ? Library.artists[0] : Library.tracks[1];
+            }
+            Label { x: root.side-by-side ? root.top-width + 48px : 24px; y: root.side-by-side ? 0px : 284px; height: 36px; text: @tr("Lagu"); font-size: 24px; font-weight: 800; }
+            for track[i] in Library.tracks: Rectangle {
+                visible: i > 0 && i <= root.songs;
+                x: root.side-by-side ? root.top-width + 40px : 8px;
+                y: (root.side-by-side ? 44px : 324px) + (i - 1) * 56px;
+                width: root.width - self.x - 16px;
+                height: 56px;
+                if i > 0 && i <= root.songs: TrackRow { width: parent.width; track: track; number: i; clicked => { Library.play-track(i - 1); } }
+            }
+        }
+        CardSection { title: @tr("Artis"); items: Library.artists; }
+        CardSection { title: @tr("Album"); items: Library.albums; }
+        CardSection { title: @tr("Playlist"); items: Library.found-playlists; }
+    }
+}
+
+component CardResults inherits Flickable {
+    in property <[Track]> items;
+    content-width: self.width;
+    content-height: cards.height;
+    cards := CardSection { x: 0; y: 0; width: root.width; rows: 0; items: root.items; }
+}
+
+component SongResults inherits ListView {
+    property <bool> show-album: root.width >= 560px;
+    content-y <=> Navigation.scroll;
+    for track[i] in Library.tracks: Rectangle {
+        height: i == 0 ? 44px : Theme.compact ? 36px : 56px;
+        if i == 0: TrackHeader { x: 8px; y: 0; width: root.width - 16px; show-album: root.show-album; }
+        if i > 0: TrackRow {
+            x: 8px;
+            width: root.width - 16px;
+            track: track;
+            number: i;
+            show-album: root.show-album;
+            clicked => { Library.play-track(i - 1); }
+        }
+    }
+}
+
+export component SearchPage inherits Rectangle {
+    property <[SearchTab]> tabs: [SearchTab.all, SearchTab.tracks, SearchTab.artists, SearchTab.albums, SearchTab.playlists];
+    Choice {
+        x: 24px;
+        y: 16px;
+        width: self.preferred-width;
+        label: @tr("Jenis hasil");
+        options: [@tr("Semua"), @tr("Lagu"), @tr("Artis"), @tr("Album"), @tr("Playlist")];
+        selected: Library.tab == SearchTab.all ? 0 : Library.tab == SearchTab.tracks ? 1 : Library.tab == SearchTab.artists ? 2 : Library.tab == SearchTab.albums ? 3 : 4;
+        picked(i) => {
+            Navigation.scroll = 0px;
+            Library.tab = root.tabs[i];
+        }
+    }
+    Rectangle {
+        x: 0;
+        y: 64px;
+        width: root.width;
+        height: root.height - 64px;
+        clip: true;
+        if Library.tab == SearchTab.all: AllResults { width: parent.width; height: parent.height; }
+        if Library.tab == SearchTab.tracks: SongResults { width: parent.width; height: parent.height; }
+        if Library.tab == SearchTab.artists: CardResults { width: parent.width; height: parent.height; items: Library.artists; }
+        if Library.tab == SearchTab.albums: CardResults { width: parent.width; height: parent.height; items: Library.albums; }
+        if Library.tab == SearchTab.playlists: CardResults { width: parent.width; height: parent.height; items: Library.found-playlists; }
+    }
+}

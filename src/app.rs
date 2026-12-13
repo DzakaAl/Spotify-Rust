@@ -1,11 +1,12 @@
 //! Penghubung antara UI, Soloist, dan Web API.
 use crate::{
+    browse::Browse,
     covers::{self, Key},
-    player::{Player, Repeat, Song, parse_link},
+    i18n::{tr, tr_with},
+    player::{Player, Repeat, Song},
     soloist::{self, Event, Request},
     songs::{LARGE, MEDIUM, SMALL, Songs, clock, cover, cover_key, liked_songs, tint, track},
-    ui,
-    web::{self, Play, Source},
+    ui, web,
 };
 use serde_json::Value;
 use slint::{ComponentHandle, Image, Timer, TimerMode};
@@ -20,7 +21,6 @@ const CARDS: usize = 8;
 /// Foto profil di bilah atas dan halaman profil.
 const PHOTO: u32 = 32;
 const PHOTO_LARGE: u32 = 176;
-const PROFILE_TINT: slint::Color = slint::Color::from_rgb_u8(58, 46, 118);
 
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
@@ -45,9 +45,14 @@ pub struct App {
     /// Lagu yang disukai di baris pertama, lalu semua playlist.
     pub library: Rc<Songs>,
     pub own_playlists: Rc<Songs>,
+    /// Playlist yang sama dengan sampul besar, untuk halaman profil.
+    pub library_cards: Rc<Songs>,
     pub tracks: Rc<Songs>,
-    pub source: RefCell<Option<Source>>,
-    pub next_page: Cell<Option<usize>>,
+    /// Hasil pencarian, artis teratas di profil, dan album di halaman artis.
+    pub artists: Rc<Songs>,
+    pub albums: Rc<Songs>,
+    pub found_playlists: Rc<Songs>,
+    pub browse: RefCell<Browse>,
 }
 
 thread_local!(pub static APP: RefCell<Option<Rc<App>>> = const { RefCell::new(None) });
@@ -81,8 +86,11 @@ impl App {
             library: Songs::new(SMALL, false),
             own_playlists: Songs::new(SMALL, false),
             tracks: Songs::new(SMALL, true),
-            source: RefCell::default(),
-            next_page: Cell::default(),
+            library_cards: Songs::new(MEDIUM, false),
+            artists: Songs::new(MEDIUM, false),
+            albums: Songs::new(MEDIUM, false),
+            found_playlists: Songs::new(MEDIUM, false),
+            browse: RefCell::default(),
         });
         let player = window.global::<ui::Player>();
         player.set_queue(app.queue.clone().into());
@@ -91,6 +99,10 @@ impl App {
         library.set_playlists(app.library.clone().into());
         library.set_own_playlists(app.own_playlists.clone().into());
         library.set_tracks(app.tracks.clone().into());
+        library.set_playlist_cards(app.library_cards.clone().into());
+        library.set_artists(app.artists.clone().into());
+        library.set_albums(app.albums.clone().into());
+        library.set_found_playlists(app.found_playlists.clone().into());
         APP.set(Some(app.clone()));
         app
     }
@@ -107,23 +119,18 @@ impl App {
             web::Event::LoggedOut => {
                 self.connected.set(false);
                 self.login.set(Some(false));
-                *self.source.borrow_mut() = None;
-                self.next_page.set(None);
-                self.library.set(&[]);
-                self.tracks.set(&[]);
-                window.global::<ui::Library>().set_ready(false);
-                window.global::<ui::Account>().set_connecting(false);
-                if matches!(
-                    window.global::<ui::Navigation>().get_view(),
-                    ui::View::Playlist | ui::View::Profile | ui::View::Search
-                ) {
-                    window.global::<ui::Navigation>().set_view(ui::View::Home);
-                }
+                let account = window.global::<ui::Account>();
+                account.set_connecting(false);
+                account.set_name("".into());
+                account.set_initial("".into());
+                self.photo.borrow_mut().clear();
+                self.show_photo(&window);
+                self.clear_pages(&window);
             }
             web::Event::OpenBrowser(url) => {
                 if let Err(error) = open::that_detached(url) {
                     self.ask_web(web::Request::CancelLogin);
-                    self.notify(&format!("Browser tidak bisa dibuka: {error}"));
+                    self.notify(&tr_with("Browser tidak bisa dibuka: {}", error));
                 }
             }
             web::Event::LoginFailed(error) => {
@@ -151,181 +158,17 @@ impl App {
                 }
                 self.check_liked();
             }
-            web::Event::Playlists(playlists) => {
-                let own: Vec<Song> = playlists.iter().filter(|p| p.editable).cloned().collect();
-                self.own_playlists.set(&own);
-                self.library.set(&[vec![liked_songs()], playlists].concat());
-                self.follow_selection(&window);
-            }
-            web::Event::PlaylistCreated(uri) => {
-                *self.source.borrow_mut() = Some(Source::Playlist(uri));
-                self.follow_selection(&window);
-                window.global::<ui::Navigation>().set_scroll(0.0);
-                window.global::<ui::Navigation>().set_view(ui::View::Playlist);
-                self.on_selection();
-            }
-            web::Event::PlaylistChanged(uri) => {
-                let source = Source::Playlist(uri);
-                if self.source.borrow().as_ref() == Some(&source) {
-                    self.open_list(source);
-                }
-            }
-            web::Event::Songs { source, songs, next } => {
-                if self.source.borrow().as_ref() != Some(&source) {
-                    return;
-                }
-                self.tracks.append(songs);
-                self.next_page.set(next);
-                let empty = self.tracks.is_empty();
-                window
-                    .global::<ui::Library>()
-                    .set_status(if empty { "Tidak ada lagu" } else { "" }.into());
-                if empty {
-                    self.load_more();
-                }
-            }
-            web::Event::SongsFailed { source, error } => {
-                if self.source.borrow().as_ref() != Some(&source) {
-                    return;
-                }
-                if !self.tracks.is_empty() {
-                    return self.notify(&error);
-                }
-                let playable = matches!(source, Source::Playlist(_));
-                let hint = if playable { ". Playlist ini tetap bisa diputar." } else { "" };
-                window.global::<ui::Library>().set_status(format!("{error}{hint}").into());
-            }
             web::Event::Liked(uri, liked) => {
                 if self.shown.borrow().as_ref().is_some_and(|song| song.uri == uri) {
                     window.global::<ui::Player>().set_liked(liked);
                 }
+                if self.is_open(&uri) {
+                    window.global::<ui::Library>().set_saved(liked);
+                }
             }
             web::Event::PlayDirect(uri) => self.act(|player| player.play(&uri)),
             web::Event::Notice(text) => self.notify(&text),
-        }
-    }
-
-    /// Setelah daftar playlist dimuat ulang, baris terpilih tetap menunjuk playlist yang dibuka.
-    fn follow_selection(&self, window: &ui::App) {
-        if let Some(Source::Playlist(uri)) = &*self.source.borrow()
-            && let Some(row) = self.library.songs.borrow().iter().position(|p| p.uri == *uri)
-        {
-            window.global::<ui::Library>().set_selected(row as i32);
-        }
-        self.show_header(window);
-    }
-
-    pub fn create_playlist(&self, name: &str, track: &str) {
-        let track = (!track.is_empty()).then(|| track.to_owned());
-        self.ask_web(web::Request::CreatePlaylist { name: name.trim().to_owned(), track });
-    }
-
-    pub fn add_to_playlist(&self, playlist: &str, track: &str) {
-        if let Some(playlist) = self.find_playlist(playlist) {
-            self.ask_web(web::Request::AddToPlaylist { playlist, track: track.to_owned() });
-        }
-    }
-
-    pub fn remove_from_playlist(&self, track: &str) {
-        let source = self.source.borrow().clone();
-        if let Some(Source::Playlist(uri)) = source
-            && let Some(playlist) = self.find_playlist(&uri)
-        {
-            self.ask_web(web::Request::RemoveFromPlaylist { playlist, track: track.to_owned() });
-        }
-    }
-
-    fn find_playlist(&self, uri: &str) -> Option<Song> {
-        self.library.songs.borrow().iter().find(|playlist| playlist.uri == uri).cloned()
-    }
-
-    /// Memuat daftar lagu untuk halaman yang sedang dibuka.
-    fn open_list(&self, source: Source) {
-        let Some(window) = self.window.upgrade() else {
-            return;
-        };
-        if let Source::Search(text) = &source {
-            window.global::<ui::Library>().set_search_text(text.as_str().into());
-        }
-        self.tracks.set(&[]);
-        window.global::<ui::Library>().set_status("Memuat...".into());
-        *self.source.borrow_mut() = Some(source.clone());
-        self.next_page.set(None);
-        self.ask_web(web::Request::Songs { source, offset: 0 });
-        self.show_header(&window);
-        self.render();
-    }
-
-    pub fn load_more(&self) {
-        let source = self.source.borrow().clone();
-        if let (Some(source), Some(offset)) = (source, self.next_page.take()) {
-            self.ask_web(web::Request::Songs { source, offset });
-        }
-    }
-
-    pub fn on_selection(&self) {
-        let Some(window) = self.window.upgrade() else {
-            return;
-        };
-        let source = match (
-            window.global::<ui::Navigation>().get_view(),
-            window.global::<ui::Library>().get_selected(),
-        ) {
-            (ui::View::Profile, _) => Source::Top,
-            (_, 0) => Source::Liked,
-            (_, row) => {
-                let songs = self.library.songs.borrow();
-                let Some(playlist) = songs.get(row as usize) else {
-                    return;
-                };
-                Source::Playlist(playlist.uri.clone())
-            }
-        };
-        self.open_list(source);
-    }
-
-    pub fn search(&self, text: &str) -> bool {
-        let text = text.trim();
-        if let Some(uri) = parse_link(text) {
-            self.act(|player| player.play(&uri));
-            return true;
-        }
-        if text.contains("spotify.com/") || !self.connected.get() {
-            self.notify("Tautan harus berupa lagu, album, atau playlist Spotify");
-        } else if let Some(window) = self.window.upgrade().filter(|_| !text.is_empty()) {
-            window.global::<ui::Navigation>().set_view(ui::View::Search);
-            window.global::<ui::Navigation>().set_scroll(0.0);
-            self.open_list(Source::Search(text.to_owned()));
-        }
-        false
-    }
-
-    pub fn play_track(&self, row: usize) {
-        let songs = self.tracks.uris(row);
-        let Some(track) = songs.first().cloned() else {
-            return;
-        };
-        let source = self.source.borrow().clone();
-        match source {
-            Some(Source::Playlist(uri)) => {
-                self.ask_web(web::Request::Play(Play::Playlist { uri, track }));
-            }
-            Some(Source::Liked | Source::Top) => {
-                self.ask_web(web::Request::Play(Play::Songs(songs)));
-            }
-            // Setelah hasil pencarian, Spotify yang memilih kelanjutannya.
-            Some(Source::Search(_)) | None => self.act(|player| player.play(&track)),
-        }
-    }
-
-    pub fn play_list(&self) {
-        let source = self.source.borrow().clone();
-        match source {
-            Some(Source::Playlist(uri)) => {
-                let current = self.player.borrow().context == uri;
-                self.act(|player| if current { player.toggle_play() } else { player.play(&uri) });
-            }
-            _ => self.play_track(0),
+            event => self.on_page_event(&window, event),
         }
     }
 
@@ -387,17 +230,6 @@ impl App {
         self.render();
     }
 
-    fn show_header(&self, window: &ui::App) {
-        let library = window.global::<ui::Library>();
-        if matches!(&*self.source.borrow(), Some(Source::Top)) {
-            return library.set_header_tint(PROFILE_TINT);
-        }
-        if let Some(playlist) = self.library.songs.borrow().get(library.get_selected() as usize) {
-            library.set_header_cover(cover(playlist, MEDIUM));
-            library.set_header_tint(tint(playlist, MEDIUM));
-        }
-    }
-
     fn show_photo(&self, window: &ui::App) {
         let photo = |size| {
             let key = Key { url: self.photo.borrow().clone(), size, circle: true };
@@ -439,13 +271,13 @@ impl App {
         let (step, detail) = match event {
             Event::Message(message) => {
                 if message["type"] == "error" {
-                    let text = message["message"].as_str().unwrap_or("tidak diketahui");
-                    self.notify(&format!("Spotify menolak perintah: {text}"));
+                    let text = message["message"].as_str().unwrap_or("?");
+                    self.notify(&tr_with("Spotify menolak perintah: {}", text));
                 }
                 self.act(|player| player.handle(&message, now_ms()));
                 if std::mem::take(&mut self.player.borrow_mut().rejected) {
                     // Menyambung ulang biasanya memulihkan, atau memunculkan alasan penolakannya.
-                    self.notify("Spotify menolak memutar lagu. Menyambung ulang...");
+                    self.notify(&tr("Spotify menolak memutar lagu. Menyambung ulang..."));
                     self.reset_player();
                     self.request(Request::Retry);
                 }
@@ -474,7 +306,7 @@ impl App {
         window.global::<ui::Setup>().set_detail(detail.into());
     }
 
-    fn render(&self) {
+    pub fn render(&self) {
         let Some(window) = self.window.upgrade() else {
             return;
         };
@@ -492,9 +324,7 @@ impl App {
         window.global::<ui::Player>().set_can_seek(player.actions.seek);
         window.global::<ui::Player>().set_can_shuffle(player.actions.shuffle);
         window.global::<ui::Player>().set_can_repeat(player.actions.repeat);
-        let source = self.source.borrow();
-        let current = matches!(&*source, Some(Source::Playlist(uri)) if *uri == player.context);
-        window.global::<ui::Library>().set_playing(current && player.playing);
+        window.global::<ui::Library>().set_playing(self.page_is_playing(&player));
         self.queue.set(&player.queue);
         self.cards.set(&player.queue[..player.queue.len().min(CARDS)]);
         if *self.shown.borrow() != player.song {
@@ -515,16 +345,24 @@ impl App {
     }
 
     pub fn cover_loaded(&self, key: &Key) {
-        self.queue.cover_loaded(key);
-        self.cards.cover_loaded(key);
-        self.library.cover_loaded(key);
-        self.own_playlists.cover_loaded(key);
-        self.tracks.cover_loaded(key);
+        let lists = [
+            &self.queue,
+            &self.cards,
+            &self.library,
+            &self.library_cards,
+            &self.own_playlists,
+            &self.tracks,
+            &self.artists,
+            &self.albums,
+            &self.found_playlists,
+        ];
+        lists.iter().for_each(|list| list.cover_loaded(key));
         if let Some(window) = self.window.upgrade() {
             if key.circle {
                 self.show_photo(&window);
-            } else if key.size == MEDIUM {
-                self.show_header(&window);
+            }
+            if key.size == MEDIUM {
+                self.show_page(&window);
             }
         }
         let shown = self.shown.borrow().clone();
