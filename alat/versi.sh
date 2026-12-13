@@ -11,7 +11,7 @@ naik=${1:-auto}
 terakhir=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
 if [ -z "$terakhir" ]; then
     echo 0.1.0
-    exit
+    exit 0
 fi
 if [ "$naik" = auto ]; then
     commit=$(git log --format='%s%n%b' "$terakhir..HEAD" -- src ui build.rs Cargo.toml Cargo.lock)
@@ -23,7 +23,7 @@ if [ "$naik" = auto ]; then
     elif cocok '^(fix|perf|refactor|style)(\([^)]*\))?: '; then
         naik=patch
     else
-        exit
+        exit 0
     fi
 fi
 echo "${terakhir#v}" | awk -F. -v OFS=. -v naik="$naik" '
