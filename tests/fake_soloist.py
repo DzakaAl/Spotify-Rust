@@ -2,7 +2,8 @@
 """Soloist tiruan dengan lagu buatan, untuk mencoba UI tanpa akun.
 
 TIRUAN_MODE=belum-login tidak pernah login, memutar langsung memutar lagu, dan
-berhenti membuat lagu berhenti sendiri pada percobaan pertama.
+berhenti membuat lagu berhenti sendiri pada percobaan pertama. TIRUAN_MODE=ditolak
+mencatat penolakan login seperti Soloist asli.
 """
 import base64, hashlib, json, os, select, signal, socket, struct, sys, time
 
@@ -70,7 +71,9 @@ def state():
 
 if mode == "memutar":
     status, active, start = "playing", True, (60000, int(time.time() * 1000))
-logged_in = mode != "belum-login"
+logged_in = mode not in ("belum-login", "ditolak")
+if mode == "ditolak":
+    print("login failed: make sure the API key is valid", flush=True)
 send("auth_state", logged_in=False, is_active=False, device_name="tiruan")
 if logged_in:
     time.sleep(1)

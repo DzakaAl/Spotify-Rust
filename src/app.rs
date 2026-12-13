@@ -343,6 +343,15 @@ impl App {
         }
     }
 
+    /// Keadaan bersih untuk sesi Soloist yang baru.
+    fn reset_player(&self) {
+        let Some(window) = self.window.upgrade() else { return };
+        let volume = window.global::<ui::Settings>().get_start_volume();
+        let start_volume = Some((volume * 100.0).round() as u64);
+        *self.player.borrow_mut() = Player { start_volume, ..Player::default() };
+        self.render();
+    }
+
     fn show_header(&self, window: &ui::App) {
         let library = window.global::<ui::Library>();
         if matches!(&*self.source.borrow(), Some(Source::Top)) {
@@ -399,12 +408,21 @@ impl App {
                     self.notify(&format!("Spotify menolak perintah: {text}"));
                 }
                 self.act(|player| player.handle(&message, now_ms()));
+                if std::mem::take(&mut self.player.borrow_mut().rejected) {
+                    // Menyambung ulang biasanya memulihkan, atau memunculkan alasan penolakannya.
+                    self.notify("Spotify menolak memutar lagu. Menyambung ulang...");
+                    self.reset_player();
+                    self.request(Request::Retry);
+                }
                 return self.render();
             }
             Event::Notice(text) => return self.notify(&text),
             Event::MissingProgram(path) => (ui::SetupStep::Missing, path.display().to_string()),
             Event::NeedKey => (ui::SetupStep::Key, String::new()),
-            Event::Starting => (ui::SetupStep::Starting, String::new()),
+            Event::Starting => {
+                self.reset_player();
+                (ui::SetupStep::Starting, String::new())
+            }
             Event::Pairing => (ui::SetupStep::Pairing, String::new()),
             Event::Failed(text) => (ui::SetupStep::Failed, text),
             Event::Ready => (ui::SetupStep::None, String::new()),

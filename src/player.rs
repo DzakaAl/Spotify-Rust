@@ -3,6 +3,12 @@ use serde_json::{Value, json};
 
 /// Lagu yang berhenti sendiri secepat ini setelah mulai dicoba sekali lagi.
 const EARLY_STOP_MS: u64 = 3000;
+/// Lagu yang berganti sendiri secepat ini berarti gagal diputar.
+const FAILED_TRACK_MS: u64 = 2500;
+/// Sebanyak ini berturut-turut berarti Spotify menolak semuanya, bukan satu lagu saja.
+const FAILED_TRACKS: u32 = 3;
+/// Soloist mengembalikan volume lama tidak lama setelah perangkat ini aktif.
+const VOLUME_RESET_MS: u64 = 5000;
 const QUEUE_LIMIT: u32 = 50;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -89,10 +95,18 @@ pub struct Player {
     pub actions: Actions,
     /// URI playlist atau album yang sedang diputar.
     pub context: String,
+    /// Volume awal dari pengaturan; kosong setelah dipakai atau diubah pengguna.
+    pub start_volume: Option<u64>,
     active: bool,
+    active_at: u64,
     position: Position,
     queue_requested: bool,
     request: Option<Request>,
+    /// Kapan lagu ini mulai; kosong setelah tindakan pengguna.
+    track_at: Option<u64>,
+    failed_tracks: u32,
+    /// Semua lagu ditolak; dibaca dan dikosongkan oleh aplikasi.
+    pub rejected: bool,
 }
 
 fn command(name: &str) -> Value {
@@ -108,13 +122,13 @@ impl Player {
     pub fn handle(&mut self, event: &Value, now: u64) -> Vec<Value> {
         match event["type"].as_str().unwrap_or_default() {
             "auth_state" | "device_changed" => {
-                self.active = event["is_active"] == true;
+                self.set_active(event["is_active"] == true, now);
                 if event["logged_in"] == true {
                     return vec![command("get_state"), self.ask_queue()];
                 }
             }
             "playback_state" => {
-                self.active = event["is_active"] == true;
+                self.set_active(event["is_active"] == true, now);
                 self.song = Song::from_entity(&event["item"]);
                 self.set_context(&event["context"]);
                 self.set_position(&event["position"]);
@@ -138,10 +152,24 @@ impl Player {
             }
             "track_changed" => {
                 self.song = Song::from_entity(&event["item"]);
+                if self.keeps_failing(now) {
+                    self.rejected = true;
+                    return vec![command("pause")];
+                }
                 return vec![command("get_state")];
             }
             "position_sync" => self.set_position(&event["position"]),
-            "volume_changed" => self.volume = event["volume"].as_u64().unwrap_or(self.volume),
+            "volume_changed" => {
+                self.volume = event["volume"].as_u64().unwrap_or(self.volume);
+                let recent = self.active && now.saturating_sub(self.active_at) < VOLUME_RESET_MS;
+                if let Some(volume) =
+                    self.start_volume.take_if(|start| recent && *start != event["volume"])
+                {
+                    return vec![
+                        json!({"type": "command", "command": "set_volume", "volume": volume}),
+                    ];
+                }
+            }
             "context_changed" => self.set_context(&event["context"]),
             "options_changed" => self.set_options(&event["options"]),
             "queue_changed" => {
@@ -155,6 +183,28 @@ impl Player {
             _ => {}
         }
         Vec::new()
+    }
+
+    /// Soloist melompati lagu yang ditolak tanpa memberi tahu alasannya.
+    fn keeps_failing(&mut self, now: u64) -> bool {
+        let quick = self.track_at.is_some_and(|at| now.saturating_sub(at) < FAILED_TRACK_MS);
+        self.failed_tracks = if quick { self.failed_tracks + 1 } else { 0 };
+        self.track_at = Some(now);
+        self.failed_tracks >= FAILED_TRACKS
+    }
+
+    /// Pergantian lagu berikutnya berasal dari pengguna, jadi tidak dihitung gagal.
+    fn user_acted(&mut self) {
+        self.request = None;
+        self.track_at = None;
+        self.failed_tracks = 0;
+    }
+
+    fn set_active(&mut self, active: bool, now: u64) {
+        if active && !self.active {
+            self.active_at = now;
+        }
+        self.active = active;
     }
 
     fn ask_queue(&mut self) -> Value {
@@ -217,22 +267,23 @@ impl Player {
     }
 
     pub fn play(&mut self, uri: &str) -> Vec<Value> {
+        self.user_acted();
         self.request = Some(Request { uri: uri.to_owned(), started: None });
         self.activated(json!({"type": "command", "command": "play", "uri": uri}))
     }
 
     pub fn toggle_play(&mut self) -> Vec<Value> {
-        self.request = None;
+        self.user_acted();
         if self.playing { vec![command("pause")] } else { self.activated(command("play")) }
     }
 
     pub fn next(&mut self) -> Vec<Value> {
-        self.request = None;
+        self.user_acted();
         vec![command("skip_next")]
     }
 
     pub fn previous(&mut self) -> Vec<Value> {
-        self.request = None;
+        self.user_acted();
         vec![command("skip_prev")]
     }
 
@@ -244,7 +295,8 @@ impl Player {
     }
 
     /// `level` dari 0 sampai 1.
-    pub fn set_volume(&self, level: f32) -> Vec<Value> {
+    pub fn set_volume(&mut self, level: f32) -> Vec<Value> {
+        self.start_volume = None;
         let volume = (level.clamp(0.0, 1.0) * 100.0).round() as u64;
         vec![json!({"type": "command", "command": "set_volume", "volume": volume})]
     }
@@ -338,6 +390,39 @@ mod tests {
         player.handle(&status("playing"), 1000);
         assert_eq!(player.toggle_play()[0]["command"], "pause");
         assert_eq!(plays(&player.handle(&status("paused"), 1400)), 0);
+    }
+
+    #[test]
+    fn berhenti_jika_semua_lagu_ditolak() {
+        let changed = |n: u32| json!({"type": "track_changed", "item": {"uri": format!("spotify:track:{n}")}});
+        let mut player = Player::default();
+        for n in 0..3 {
+            player.handle(&changed(n), u64::from(n) * 1400);
+            assert!(!player.rejected);
+        }
+        assert_eq!(player.handle(&changed(3), 4200)[0]["command"], "pause");
+        assert!(player.rejected);
+    }
+
+    #[test]
+    fn melompat_cepat_oleh_pengguna_bukan_kegagalan() {
+        let changed = |n: u32| json!({"type": "track_changed", "item": {"uri": format!("spotify:track:{n}")}});
+        let mut player = Player::default();
+        for n in 0..8 {
+            player.next();
+            player.handle(&changed(n), u64::from(n) * 500);
+        }
+        assert!(!player.rejected);
+    }
+
+    #[test]
+    fn volume_awal_dipertahankan_sekali() {
+        let changed = |volume: u64| json!({"type": "volume_changed", "volume": volume});
+        let mut player = Player { start_volume: Some(40), ..Player::default() };
+        player.handle(&json!({"type": "device_changed", "is_active": true}), 1000);
+        assert_eq!(player.handle(&changed(100), 1500)[0]["volume"], 40);
+        // Perubahan berikutnya, misalnya dari HP, dibiarkan.
+        assert!(player.handle(&changed(80), 2000).is_empty());
     }
 
     #[test]

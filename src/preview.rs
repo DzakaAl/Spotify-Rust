@@ -2,7 +2,7 @@
 //!
 //! - `UJI_UKURAN=800x600`: ukuran jendela.
 //! - `UJI_TAMPILAN=playlist`: halaman yang dibuka setelah 2,5 detik.
-//! - `UJI_GAMBAR=berkas.ppm`: menyimpan gambar jendela setelah 4 detik.
+//! - `UJI_GAMBAR=berkas.ppm`: menyimpan gambar jendela setelah `UJI_TUNGGU` detik (4).
 use crate::{app::App, secrets, ui};
 use slint::{ComponentHandle, LogicalSize, Timer, TimerMode};
 use std::{env, fs, rc::Rc, time::Duration};
@@ -23,8 +23,9 @@ pub fn start(window: &ui::App, app: &Rc<App>) -> [Timer; 2] {
         });
     }
     if let Ok(path) = env::var("UJI_GAMBAR") {
+        let wait = env::var("UJI_TUNGGU").ok().and_then(|text| text.parse().ok()).unwrap_or(4);
         let weak = window.as_weak();
-        timers[1].start(TimerMode::SingleShot, Duration::from_secs(4), move || {
+        timers[1].start(TimerMode::SingleShot, Duration::from_secs(wait), move || {
             if let Err(error) =
                 weak.upgrade().ok_or("jendela tertutup".into()).and_then(|w| save(&w, &path))
             {

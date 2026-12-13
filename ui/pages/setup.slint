@@ -52,7 +52,7 @@ export component SetupPage inherits Rectangle {
             spacing: 12px;
             alignment: start;
             if Setup.step == SetupStep.key: TextButton { text: "Simpan"; clicked => { root.submit(); } }
-            if Setup.step == SetupStep.key: TextButton { outline: true; text: "Buka dashboard"; clicked => { Shell.open-page("soloist-key"); } }
+            if Setup.step == SetupStep.key || Setup.step == SetupStep.failed: TextButton { outline: true; text: "Buka dashboard"; clicked => { Shell.open-page("soloist-key"); } }
             if Setup.step == SetupStep.missing: TextButton { text: "Buka halaman unduhan"; clicked => { Shell.open-page("soloist-download"); } }
             if Setup.step == SetupStep.missing || Setup.step == SetupStep.failed: TextButton { outline: true; text: "Coba lagi"; clicked => { Setup.retry(); } }
             if Setup.step == SetupStep.failed: TextButton { outline: true; text: "Ganti kunci"; clicked => { Setup.change-key(); } }

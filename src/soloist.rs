@@ -18,6 +18,11 @@ type Res<T> = Result<T, Box<dyn std::error::Error>>;
 pub const DEVICE_NAME: &str = "Spotify Rust";
 /// Login tersimpan butuh waktu; pairing baru diminta setelah ini.
 const LOGIN_WAIT: Duration = Duration::from_secs(6);
+/// Seberapa sering penolakan login diperiksa selama pairing.
+const LOGIN_CHECK: Duration = Duration::from_secs(2);
+const LOGIN_REJECTED: &str = "Spotify menolak login Soloist.\n\n\
+    Tekan Coba lagi untuk memasangkan ulang perangkat ini. Kalau tetap ditolak, kunci Soloist \
+    kemungkinan sudah diganti atau dicabut. Buat kunci baru di dashboard, lalu tekan Ganti kunci.";
 /// Jeda maksimal sebelum perintah dari UI dikirim.
 const POLL: Duration = Duration::from_millis(50);
 
@@ -52,6 +57,7 @@ enum End {
     /// Aplikasi ditutup.
     Closed,
     ForgetKey,
+    Restart,
 }
 
 /// Folder data aplikasi.
@@ -105,6 +111,7 @@ fn run(options: Options, requests: &Receiver<Request>, on_event: &dyn Fn(Event))
                     forget(&mut key, on_event);
                     continue;
                 }
+                Ok(End::Restart) => continue,
                 Err(error) => on_event(Event::Failed(error.to_string())),
             }
         } else {
@@ -232,6 +239,10 @@ fn launch(binary: &Path, key: &str, options: Options) -> Res<Process> {
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log);
+    // SPOTIFY_RUST_LOG=1 mencatat semua log Soloist, untuk mencari penyebab masalah.
+    if env::var_os("SPOTIFY_RUST_LOG").is_some() {
+        command.arg("--verbose");
+    }
     // Satu arena glibc menghemat beberapa MB; lihat hasil ukur di rancangan.
     #[cfg(target_os = "linux")]
     command.env("MALLOC_ARENA_MAX", "1");
@@ -245,6 +256,11 @@ fn launch(binary: &Path, key: &str, options: Options) -> Res<Process> {
         });
     }
     Ok(Process { child: command.spawn()?, _key: key_file })
+}
+
+fn login_rejected() -> bool {
+    let log = fs::read(data_dir().join("soloist").join("soloist.log")).unwrap_or_default();
+    String::from_utf8_lossy(&log).contains("login failed")
 }
 
 fn check_running(process: &mut Process) -> Res<()> {
@@ -302,6 +318,7 @@ fn session(
     let mut socket = connect(&mut process)?;
     // Kapan pairing diminta jika login tersimpan tidak juga berhasil.
     let mut pairing_at = Some(Instant::now() + LOGIN_WAIT);
+    let mut pairing = false;
     loop {
         loop {
             match read(&mut socket) {
@@ -311,6 +328,7 @@ fn session(
                     if message["type"] == "auth_state" {
                         if message["logged_in"] == true {
                             pairing_at = None;
+                            pairing = false;
                             on_event(Event::Ready);
                         } else if pairing_at.is_none() {
                             pairing_at = Some(Instant::now() + LOGIN_WAIT);
@@ -327,14 +345,21 @@ fn session(
             }
         }
         if pairing_at.is_some_and(|at| at <= Instant::now()) {
-            // Cukup diberi tahu sekali; auth_state berikutnya yang mengakhirinya.
-            pairing_at = Some(Instant::now() + Duration::from_secs(24 * 60 * 60));
-            on_event(Event::Pairing);
+            // API lokal tidak memberi tahu penolakan login; alasannya hanya ada di log.
+            if login_rejected() {
+                return Err(LOGIN_REJECTED.into());
+            }
+            if !pairing {
+                pairing = true;
+                on_event(Event::Pairing);
+            }
+            pairing_at = Some(Instant::now() + LOGIN_CHECK);
         }
         match requests.recv_timeout(POLL) {
             Ok(Request::Send(command)) => socket.send(Message::text(command.to_string()))?,
             Ok(Request::ForgetKey) => return Ok(End::ForgetKey),
-            Ok(Request::Key(_) | Request::Retry) | Err(RecvTimeoutError::Timeout) => {}
+            Ok(Request::Retry) => return Ok(End::Restart),
+            Ok(Request::Key(_)) | Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return Ok(End::Closed),
         }
     }

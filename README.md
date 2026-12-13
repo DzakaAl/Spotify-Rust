@@ -46,6 +46,11 @@ Butuh akun Spotify Premium.
 3. **Pairing.** Dari aplikasi Spotify di jaringan yang sama, pilih perangkat **Spotify Rust**.
 4. **Koleksi (opsional).** Tekan **Hubungkan** di beranda untuk memunculkan playlist, pencarian, dan profil. Langkahnya ada di layar.
 
+## Jika lagu tidak mau diputar
+
+- **Lagu melompat terus atau login ditolak:** tekan **Coba lagi** untuk pairing ulang. Kalau tetap ditolak, buat kunci baru di [dashboard Soloist](https://developer.spotify.com/dashboard/soloist), lalu tekan **Ganti kunci**.
+- **Penyebab lain:** jalankan dengan `SPOTIFY_RUST_LOG=1 spotify-rust`, lalu lihat `soloist/soloist.log` di folder data aplikasi. Log itu memuat nama akun dan judul lagu, jadi jangan dibagikan mentah-mentah.
+
 ## Mengembangkan
 
 Butuh Rust 1.88 atau lebih baru.
