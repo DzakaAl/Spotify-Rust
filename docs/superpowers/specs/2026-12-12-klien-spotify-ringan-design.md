@@ -104,7 +104,18 @@ Akibatnya untuk pengelola Soloist:
 | Soloist | 60,1 MB | 2,7% |
 | Total | 97,4 MB | 3,0% |
 
-Target < 100 MB tercapai dengan sisa 2,6 MB. UI contoh sudah memuat sampul lewat HTTPS, tetapi belum memuat login, keychain, WebSocket, tray, dan tombol media. RAM diukur ulang setiap kali salah satunya ditambahkan.
+Koreksi: angka ini tidak memuat proses pelapor kerusakan Soloist (sekitar 22 MB RSS atau 11 MB PSS tanpa login), jadi diukur ulang di bawah. UI contoh sudah memuat sampul lewat HTTPS, tetapi belum memuat login, keychain, WebSocket, tray, dan tombol media. RAM diukur ulang setiap kali salah satunya ditambahkan.
+
+### Ukur ulang dengan aplikasi asli (PSS semua proses, 5 menit)
+
+| Bagian | Biasa | `MALLOC_ARENA_MAX=1` |
+|---|---|---|
+| UI | 26,9 MB | 26,5 MB |
+| Soloist | 44,4 MB | 42,9 MB |
+| Pelapor kerusakan Soloist | 12,0 MB | 12,2 MB |
+| Total tertinggi | 83,3 MB | 81,6 MB |
+
+Target < 100 MB tercapai, diukur dengan PSS semua proses (`alat/ukur.sh`). `MALLOC_ARENA_MAX=1` dipakai sebagai bawaan untuk Soloist; selisihnya kecil dan baru diukur sekali. Batas memori dari sistem tidak dipakai karena berisiko membuat musik tersendat.
 
 ## Urutan pengerjaan
 
