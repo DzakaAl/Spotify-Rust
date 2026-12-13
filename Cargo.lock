@@ -4380,18 +4380,22 @@ dependencies = [
 name = "spotify-rust"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "ctrlc",
  "dirs",
  "fontique",
+ "getrandom 0.4.4",
  "image",
  "keyring",
  "libc",
  "open",
  "serde_json",
+ "sha2",
  "slint",
  "slint-build",
  "tungstenite",
  "ureq",
+ "url",
 ]
 
 [[package]]

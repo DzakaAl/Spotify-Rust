@@ -87,6 +87,8 @@ pub struct Player {
     pub shuffle: bool,
     pub repeat: Repeat,
     pub actions: Actions,
+    /// URI playlist atau album yang sedang diputar.
+    pub context: String,
     active: bool,
     position: Position,
     queue_requested: bool,
@@ -114,6 +116,7 @@ impl Player {
             "playback_state" => {
                 self.active = event["is_active"] == true;
                 self.song = Song::from_entity(&event["item"]);
+                self.set_context(&event["context"]);
                 self.set_position(&event["position"]);
                 self.volume = event["volume"].as_u64().unwrap_or(self.volume);
                 self.set_options(&event["options"]);
@@ -139,6 +142,7 @@ impl Player {
             }
             "position_sync" => self.set_position(&event["position"]),
             "volume_changed" => self.volume = event["volume"].as_u64().unwrap_or(self.volume),
+            "context_changed" => self.set_context(&event["context"]),
             "options_changed" => self.set_options(&event["options"]),
             "queue_changed" => {
                 // Siaran dibatasi 10 lagu, jadi daftar yang lebih panjang diminta terpisah.
@@ -186,6 +190,10 @@ impl Player {
             at: position["timestamp_ms"].as_u64().unwrap_or(0),
             speed: position["speed"].as_f64().unwrap_or(0.0),
         };
+    }
+
+    fn set_context(&mut self, context: &Value) {
+        self.context = context["uri"].as_str().unwrap_or_default().to_owned();
     }
 
     fn set_options(&mut self, options: &Value) {

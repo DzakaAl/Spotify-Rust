@@ -1,5 +1,5 @@
 //! Menjalankan Soloist dan menghubungkan API lokalnya ke aplikasi.
-use crate::key;
+use crate::key::Secret;
 use serde_json::Value;
 use std::{
     env, fs,
@@ -95,7 +95,7 @@ pub fn start(options: Options, on_event: impl Fn(Event) + Send + 'static) -> Han
 }
 
 fn run(options: Options, requests: &Receiver<Request>, on_event: &dyn Fn(Event)) {
-    let mut key = key::load();
+    let mut key = Secret::Soloist.load();
     loop {
         let binary = env::var_os("SOLOIST_BIN")
             .map(PathBuf::from)
@@ -127,7 +127,7 @@ fn run(options: Options, requests: &Receiver<Request>, on_event: &dyn Fn(Event))
                 Ok(Request::Retry) => {}
                 Ok(Request::ForgetKey) => forget(&mut key, on_event),
                 Ok(Request::Key(new)) => {
-                    if let Err(error) = key::save(&new) {
+                    if let Err(error) = Secret::Soloist.save(&new) {
                         let text = "Kunci hanya dipakai sampai aplikasi ditutup";
                         on_event(Event::Notice(format!("{text}: {error}")));
                     }
@@ -141,7 +141,7 @@ fn run(options: Options, requests: &Receiver<Request>, on_event: &dyn Fn(Event))
 
 fn forget(key: &mut Option<String>, on_event: &dyn Fn(Event)) {
     *key = None;
-    if let Err(error) = key::delete() {
+    if let Err(error) = Secret::Soloist.delete() {
         on_event(Event::Notice(format!("Kunci lama gagal dihapus: {error}")));
     }
 }

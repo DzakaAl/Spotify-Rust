@@ -10,8 +10,22 @@ use std::{
 
 type Pixels = SharedPixelBuffer<Rgba8Pixel>;
 
-/// Alamat sampul dan ukuran tampilnya dalam piksel.
-pub type Key = (String, u32);
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Key {
+    pub url: String,
+    /// Ukuran tampil dalam piksel.
+    pub size: u32,
+    /// Foto profil dipotong bulat; sampul tidak boleh.
+    pub circle: bool,
+}
+
+/// Hanya CDN gambar Spotify yang boleh diunduh.
+fn allowed(url: &str) -> bool {
+    let host = url
+        .strip_prefix("https://")
+        .and_then(|rest| rest.split('/').next());
+    host.is_some_and(|host| host.ends_with(".scdn.co") || host.ends_with(".spotifycdn.com"))
+}
 
 /// Batas RAM untuk semua sampul yang disimpan.
 const LIMIT: usize = 4 * 1024 * 1024;
@@ -63,7 +77,7 @@ pub fn get(key: &Key) -> Option<Pixels> {
             store.images.push_back(entry);
             return Some(pixels);
         }
-        if key.0.starts_with("https://i.scdn.co/image/") && store.requested.insert(key.clone()) {
+        if allowed(&key.url) && store.requested.insert(key.clone()) {
             let _ = store.queue.send(key.clone());
         }
         None
@@ -88,28 +102,59 @@ fn loaded(key: Key, pixels: Pixels) {
     }
 }
 
-fn load(agent: &ureq::Agent, (url, size): &Key) -> Result<Pixels, Box<dyn std::error::Error>> {
-    let mut response = agent.get(url).call()?;
+fn load(agent: &ureq::Agent, key: &Key) -> Result<Pixels, Box<dyn std::error::Error>> {
+    let mut response = agent.get(&key.url).call()?;
     let bytes = response
         .body_mut()
         .with_config()
         .limit(2 * 1024 * 1024)
         .read_to_vec()?;
-    let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)?
-        .resize_exact(*size, *size, image::imageops::FilterType::Triangle)
-        .into_rgba8();
-    let mut pixels = Pixels::clone_from_slice(image.as_raw(), *size, *size);
-    round(&mut pixels);
+    let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)?;
+    let filter = image::imageops::FilterType::Triangle;
+    let image = if key.circle {
+        image.resize_to_fill(key.size, key.size, filter)
+    } else {
+        image.resize_exact(key.size, key.size, filter)
+    };
+    let mut pixels = Pixels::clone_from_slice(image.into_rgba8().as_raw(), key.size, key.size);
+    if key.circle {
+        round_by(&mut pixels, key.size as f32 / 2.0);
+    } else {
+        round(&mut pixels);
+    }
     Ok(pixels)
 }
 
-/// Sudut membulat: 4 piksel, atau 8 untuk sampul besar, sesuai panduan Spotify.
+/// Sudut sampul: 4 piksel, atau 8 untuk sampul besar, sesuai panduan Spotify.
 pub fn round(pixels: &mut Pixels) {
+    let radius = if pixels.width() > 200 { 8.0 } else { 4.0 };
+    round_by(pixels, radius);
+}
+
+fn round_by(pixels: &mut Pixels, radius: f32) {
     let size = pixels.width() as usize;
-    let radius = if size > 200 { 8.0 } else { 4.0 };
     let edge = |at: usize| (radius - at.min(size - 1 - at) as f32 - 0.5).max(0.0);
     for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
         let distance = edge(i % size).hypot(edge(i / size));
         pixel.a = ((radius - distance + 0.5).clamp(0.0, 1.0) * 255.0) as u8;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::allowed;
+
+    #[test]
+    fn hanya_mengunduh_dari_cdn_spotify() {
+        assert!(allowed("https://i.scdn.co/image/a"));
+        assert!(allowed("https://image-cdn-ak.spotifycdn.com/image/a"));
+        for url in [
+            "",
+            "http://i.scdn.co/a",
+            "https://jahat.com/i.scdn.co",
+            "https://i.scdn.co.jahat.com/a",
+        ] {
+            assert!(!allowed(url));
+        }
     }
 }

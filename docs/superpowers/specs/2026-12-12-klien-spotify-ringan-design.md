@@ -58,7 +58,8 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 - Halaman: beranda, playlist, profil (nama dan foto dari Web API), dan pengaturan (akun, tampilan, keluaran audio, volume awal, batas cache, tray, buka otomatis, tombol media).
 - Profil hanya ditampilkan; tanpa fitur edit karena Web API hanya bisa membacanya.
 - Panel kanan: sedang diputar dan antrean. Koleksi dan panel kanan bisa diciutkan.
-- Fitur yang belum tersambung disembunyikan: koleksi, pencarian, profil, keluaran audio, tray, buka otomatis, dan tombol media. Kotak atas sementara menerima tautan Spotify.
+- Fitur yang belum tersambung disembunyikan: keluaran audio, tray, buka otomatis, dan tombol media. Koleksi, pencarian, profil, dan tombol suka muncul setelah Web API dihubungkan.
+- Memilih lagu di tengah playlist memakai `PUT /me/player/play` ke perangkat Soloist, karena Soloist tidak bisa mulai dari tengah. Jika gagal, lagunya diputar langsung lewat Soloist.
 - Fitur yang tidak didukung API tidak ditampilkan. Soloist tidak punya opsi untuk kualitas audio, crossfade, equalizer, normalisasi, maupun sakelar autoplay.
 - Tanpa lirik: Soloist tidak menyediakannya, dan [kebijakan developer Spotify](https://developer.spotify.com/policy) (berlaku 7 Januari 2027) melarang integrasi dengan lirik dari layanan lain.
 - Batas Web API: pencarian maksimal 10 hasil per permintaan; simpan lagu lewat `/me/library`. Aturan membaca isi playlist milik orang lain perlu dicek saat dibangun.
@@ -122,7 +123,7 @@ Target < 100 MB tercapai, diukur dengan PSS semua proses (`alat/ukur.sh`). `MALL
 1. Uji kelayakan (`uji-soloist/`, sekali pakai): pairing, satu lagu, autoplay, antrean, RAM/CPU. Jika gagal, berhenti dan tinjau.
 2. Ukur jendela Slint bersama Soloist selama 30 menit (selesai). Penyiapan, keychain, dan pengelola Soloist (selesai; pengunduh Soloist otomatis belum).
 3. Pemutar dan panel antrean.
-4. Pencarian, library, dan playlist.
+4. Pencarian, library, dan playlist (selesai; pencarian baru mencakup lagu).
 5. Tombol media, paket tiga OS, dan pengukuran.
 
 ## Risiko

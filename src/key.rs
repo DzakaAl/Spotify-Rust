@@ -1,43 +1,61 @@
-//! Kunci API Soloist di penyimpanan kunci sistem.
+//! Rahasia di penyimpanan kunci sistem.
 use keyring::{Entry, Error};
 
-fn entry() -> Result<Entry, Error> {
-    Entry::new("spotify-rust", "soloist-api-key")
+#[derive(Clone, Copy)]
+pub enum Secret {
+    /// Kunci API Soloist.
+    Soloist,
+    /// Client ID dan refresh token Web API.
+    Login,
 }
 
-/// Uji dengan folder data sendiri tidak boleh menyentuh kunci asli; kuncinya dari UJI_KUNCI.
-fn testing() -> bool {
-    cfg!(debug_assertions) && std::env::var_os("SPOTIFY_RUST_DATA").is_some()
-}
-
-pub fn load() -> Option<String> {
-    if testing() {
-        return std::env::var("UJI_KUNCI").ok();
+impl Secret {
+    fn entry(self) -> Result<Entry, Error> {
+        let name = match self {
+            Self::Soloist => "soloist-api-key",
+            Self::Login => "web-api-login",
+        };
+        Entry::new("spotify-rust", name)
     }
-    match entry().and_then(|entry| entry.get_password()) {
-        Ok(key) => Some(key),
-        Err(Error::NoEntry) => None,
-        Err(error) => {
-            eprintln!("Penyimpanan kunci tidak bisa dibaca: {error}");
-            None
+
+    pub fn load(self) -> Option<String> {
+        if testing() {
+            let name = match self {
+                Self::Soloist => "UJI_KUNCI",
+                Self::Login => "UJI_LOGIN",
+            };
+            return std::env::var(name).ok();
+        }
+        match self.entry().and_then(|entry| entry.get_password()) {
+            Ok(secret) => Some(secret),
+            Err(Error::NoEntry) => None,
+            Err(error) => {
+                eprintln!("Penyimpanan kunci tidak bisa dibaca: {error}");
+                None
+            }
+        }
+    }
+
+    pub fn save(self, secret: &str) -> Result<(), Error> {
+        if testing() {
+            Ok(())
+        } else {
+            self.entry()?.set_password(secret)
+        }
+    }
+
+    pub fn delete(self) -> Result<(), Error> {
+        if testing() {
+            return Ok(());
+        }
+        match self.entry()?.delete_credential() {
+            Err(Error::NoEntry) => Ok(()),
+            result => result,
         }
     }
 }
 
-pub fn save(key: &str) -> Result<(), Error> {
-    if testing() {
-        Ok(())
-    } else {
-        entry()?.set_password(key)
-    }
-}
-
-pub fn delete() -> Result<(), Error> {
-    if testing() {
-        return Ok(());
-    }
-    match entry()?.delete_credential() {
-        Err(Error::NoEntry) => Ok(()),
-        result => result,
-    }
+/// Uji dengan folder data sendiri tidak boleh menyentuh kunci asli; isinya dari UJI_*.
+pub fn testing() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("SPOTIFY_RUST_DATA").is_some()
 }

@@ -1,6 +1,6 @@
 // Dipakai juga untuk playlist: `artist` berisi keterangannya.
 export struct Track { title: string, artist: string, album: string, duration: string, uri: string, cover: image }
-export enum View { home, playlist, profile, settings }
+export enum View { home, playlist, profile, search, settings, connect }
 export enum RepeatMode { off, all, one }
 export enum Panel { none, now, queue }
 
@@ -194,15 +194,18 @@ export component TrackRow inherits Rectangle {
 
 export component Avatar inherits Rectangle {
     in property <string> initial;
+    // Foto yang sudah dibulatkan; jika kosong, inisial yang tampil
+    in property <image> photo;
     height: self.width;
     border-radius: self.width / 2;
-    background: #7358ff;
+    background: root.photo.width > 0 ? transparent : #7358ff;
     Label {
         text: root.initial;
         font-size: root.width * 0.45;
         font-weight: 700;
         horizontal-alignment: center;
     }
+    if root.photo.width > 0: Image { source: root.photo; width: root.width; height: root.height; }
 }
 
 export component SettingRow inherits Rectangle {

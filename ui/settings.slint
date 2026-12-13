@@ -18,6 +18,8 @@ export component SettingsPage inherits Flickable {
     in property <bool> library-ready;
     callback open-in-spotify(string);
     callback change-key();
+    callback connect();
+    callback disconnect();
     content-width: self.width;
     content-height: page.preferred-height;
     page := VerticalLayout {
@@ -32,6 +34,21 @@ export component SettingsPage inherits Flickable {
             title: "Langganan dan privasi";
             detail: "Dikelola di situs Spotify";
             TextButton { width: 130px; text: "Buka akun"; clicked => { root.open-in-spotify("account"); } }
+        }
+        SettingRow {
+            title: "Koleksi dan pencarian";
+            detail: root.library-ready ? "Terhubung ke akunmu" : "Belum terhubung";
+            TextButton {
+                width: 130px;
+                text: root.library-ready ? "Putuskan" : "Hubungkan";
+                clicked => {
+                    if root.library-ready {
+                        root.disconnect();
+                    } else {
+                        root.connect();
+                    }
+                }
+            }
         }
         SettingRow {
             title: "Kunci Soloist";
