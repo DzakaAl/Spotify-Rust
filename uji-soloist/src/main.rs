@@ -150,7 +150,7 @@ fn track_uri(input: &str) -> Res<String> {
     Ok(format!("spotify:track:{id}"))
 }
 
-fn start(root: &Path, key: &str) -> Res<(Soloist, Api)> {
+fn start(root: &Path, key: &str, verbose: bool) -> Res<(Soloist, Api)> {
     let data = root.join("data");
     fs::create_dir_all(&data)?;
     #[cfg(unix)]
@@ -172,7 +172,8 @@ fn start(root: &Path, key: &str) -> Res<(Soloist, Api)> {
     let mut soloist = Soloist {
         child: Command::new(&binary)
             .args(["--device-name", "Uji Soloist", "--ws", "127.0.0.1:0"])
-            .args(["--cache-size", "200", "--verbose"])
+            .args(["--cache-size", "200"])
+            .args(verbose.then_some("--verbose"))
             .arg("--data-dir")
             .arg(&data)
             .arg("--cache-dir")
@@ -217,11 +218,21 @@ fn run() -> Res<()> {
         .nth(1)
         .ok_or("pakai: cargo run --release -- <tautan lagu Spotify>")?;
     let track = track_uri(&input)?;
+    let minutes: u64 = match env::args().nth(2) {
+        Some(minutes) => minutes
+            .parse()
+            .map_err(|_| "lama putar harus angka menit")?,
+        None => 0,
+    };
     let key = rpassword::prompt_password("Kunci API Soloist (tidak ditampilkan): ")?;
     if key.trim().is_empty() {
         return Err("kunci API kosong".into());
     }
-    let (soloist, mut api) = start(Path::new(env!("CARGO_MANIFEST_DIR")), key.trim())?;
+    let (soloist, mut api) = start(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        key.trim(),
+        minutes == 0,
+    )?;
     println!("[OK] Soloist berjalan dan API lokal terhubung");
 
     api.send(json!({"command": "get_auth_state"}))?;
@@ -286,6 +297,15 @@ fn run() -> Res<()> {
         .wait_playing(|uri| !uri.is_empty() && uri != track)?
         .ok_or("musik tidak berlanjut setelah satu lagu")?;
     println!("[OK] Musik berlanjut ke: {}", name(&next["item"]));
+    if minutes > 0 {
+        println!(
+            "[INFO] Musik diputar {minutes} menit; jalankan uji-ui sekarang. Ctrl+C untuk berhenti."
+        );
+        let begin = Instant::now();
+        while begin.elapsed() < Duration::from_secs(minutes * 60) {
+            api.poll()?;
+        }
+    }
     api.send(json!({"command": "pause"}))?;
     sleep(Duration::from_millis(500));
     Ok(())
