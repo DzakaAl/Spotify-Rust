@@ -8,7 +8,6 @@ import { PlayerBar } from "panels/player-bar.slint";
 import { HomePage } from "pages/home.slint";
 import { TracksPage } from "pages/tracks.slint";
 import { SettingsPage } from "pages/settings.slint";
-import { ConnectPage } from "pages/connect.slint";
 import { SetupPage } from "pages/setup.slint";
 import { Overlays } from "overlays/overlays.slint";
 
@@ -64,7 +63,6 @@ export component App inherits Window {
         clip: true;
         if Navigation.view == View.home: HomePage { width: parent.width; height: parent.height; }
         if Navigation.view == View.settings: SettingsPage { width: parent.width; height: parent.height; }
-        if Navigation.view == View.connect: ConnectPage { width: parent.width; height: parent.height; }
         if Navigation.view == View.playlist || Navigation.view == View.profile || Navigation.view == View.search: TracksPage {
             width: parent.width;
             height: parent.height;

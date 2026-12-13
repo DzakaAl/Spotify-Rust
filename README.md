@@ -41,10 +41,12 @@ Installer belum ditandatangani, jadi macOS dan Windows menampilkan peringatan sa
 
 Butuh akun Spotify Premium.
 
-1. **Soloist.** Unduh dari [halaman resmi](https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates), lalu taruh di folder yang ditunjukkan aplikasi. Di Linux: `~/.local/share/spotify-rust/bin/soloist`.
-2. **Kunci Soloist.** Buat di [dashboard Soloist](https://developer.spotify.com/dashboard/soloist), lalu tempel di aplikasi.
-3. **Pairing.** Dari aplikasi Spotify di jaringan yang sama, pilih perangkat **Spotify Rust**.
-4. **Koleksi (opsional).** Tekan **Hubungkan** di beranda untuk memunculkan playlist, pencarian, dan profil. Langkahnya ada di layar.
+Aplikasi memandu empat langkah ini, lengkap dengan tautan dan contoh:
+
+1. **Soloist** diunduh otomatis dari server Spotify.
+2. **Kunci Soloist** (berawalan `spak_`) dari [dashboard Soloist](https://developer.spotify.com/dashboard/soloist).
+3. **Perangkat:** dari aplikasi Spotify di HP pada Wi-Fi yang sama, pilih **Spotify Rust**.
+4. **Koleksi (opsional):** Client ID dari [dashboard Spotify](https://developer.spotify.com/dashboard) untuk memunculkan playlist, pencarian, dan profil.
 
 ## Jika lagu tidak mau diputar
 
@@ -58,6 +60,7 @@ Butuh Rust 1.88 atau lebih baru.
 ```sh
 cargo run --release       # menjalankan aplikasi
 scripts/test.sh           # semua tes, dengan Soloist dan Web API tiruan
+scripts/preview.sh        # memotret tampilan dengan data tiruan
 scripts/measure-ram.sh    # RAM aplikasi yang sedang berjalan (Linux)
 ```
 

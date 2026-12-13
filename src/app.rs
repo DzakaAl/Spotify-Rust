@@ -37,6 +37,10 @@ pub struct App {
     pub notice: Timer,
     pub web: Sender<web::Request>,
     pub connected: Cell<bool>,
+    /// Hasil pemeriksaan login Web API; kosong selama belum diketahui.
+    pub login: Cell<Option<bool>>,
+    /// Pengguna memilih tidak menghubungkan koleksi.
+    pub skip_connect: Cell<bool>,
     pub photo: RefCell<String>,
     /// Lagu yang disukai di baris pertama, lalu semua playlist.
     pub library: Rc<Songs>,
@@ -71,6 +75,8 @@ impl App {
                 let _ = slint::invoke_from_event_loop(|| with_app(|app| app.on_web_event(event)));
             }),
             connected: Cell::default(),
+            login: Cell::default(),
+            skip_connect: Cell::default(),
             photo: RefCell::default(),
             library: Songs::new(SMALL, false),
             own_playlists: Songs::new(SMALL, false),
@@ -100,6 +106,7 @@ impl App {
         match event {
             web::Event::LoggedOut => {
                 self.connected.set(false);
+                self.login.set(Some(false));
                 *self.source.borrow_mut() = None;
                 self.next_page.set(None);
                 self.library.set(&[]);
@@ -122,12 +129,13 @@ impl App {
             web::Event::LoginFailed(error) => {
                 window.global::<ui::Account>().set_connecting(false);
                 window.global::<ui::Account>().set_error(error.as_str().into());
-                if window.global::<ui::Navigation>().get_view() != ui::View::Connect {
+                if window.global::<ui::Setup>().get_step() != ui::SetupStep::Connect {
                     self.notify(&error);
                 }
             }
             web::Event::Connected(profile) => {
                 self.connected.set(true);
+                self.login.set(Some(true));
                 window.global::<ui::Account>().set_connecting(false);
                 window.global::<ui::Account>().set_error("".into());
                 let initial = profile.name.chars().next().unwrap_or('?').to_uppercase();
@@ -137,8 +145,9 @@ impl App {
                 self.show_photo(&window);
                 self.library.set(&[liked_songs()]);
                 window.global::<ui::Library>().set_ready(true);
-                if window.global::<ui::Navigation>().get_view() == ui::View::Connect {
-                    window.global::<ui::Navigation>().set_view(ui::View::Home);
+                let setup = window.global::<ui::Setup>();
+                if setup.get_step() == ui::SetupStep::Connect {
+                    setup.set_step(ui::SetupStep::None);
                 }
                 self.check_liked();
             }
@@ -343,6 +352,33 @@ impl App {
         }
     }
 
+    /// Pemutar sudah siap; koleksi ditawarkan sekali jika belum terhubung.
+    fn finish_setup(&self, window: &ui::App) {
+        let offer = self.login.get() == Some(false) && !self.skip_connect.get();
+        let step = if offer { ui::SetupStep::Connect } else { ui::SetupStep::None };
+        window.global::<ui::Setup>().set_step(step);
+    }
+
+    pub fn open_connect(&self) {
+        if let Some(window) = self.window.upgrade() {
+            window.global::<ui::Setup>().set_step(ui::SetupStep::Connect);
+        }
+    }
+
+    pub fn skip_connect(&self) {
+        self.skip_connect.set(true);
+        self.ask_web(web::Request::CancelLogin);
+        if let Some(window) = self.window.upgrade() {
+            window.global::<ui::Setup>().set_step(ui::SetupStep::None);
+        }
+    }
+
+    pub fn log_out(&self) {
+        self.skip_connect.set(false);
+        self.ask_web(web::Request::Logout);
+        self.request(Request::LogOut);
+    }
+
     /// Keadaan bersih untuk sesi Soloist yang baru.
     fn reset_player(&self) {
         let Some(window) = self.window.upgrade() else { return };
@@ -416,7 +452,15 @@ impl App {
                 return self.render();
             }
             Event::Notice(text) => return self.notify(&text),
-            Event::MissingProgram(path) => (ui::SetupStep::Missing, path.display().to_string()),
+            Event::Downloading(progress) => {
+                window.global::<ui::Setup>().set_progress(progress);
+                (ui::SetupStep::Downloading, String::new())
+            }
+            Event::MissingProgram { path, error } => {
+                let path = path.display().to_string();
+                window.global::<ui::Setup>().set_program_path(path.into());
+                (ui::SetupStep::Missing, error)
+            }
             Event::NeedKey => (ui::SetupStep::Key, String::new()),
             Event::Starting => {
                 self.reset_player();
@@ -424,7 +468,7 @@ impl App {
             }
             Event::Pairing => (ui::SetupStep::Pairing, String::new()),
             Event::Failed(text) => (ui::SetupStep::Failed, text),
-            Event::Ready => (ui::SetupStep::None, String::new()),
+            Event::Ready => return self.finish_setup(&window),
         };
         window.global::<ui::Setup>().set_step(step);
         window.global::<ui::Setup>().set_detail(detail.into());

@@ -1,5 +1,5 @@
 //! Menjalankan Soloist dan menghubungkan API lokalnya ke aplikasi.
-use crate::secrets::Secret;
+use crate::{installer, secrets::Secret};
 use serde_json::Value;
 use std::{
     env, fs,
@@ -20,6 +20,8 @@ pub const DEVICE_NAME: &str = "Spotify Rust";
 const LOGIN_WAIT: Duration = Duration::from_secs(6);
 /// Seberapa sering penolakan login diperiksa selama pairing.
 const LOGIN_CHECK: Duration = Duration::from_secs(2);
+const EXPIRED: &str =
+    "Versi Soloist ini sudah kedaluwarsa, dan versi terbarunya belum bisa dipakai.";
 const LOGIN_REJECTED: &str = "Spotify menolak login Soloist.\n\n\
     Tekan Coba lagi untuk memasangkan ulang perangkat ini. Kalau tetap ditolak, kunci Soloist \
     kemungkinan sudah diganti atau dicabut. Buat kunci baru di dashboard, lalu tekan Ganti kunci.";
@@ -31,12 +33,19 @@ pub enum Request {
     /// Kunci baru dari pengguna.
     Key(String),
     ForgetKey,
+    /// Menghapus login dan cache, lalu meminta pairing lagi.
+    LogOut,
     Retry,
 }
 
 #[derive(Debug)]
 pub enum Event {
-    MissingProgram(PathBuf),
+    Downloading(f32),
+    /// Unduhan gagal; pengguna bisa menaruh programnya sendiri di lokasi ini.
+    MissingProgram {
+        path: PathBuf,
+        error: String,
+    },
     NeedKey,
     Starting,
     Pairing,
@@ -57,6 +66,7 @@ enum End {
     /// Aplikasi ditutup.
     Closed,
     ForgetKey,
+    LogOut,
     Restart,
 }
 
@@ -97,42 +107,90 @@ pub fn start(options: Options, on_event: impl Fn(Event) + Send + 'static) -> Han
 
 fn run(options: Options, requests: &Receiver<Request>, on_event: &dyn Fn(Event)) {
     let mut key = Secret::Soloist.load();
+    let binary = env::var_os("SOLOIST_BIN").map(PathBuf::from).unwrap_or_else(|| {
+        data_dir().join("bin").join(format!("soloist{}", env::consts::EXE_SUFFIX))
+    });
+    let (mut expired, mut updated) = (false, false);
     loop {
-        let binary = env::var_os("SOLOIST_BIN").map(PathBuf::from).unwrap_or_else(|| {
-            data_dir().join("bin").join(format!("soloist{}", env::consts::EXE_SUFFIX))
-        });
-        if !binary.is_file() {
-            on_event(Event::MissingProgram(binary));
-        } else if let Some(current) = &key {
-            on_event(Event::Starting);
-            match session(&binary, current, options, requests, on_event) {
-                Ok(End::Closed) => return,
-                Ok(End::ForgetKey) => {
-                    forget(&mut key, on_event);
+        match prepare(&binary, expired, on_event) {
+            Err(error) => {
+                on_event(Event::MissingProgram { path: binary.clone(), error: error.to_string() });
+            }
+            Ok(()) => {
+                expired = false;
+                if let Some(current) = &key {
+                    on_event(Event::Starting);
+                    match session(&binary, current, options, requests, on_event) {
+                        Ok(End::Closed) => return,
+                        Ok(End::ForgetKey) => forget(&mut key, on_event),
+                        Ok(End::LogOut) => log_out(on_event),
+                        Ok(End::Restart) => {}
+                        // Dicoba sekali; build terbaru yang tetap ditolak dilaporkan apa adanya.
+                        Err(error) if error.to_string() == EXPIRED && !updated => {
+                            (expired, updated) = (true, true);
+                        }
+                        Err(error) => {
+                            on_event(Event::Failed(error.to_string()));
+                            if !wait(requests, &mut key, on_event) {
+                                return;
+                            }
+                        }
+                    }
                     continue;
                 }
-                Ok(End::Restart) => continue,
-                Err(error) => on_event(Event::Failed(error.to_string())),
+                on_event(Event::NeedKey);
             }
-        } else {
-            on_event(Event::NeedKey);
         }
-        // Menunggu tindakan pengguna; perintah pemutar diabaikan.
-        loop {
-            match requests.recv() {
-                Err(_) => return,
-                Ok(Request::Send(_)) => continue,
-                Ok(Request::Retry) => {}
-                Ok(Request::ForgetKey) => forget(&mut key, on_event),
-                Ok(Request::Key(new)) => {
-                    if let Err(error) = Secret::Soloist.save(&new) {
-                        let text = "Kunci hanya dipakai sampai aplikasi ditutup";
-                        on_event(Event::Notice(format!("{text}: {error}")));
-                    }
-                    key = Some(new);
+        if !wait(requests, &mut key, on_event) {
+            return;
+        }
+    }
+}
+
+/// Memastikan program Soloist ada dan belum usang.
+fn prepare(binary: &Path, expired: bool, on_event: &dyn Fn(Event)) -> Res<()> {
+    // Program pilihan pengguna tidak pernah diganti.
+    if env::var_os("SOLOIST_BIN").is_some() {
+        return if binary.is_file() { Ok(()) } else { Err("SOLOIST_BIN tidak ditemukan".into()) };
+    }
+    let usable = binary.is_file() && !expired;
+    if usable && !installer::outdated(binary) {
+        return Ok(());
+    }
+    on_event(Event::Downloading(0.0));
+    let result = installer::install(binary, &|done| on_event(Event::Downloading(done)));
+    // Build lama yang masih berlaku tetap dipakai kalau pembaruannya gagal.
+    if usable { Ok(()) } else { result }
+}
+
+/// Menunggu tindakan pengguna; `false` jika aplikasi ditutup.
+fn wait(requests: &Receiver<Request>, key: &mut Option<String>, on_event: &dyn Fn(Event)) -> bool {
+    loop {
+        match requests.recv() {
+            Err(_) => return false,
+            // Tidak ada pemutar yang bisa menerima perintah.
+            Ok(Request::Send(_)) => continue,
+            Ok(Request::Retry) => {}
+            Ok(Request::ForgetKey) => forget(key, on_event),
+            Ok(Request::LogOut) => log_out(on_event),
+            Ok(Request::Key(new)) => {
+                if let Err(error) = Secret::Soloist.save(&new) {
+                    let text = "Kunci hanya dipakai sampai aplikasi ditutup";
+                    on_event(Event::Notice(format!("{text}: {error}")));
                 }
+                *key = Some(new);
             }
-            break;
+        }
+        return true;
+    }
+}
+
+fn log_out(on_event: &dyn Fn(Event)) {
+    for folder in ["soloist", "cache"] {
+        if let Err(error) = fs::remove_dir_all(data_dir().join(folder))
+            && error.kind() != ErrorKind::NotFound
+        {
+            on_event(Event::Notice(format!("Data login gagal dihapus: {error}")));
         }
     }
 }
@@ -266,9 +324,7 @@ fn login_rejected() -> bool {
 fn check_running(process: &mut Process) -> Res<()> {
     match process.child.try_wait()? {
         None => Ok(()),
-        Some(status) if status.code() == Some(10) => {
-            Err("Versi Soloist ini sudah kedaluwarsa. Unduh versi terbaru.".into())
-        }
+        Some(status) if status.code() == Some(10) => Err(EXPIRED.into()),
         Some(status) => Err(format!("Soloist berhenti ({status}).").into()),
     }
 }
@@ -358,6 +414,7 @@ fn session(
         match requests.recv_timeout(POLL) {
             Ok(Request::Send(command)) => socket.send(Message::text(command.to_string()))?,
             Ok(Request::ForgetKey) => return Ok(End::ForgetKey),
+            Ok(Request::LogOut) => return Ok(End::LogOut),
             Ok(Request::Retry) => return Ok(End::Restart),
             Ok(Request::Key(_)) | Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return Ok(End::Closed),

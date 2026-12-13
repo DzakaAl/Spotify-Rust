@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Library, Navigation, Overlay, OverlayKind, Player, Track, View } from "../state.slint";
+import { Account, Library, Navigation, Overlay, OverlayKind, Player, Track, View } from "../state.slint";
 import { Label } from "../components/basics.slint";
 import { MenuRow, TextButton } from "../components/buttons.slint";
 import { Field } from "../components/inputs.slint";
@@ -76,6 +76,21 @@ component CreateDialog inherits Dialog {
     }
 }
 
+component LogOutDialog inherits Dialog {
+    title: "Logout dari akun ini?";
+    Label {
+        text: "Musik berhenti, lalu perangkat ini perlu dipasangkan dan dihubungkan lagi. Kunci Soloist tetap tersimpan.";
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: end;
+        TextButton { outline: true; text: "Batal"; clicked => { Overlay.close(); } }
+        TextButton { text: "Logout"; clicked => { Account.log-out(); Overlay.close(); } }
+    }
+}
+
 export component Overlays inherits Rectangle {
     background: Overlay.kind == OverlayKind.menu ? transparent : #000000b3;
     TouchArea {
@@ -97,5 +112,9 @@ export component Overlays inherits Rectangle {
     if Overlay.kind == OverlayKind.create: CreateDialog {
         width: min(440px, root.width - 32px);
         height: 224px;
+    }
+    if Overlay.kind == OverlayKind.log-out: LogOutDialog {
+        width: min(440px, root.width - 32px);
+        height: 200px;
     }
 }

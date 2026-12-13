@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Library, Navigation, Player, View } from "../state.slint";
+import { Library, Navigation, Player, Setup } from "../state.slint";
 import { Label } from "../components/basics.slint";
 import { TextButton } from "../components/buttons.slint";
 import { Card, Tile } from "../components/tracks.slint";
@@ -59,7 +59,7 @@ export component HomePage inherits Flickable {
             }
             VerticalLayout {
                 alignment: center;
-                TextButton { text: "Hubungkan"; clicked => { Navigation.open(View.connect); } }
+                TextButton { text: "Hubungkan"; clicked => { Setup.open-connect(); } }
             }
         }
     }

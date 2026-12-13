@@ -111,6 +111,7 @@ export component Field inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
     in property <InputType> input-type;
+    in property <string> placeholder;
     in-out property <string> text <=> input.text;
     callback accepted <=> input.accepted;
     forward-focus: input;
@@ -129,5 +130,12 @@ export component Field inherits Rectangle {
         font-size: 15px;
         vertical-alignment: center;
         accessible-label: root.label;
+    }
+    if input.text == "" && root.placeholder != "": Label {
+        x: 14px;
+        width: parent.width - 28px;
+        text: root.placeholder;
+        font-size: 15px;
+        color: #6a6a6a;
     }
 }

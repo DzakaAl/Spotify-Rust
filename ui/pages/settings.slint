@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Account, Library, Navigation, Settings, Setup, Shell, View } from "../state.slint";
+import { Account, Library, Overlay, OverlayKind, Settings, Setup, Shell } from "../state.slint";
 import { Label } from "../components/basics.slint";
 import { TextButton } from "../components/buttons.slint";
 import { Choice, Slider, Switch } from "../components/inputs.slint";
@@ -57,15 +57,21 @@ export component SettingsPage inherits Flickable {
                     if Library.ready {
                         Account.disconnect();
                     } else {
-                        Navigation.open(View.connect);
+                        Setup.open-connect();
                     }
                 }
             }
         }
         SettingRow {
             title: "Kunci Soloist";
-            detail: "Menghapus kunci lama dan menghentikan musik";
+            detail: "Tersimpan. Menggantinya menghentikan musik.";
             TextButton { outline: true; text: "Ganti kunci"; clicked => { Setup.change-key(); } }
+        }
+
+        SettingRow {
+            title: "Logout";
+            detail: "Keluar dari akun di komputer ini";
+            TextButton { outline: true; text: "Logout"; clicked => { Overlay.kind = OverlayKind.log-out; } }
         }
 
         Heading { text: "Tampilan"; }

@@ -1,0 +1,112 @@
+import { Theme } from "../theme.slint";
+import { Label } from "basics.slint";
+import { TextButton } from "buttons.slint";
+
+// Urutan penyiapan di bagian atas
+export component Stepper inherits HorizontalLayout {
+    in property <[string]> steps;
+    in property <int> current;
+    spacing: 8px;
+    alignment: start;
+    for step[i] in root.steps: HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: i <= root.current ? Theme.accent : Theme.hover;
+                Label {
+                    text: i < root.current ? "✓" : i + 1;
+                    font-size: 12px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    color: i <= root.current ? #000000 : Theme.muted;
+                }
+            }
+        }
+        Label { text: step; font-size: 13px; font-weight: i == root.current ? 700 : 400; color: i == root.current ? Theme.text : Theme.muted; }
+        if i < root.steps.length - 1: VerticalLayout {
+            alignment: center;
+            Rectangle { width: 20px; height: 1px; background: Theme.line; }
+        }
+    }
+}
+
+// Satu langkah bernomor, dengan tombol tautan jika ada
+export component Step inherits HorizontalLayout {
+    in property <int> number;
+    in property <string> text;
+    in property <string> link;
+    callback open();
+    spacing: 12px;
+    VerticalLayout {
+        alignment: start;
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            background: Theme.hover;
+            Label { text: root.number; font-size: 12px; font-weight: 700; horizontal-alignment: center; }
+        }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 8px;
+        padding-top: 2px;
+        Label { text: root.text; wrap: word-wrap; font-size: 15px; }
+        if root.link != "": HorizontalLayout {
+            alignment: start;
+            TextButton { outline: true; text: root.link; clicked => { root.open(); } }
+        }
+    }
+}
+
+// Gambar contoh halaman; hanya ilustrasi, bukan halaman aslinya
+export component Example inherits Rectangle {
+    in property <string> address;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    VerticalLayout {
+        Rectangle {
+            height: 36px;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 6px;
+                for dot in 3: VerticalLayout {
+                    alignment: center;
+                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Theme.line; }
+                }
+                Label { text: root.address; font-size: 12px; color: Theme.muted; horizontal-stretch: 1; horizontal-alignment: center; }
+                Label { text: "Contoh"; font-size: 11px; color: Theme.accent; }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+        }
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            alignment: start;
+            @children
+        }
+    }
+}
+
+export component ExampleField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    // Bagian yang perlu diperhatikan
+    in property <bool> highlight;
+    spacing: 4px;
+    Label { text: root.label; font-size: 12px; color: Theme.muted; }
+    Rectangle {
+        height: 34px;
+        border-radius: 4px;
+        border-width: root.highlight ? 2px : 1px;
+        border-color: root.highlight ? Theme.accent : Theme.line;
+        Label { x: 10px; width: parent.width - 20px; text: root.value; font-size: 13px; }
+    }
+}

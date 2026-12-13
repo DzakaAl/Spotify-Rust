@@ -34,13 +34,20 @@ pub fn load(window: &App) -> soloist::Options {
     }
 }
 
-pub fn save(window: &App) -> io::Result<()> {
+/// Pilihan yang bukan bagian dari UI.
+pub fn skip_connect() -> bool {
+    let text = fs::read_to_string(path()).unwrap_or_default();
+    serde_json::from_str::<Value>(&text).is_ok_and(|saved| saved["skip_connect"] == true)
+}
+
+pub fn save(window: &App, skip_connect: bool) -> io::Result<()> {
     let (theme, settings) = (window.global::<Theme>(), window.global::<Settings>());
     let saved = json!({
         "accent": theme.get_accent().as_argb_encoded(),
         "compact": theme.get_compact(),
         "library_collapsed": settings.get_library_collapsed(),
         "start_volume": settings.get_start_volume(),
+        "skip_connect": skip_connect,
         "cache_limit": settings.get_cache_limit(),
     });
     fs::create_dir_all(soloist::data_dir())?;

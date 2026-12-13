@@ -4,6 +4,7 @@
 mod app;
 mod callbacks;
 mod covers;
+mod installer;
 mod player;
 mod preview;
 mod secrets;
@@ -36,6 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let options = settings::load(&window);
     let app = App::start(&window);
+    app.skip_connect.set(settings::skip_connect());
     callbacks::connect(&window, &app);
     covers::start(|key| with_app(|app| app.cover_loaded(key)));
     *app.soloist.borrow_mut() = Some(soloist::start(options, |event| {
@@ -50,7 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _preview = preview::start(&window, &app);
 
     let result = window.run();
-    if let Err(error) = settings::save(&window) {
+    if let Err(error) = settings::save(&window, app.skip_connect.get()) {
         eprintln!("Pengaturan gagal disimpan: {error}");
     }
     let soloist = app.soloist.take();

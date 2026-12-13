@@ -1,61 +1,237 @@
 import { Theme } from "../theme.slint";
-import { Setup, SetupStep, Shell } from "../state.slint";
+import { Account, Setup, SetupStep, Shell } from "../state.slint";
 import { Label } from "../components/basics.slint";
 import { TextButton } from "../components/buttons.slint";
 import { Field } from "../components/inputs.slint";
+import { Example, ExampleField, Step, Stepper } from "../components/guide.slint";
 
-// Ditampilkan sampai Soloist siap memutar musik.
-export component SetupPage inherits Rectangle {
+component Title inherits Label {
+    font-size: 32px;
+    font-weight: 800;
+    wrap: word-wrap;
+}
+
+component Note inherits Label {
+    color: Theme.muted;
+    wrap: word-wrap;
+}
+
+component Message inherits Label {
+    in property <bool> error;
+    color: root.error ? Theme.danger : Theme.muted;
+    wrap: word-wrap;
+}
+
+// Langkah 1: program Soloist
+component ProgramStep inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
+    Title { text: Setup.step == SetupStep.downloading ? "Memasang Soloist" : "Soloist gagal diunduh"; }
+    Note { text: "Soloist adalah pemutar resmi dari Spotify. Aplikasi ini mengunduhnya langsung dari server Spotify."; }
+    if Setup.step == SetupStep.downloading: Rectangle {
+        height: 6px;
+        border-radius: 3px;
+        background: Theme.line;
+        Rectangle { x: 0; width: parent.width * clamp(Setup.progress, 0.02, 1); border-radius: 3px; background: Theme.accent; }
+    }
+    if Setup.step == SetupStep.missing: Message { error: true; text: Setup.detail; }
+    if Setup.step == SetupStep.missing: Step { number: 1; text: "Periksa koneksi internet, lalu tekan Coba lagi."; }
+    if Setup.step == SetupStep.missing: Step {
+        number: 2;
+        text: "Kalau tetap gagal, unduh sendiri dan taruh program soloist di:\n" + Setup.program-path;
+        link: "Buka halaman unduhan";
+        open => { Shell.open-page("soloist-download"); }
+    }
+    if Setup.step == SetupStep.missing: HorizontalLayout {
+        alignment: start;
+        TextButton { text: "Coba lagi"; clicked => { Setup.retry(); } }
+    }
+}
+
+// Langkah 2: kunci Soloist
+component KeyStep inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
     function submit() {
         if input.text != "" {
             Setup.submit-key(input.text);
-            input.text = "";
         }
     }
+    Title { text: "Masukkan kunci Soloist"; }
+    Note { text: "Kunci ini mengizinkan komputermu memutar musik. Ini berbeda dari Client ID, yang diminta di langkah terakhir."; }
+    Step {
+        number: 1;
+        text: "Buka dashboard dan masuk dengan akun Spotify Premium.";
+        link: "Buka dashboard Soloist";
+        open => { Shell.open-page("soloist-key"); }
+    }
+    Step { number: 2; text: "Setujui ketentuannya kalau diminta, lalu buat kunci API (API key)."; }
+    Step { number: 3; text: "Salin kuncinya dan tempel di sini:"; }
+    input := Field { label: "Kunci API Soloist"; placeholder: "spak_..."; input-type: password; accepted => { root.submit(); } }
+    if Setup.detail != "": Message { error: true; text: Setup.detail; }
+    HorizontalLayout {
+        alignment: start;
+        TextButton { text: "Lanjut"; clicked => { root.submit(); } }
+    }
+    Note { font-size: 13px; text: "Disimpan di penyimpanan kunci sistem, bukan di berkas biasa. Jangan bagikan ke orang lain."; }
+}
 
-    VerticalLayout {
-        x: (parent.width - self.width) / 2;
-        y: max(0px, (parent.height - self.preferred-height) / 2 - 24px);
-        width: min(520px, parent.width - 48px);
+// Langkah 3: memasangkan perangkat
+component PairStep inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
+    Title { text: "Pilih perangkat ini di Spotify"; }
+    Note { text: "Dengan cara ini Spotify tahu akun mana yang dipakai. Cukup sekali."; }
+    Step { number: 1; text: "Sambungkan HP ke Wi-Fi yang sama dengan komputer ini."; }
+    Step { number: 2; text: "Buka aplikasi Spotify di HP dan putar lagu apa saja."; }
+    Step { number: 3; text: "Ketuk ikon perangkat di dekat lagu yang diputar, lalu pilih \"Spotify Rust\"."; }
+    Note { text: "Halaman ini berlanjut sendiri setelah tersambung."; }
+    Note { font-size: 13px; text: "Tidak muncul? Periksa Wi-Fi, VPN, dan firewall. Pairing dari aplikasi desktop Linux kadang tidak berhasil, jadi pakai HP."; }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        TextButton { outline: true; text: "Coba lagi"; clicked => { Setup.retry(); } }
+        TextButton { outline: true; text: "Ganti kunci"; clicked => { Setup.change-key(); } }
+    }
+}
+
+// Langkah 4: Client ID untuk koleksi, pencarian, dan profil
+component ConnectStep inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
+    Title { text: "Hubungkan koleksimu"; }
+    Note { text: "Supaya playlist, pencarian, dan profil muncul. Musik sudah bisa diputar tanpa langkah ini."; }
+    Step {
+        number: 1;
+        text: "Buka dashboard, lalu tekan Create app.";
+        link: "Buka dashboard Spotify";
+        open => { Shell.open-page("web-dashboard"); }
+    }
+    Step { number: 2; text: "Isi App name dan App description dengan bebas. Di Redirect URIs, tempel alamat ini. Kalau ada pilihan API, centang Web API."; }
+    HorizontalLayout {
+        spacing: 12px;
+        Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 4px;
+            background: Theme.raised;
+            address := TextInput {
+                x: 14px;
+                width: parent.width - 28px;
+                text: Account.redirect-uri;
+                read-only: true;
+                single-line: true;
+                color: Theme.text;
+                font-size: 14px;
+                vertical-alignment: center;
+                accessible-label: "Redirect URI";
+            }
+        }
+        TextButton { outline: true; text: "Salin"; clicked => { address.select-all(); address.copy(); } }
+    }
+    Note { font-size: 13px; text: "Alamat itu komputermu sendiri. Spotify mengirim izin login ke sana, jadi tidak lewat server mana pun."; }
+    Step { number: 3; text: "Tekan Save, lalu salin Client ID dan tempel di sini. Client Secret tidak diperlukan."; }
+    input := Field {
+        label: "Client ID";
+        placeholder: "32 huruf dan angka";
+        enabled: !Account.connecting;
+        accepted => { Account.connect(self.text); }
+    }
+    if Account.connecting || Account.error != "": Message {
+        error: !Account.connecting;
+        text: Account.connecting ? "Selesaikan login di browser. Halaman ini akan berlanjut sendiri." : Account.error;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        if !Account.connecting: TextButton { text: "Hubungkan"; clicked => { Account.connect(input.text); } }
+        if Account.connecting: TextButton { text: "Batal"; clicked => { Account.cancel(); } }
+        TextButton { outline: true; text: "Lewati"; clicked => { Setup.skip-connect(); } }
+    }
+}
+
+component FailedStep inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
+    Title { text: "Pemutar tidak jalan"; }
+    Note { text: Setup.detail; }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        TextButton { text: "Coba lagi"; clicked => { Setup.retry(); } }
+        TextButton { outline: true; text: "Ganti kunci"; clicked => { Setup.change-key(); } }
+        TextButton { outline: true; text: "Buka dashboard Soloist"; clicked => { Shell.open-page("soloist-key"); } }
+    }
+}
+
+component KeyExample inherits Example {
+    address: "developer.spotify.com/dashboard/soloist";
+    Label { text: "Soloist API Key"; font-size: 18px; font-weight: 700; }
+    ExampleField { label: "API key"; value: "spak_xxxxxxxxxxxxxxxxxxxxxxxx"; highlight: true; }
+    Note { font-size: 13px; text: "↑ Yang disalin adalah kode berawalan spak_"; }
+}
+
+component PairExample inherits Example {
+    address: "Spotify di HP";
+    Label { text: "Pilih perangkat"; font-size: 18px; font-weight: 700; }
+    ExampleField { label: "Sedang diputar di"; value: "HP ini"; }
+    ExampleField { label: "Perangkat lain"; value: "Spotify Rust"; highlight: true; }
+    Note { font-size: 13px; text: "↑ Ketuk yang ini"; }
+}
+
+component ConnectExample inherits Example {
+    address: "developer.spotify.com/dashboard";
+    Label { text: "Create app"; font-size: 18px; font-weight: 700; }
+    ExampleField { label: "App name"; value: "Musik Saya"; }
+    ExampleField { label: "App description"; value: "Untuk dipakai sendiri"; }
+    ExampleField { label: "Redirect URIs"; value: Account.redirect-uri; highlight: true; }
+    Note { font-size: 13px; text: "Setelah Save, halaman berikutnya menampilkan:"; }
+    ExampleField { label: "Client ID"; value: "0123456789abcdef0123456789abcdef"; highlight: true; }
+}
+
+// Panduan penyiapan. Tampil sampai Soloist siap, atau saat dibuka dari Pengaturan.
+export component SetupPage inherits Flickable {
+    property <bool> has-example: Setup.step == SetupStep.key || Setup.step == SetupStep.pairing || Setup.step == SetupStep.connect;
+    property <bool> wide: root.width >= 900px && root.has-example;
+    property <length> content: min(root.width - 48px, root.wide ? 980px : 560px);
+    property <length> left: (root.width - root.content) / 2;
+    property <length> guide-width: root.wide ? root.content * 0.54 : root.content;
+    property <length> example-width: root.wide ? root.content * 0.40 : root.content;
+    content-width: self.width;
+    content-height: max(root.height, 88px + guide.preferred-height + (root.wide || !root.has-example ? 0px : example.preferred-height + 24px) + 32px);
+
+    if root.width >= 640px: Stepper {
+        x: root.left;
+        y: 16px;
+        width: root.content;
+        height: 24px;
+        steps: ["Soloist", "Kunci", "Perangkat", "Koleksi"];
+        current: Setup.step == SetupStep.downloading || Setup.step == SetupStep.missing ? 0
+            : Setup.step == SetupStep.key ? 1
+            : Setup.step == SetupStep.connect ? 3 : 2;
+    }
+    guide := VerticalLayout {
+        x: root.left;
+        y: 72px;
+        width: root.guide-width;
         height: self.preferred-height;
-        spacing: 18px;
-
-        Label {
-            font-size: 32px;
-            font-weight: 800;
-            text: Setup.step == SetupStep.missing ? "Pasang Soloist"
-                : Setup.step == SetupStep.key ? "Masukkan kunci Soloist"
-                : Setup.step == SetupStep.pairing ? "Pilih perangkat ini"
-                : Setup.step == SetupStep.failed ? "Pemutar tidak jalan"
-                : "Menyiapkan pemutar...";
+        if Setup.step == SetupStep.downloading || Setup.step == SetupStep.missing: ProgramStep {}
+        if Setup.step == SetupStep.key: KeyStep {}
+        if Setup.step == SetupStep.pairing: PairStep {}
+        if Setup.step == SetupStep.connect: ConnectStep {}
+        if Setup.step == SetupStep.failed: FailedStep {}
+        if Setup.step == SetupStep.starting: VerticalLayout {
+            spacing: 16px;
+            Title { text: "Menyiapkan pemutar..."; }
+            Note { text: "Biasanya hanya beberapa detik."; }
         }
-        Label {
-            font-size: 15px;
-            color: Theme.muted;
-            wrap: word-wrap;
-            overflow: clip;
-            text: Setup.step == SetupStep.missing ? "Soloist adalah pemutar resmi dari Spotify. Unduh versi untuk komputermu, lalu taruh programnya di:\n\n" + Setup.detail
-                : Setup.step == SetupStep.key ? "1. Buka dashboard Soloist dengan akun Spotify Premium.\n2. Buat kunci API, lalu salin.\n3. Tempel di bawah ini.\n\nKunci disimpan di penyimpanan kunci sistem. Jangan bagikan ke orang lain."
-                : Setup.step == SetupStep.pairing ? "1. Buka aplikasi Spotify di HP atau komputer pada jaringan yang sama.\n2. Putar lagu apa saja, lalu ketuk ikon perangkat.\n3. Pilih \"Spotify Rust\".\n\nLangkah ini cukup sekali. Kalau perangkatnya tidak muncul, periksa Wi-Fi, VPN, dan firewall."
-                : Setup.step == SetupStep.failed ? Setup.detail
-                : "Biasanya hanya beberapa detik.";
-        }
-        input := Field {
-            visible: Setup.step == SetupStep.key;
-            height: self.visible ? 48px : 0px;
-            enabled: self.visible;
-            input-type: password;
-            label: "Kunci API Soloist";
-            accepted => { root.submit(); }
-        }
-        HorizontalLayout {
-            spacing: 12px;
-            alignment: start;
-            if Setup.step == SetupStep.key: TextButton { text: "Simpan"; clicked => { root.submit(); } }
-            if Setup.step == SetupStep.key || Setup.step == SetupStep.failed: TextButton { outline: true; text: "Buka dashboard"; clicked => { Shell.open-page("soloist-key"); } }
-            if Setup.step == SetupStep.missing: TextButton { text: "Buka halaman unduhan"; clicked => { Shell.open-page("soloist-download"); } }
-            if Setup.step == SetupStep.missing || Setup.step == SetupStep.failed: TextButton { outline: true; text: "Coba lagi"; clicked => { Setup.retry(); } }
-            if Setup.step == SetupStep.failed: TextButton { outline: true; text: "Ganti kunci"; clicked => { Setup.change-key(); } }
-        }
+    }
+    example := VerticalLayout {
+        x: root.wide ? root.left + root.content - self.width : root.left;
+        y: root.wide ? 80px : 72px + guide.height + 24px;
+        width: root.example-width;
+        height: self.preferred-height;
+        if Setup.step == SetupStep.key: KeyExample {}
+        if Setup.step == SetupStep.pairing: PairExample {}
+        if Setup.step == SetupStep.connect: ConnectExample {}
     }
 }

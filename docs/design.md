@@ -80,7 +80,7 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 
 ## Pembaruan Soloist
 
-Build berlaku 90 hari. Aplikasi memeriksa versi baru dalam 30 hari terakhir dan menggantinya saat musik tidak diputar. Kode keluar 10 berarti kedaluwarsa. Build lama disimpan sebagai cadangan.
+Soloist diunduh otomatis ke folder data aplikasi karena Spotify melarangnya dibagikan bersama aplikasi lain. Build berlaku 90 hari; aplikasi mengambil yang baru saat dibuka jika yang terpasang berumur lebih dari 60 hari atau sudah kedaluwarsa (kode keluar 10). Build lama tetap dipakai kalau pembaruannya gagal.
 
 ## Target keringanan
 

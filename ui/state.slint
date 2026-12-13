@@ -3,10 +3,10 @@
 // Dipakai juga untuk playlist: `artist` berisi keterangannya.
 export struct Track { title: string, artist: string, album: string, duration: string, uri: string, editable: bool, cover: image }
 
-export enum View { home, playlist, profile, search, settings, connect }
+export enum View { home, playlist, profile, search, settings }
 export enum Panel { none, now, queue }
 export enum RepeatMode { off, all, one }
-export enum SetupStep { none, missing, key, starting, pairing, failed }
+export enum SetupStep { none, downloading, missing, key, starting, pairing, connect, failed }
 export enum WindowAction { minimize, maximize, close }
 
 // Gambar dari tema sistem; kosong jika tombolnya digambar sendiri.
@@ -80,6 +80,8 @@ export global Account {
     callback connect(string);
     callback cancel();
     callback disconnect();
+    // Keluar dari akun di Web API dan Soloist
+    callback log-out();
 }
 
 export global Settings {
@@ -91,11 +93,17 @@ export global Settings {
 
 export global Setup {
     in property <SetupStep> step: SetupStep.starting;
-    // Lokasi program atau pesan kegagalan
+    // Pesan kegagalan
     in property <string> detail;
+    in property <string> program-path;
+    // Kemajuan unduhan, dari 0 sampai 1
+    in property <float> progress;
     callback submit-key(string);
     callback retry();
     callback change-key();
+    // Membuka atau melewati langkah Client ID
+    callback open-connect();
+    callback skip-connect();
 }
 
 export global Shell {
@@ -151,7 +159,7 @@ export global Navigation {
 }
 
 // Menu lagu dan dialog di atas semua halaman
-export enum OverlayKind { none, menu, picker, create }
+export enum OverlayKind { none, menu, picker, create, log-out }
 export global Overlay {
     in-out property <OverlayKind> kind;
     in-out property <Track> track;

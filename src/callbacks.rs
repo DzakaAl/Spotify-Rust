@@ -63,6 +63,7 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
 
     let account = window.global::<ui::Account>();
     account.on_cancel(call(|app| app.ask_web(web::Request::CancelLogin)));
+    account.on_log_out(call(App::log_out));
     account.on_disconnect(call(|app| app.ask_web(web::Request::Logout)));
     account.on_connect({
         let app = app.clone();
@@ -72,9 +73,11 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
     let setup = window.global::<ui::Setup>();
     setup.on_retry(call(|app| app.request(Request::Retry)));
     setup.on_change_key(call(|app| app.request(Request::ForgetKey)));
+    setup.on_open_connect(call(App::open_connect));
+    setup.on_skip_connect(call(App::skip_connect));
     setup.on_submit_key({
         let app = app.clone();
-        move |key| app.request(Request::Key(key.trim().to_owned()))
+        move |key| submit_key(&app, key.trim())
     });
 
     window.global::<ui::Shell>().on_open_page({
@@ -87,6 +90,18 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
     });
 }
 
+fn submit_key(app: &App, key: &str) {
+    let Some(window) = app.window.upgrade() else { return };
+    let detail = if web::valid_client_id(key) {
+        "Itu Client ID, bukan kunci Soloist. Client ID diminta di langkah terakhir."
+    } else if key.contains(char::is_whitespace) || key.len() < 16 {
+        "Kuncinya belum lengkap. Salin seluruh kode yang berawalan spak_."
+    } else {
+        return app.request(Request::Key(key.to_owned()));
+    };
+    window.global::<ui::Setup>().set_detail(detail.into());
+}
+
 fn login(app: &App, id: &str) {
     let Some(window) = app.window.upgrade() else { return };
     let account = window.global::<ui::Account>();
@@ -95,7 +110,12 @@ fn login(app: &App, id: &str) {
         account.set_connecting(true);
         app.ask_web(web::Request::Login(id.to_owned()));
     } else {
-        account.set_error("Client ID terdiri dari 32 huruf dan angka".into());
+        let text = if id.starts_with("spak_") {
+            "Itu kunci Soloist, bukan Client ID. Client ID ada di halaman aplikasi yang kamu buat."
+        } else {
+            "Client ID terdiri dari 32 huruf dan angka"
+        };
+        account.set_error(text.into());
     }
 }
 

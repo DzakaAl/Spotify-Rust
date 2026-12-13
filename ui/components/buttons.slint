@@ -80,6 +80,8 @@ export component TextButton inherits Rectangle {
 
 export component MenuRow inherits Rectangle {
     in property <string> text;
+    // Membuka browser
+    in property <bool> external;
     callback clicked <=> touch.clicked;
     height: 40px;
     border-radius: 2px;
@@ -88,5 +90,6 @@ export component MenuRow inherits Rectangle {
     accessible-label: root.text;
     accessible-action-default => { touch.clicked(); }
     touch := TouchArea { mouse-cursor: pointer; }
-    Label { x: 12px; text: root.text; }
+    Label { x: 12px; width: parent.width - 48px; text: root.text; }
+    if root.external: Image { x: parent.width - 28px; source: @image-url("../icons/external.svg"); width: 16px; height: 16px; colorize: Theme.muted; }
 }

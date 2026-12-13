@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Account, Library, Navigation, Overlay, Setup, SetupStep, Shell, View, WindowAction } from "../state.slint";
+import { Account, Library, Navigation, Overlay, OverlayKind, Setup, SetupStep, Shell, View, WindowAction } from "../state.slint";
 import { Label, Avatar } from "../components/basics.slint";
 import { IconButton, MenuRow } from "../components/buttons.slint";
 import { WindowControls } from "../components/window-controls.slint";
@@ -122,16 +122,17 @@ export component TitleBar inherits Rectangle {
         x: root.width - root.right-edge - self.width;
         y: 60px;
         width: 220px;
-        height: Library.ready ? 168px : 88px;
+        height: Library.ready ? 169px : 129px;
         Rectangle {
             border-radius: 4px;
             background: Theme.popup;
             VerticalLayout {
                 padding: 4px;
-                MenuRow { text: "Akun Spotify"; clicked => { Shell.open-page("account"); } }
-                if Library.ready: MenuRow { text: "Buat playlist"; clicked => { Overlay.create-empty(); } }
                 if Library.ready: MenuRow { text: "Profil"; clicked => { Navigation.open-profile(); } }
+                MenuRow { text: "Akun Spotify"; external: true; clicked => { Shell.open-page("account"); } }
                 MenuRow { text: "Pengaturan"; clicked => { Navigation.open(View.settings); } }
+                Rectangle { height: 1px; background: #333333; }
+                MenuRow { text: "Logout"; clicked => { Overlay.kind = OverlayKind.log-out; } }
             }
         }
     }

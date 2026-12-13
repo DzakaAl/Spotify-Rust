@@ -56,7 +56,19 @@ fn open_view(app: &App, view: &str) {
             app.on_selection();
         }
         "cari" => drop(app.search("contoh")),
-        "hubungkan" => navigation.set_view(ui::View::Connect),
+        "hubungkan" => app.open_connect(),
+        "unduh" => {
+            let setup = window.global::<ui::Setup>();
+            setup.set_progress(0.4);
+            setup.set_step(ui::SetupStep::Downloading);
+        }
+        "gagal-unduh" => {
+            let setup = window.global::<ui::Setup>();
+            setup.set_detail("unduhan terputus".into());
+            setup.set_program_path("/contoh/bin/soloist".into());
+            setup.set_step(ui::SetupStep::Missing);
+        }
+        "keluar" => window.global::<ui::Overlay>().set_kind(ui::OverlayKind::LogOut),
         "pengaturan" => navigation.set_view(ui::View::Settings),
         "antrean" => navigation.invoke_toggle(ui::Panel::Queue),
         "menu" | "pilih" | "buat" => {
