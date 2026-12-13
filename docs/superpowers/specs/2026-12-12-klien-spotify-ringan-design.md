@@ -17,6 +17,7 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 
 - librespot atau API privat Spotify.
 - Unduhan lagu atau cara melewati Premium.
+- Podcast.
 - Server dan telemetri.
 - Mac Intel dan Windows ARM native (tidak ada build Soloist).
 
@@ -48,6 +49,19 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 3. Aplikasi mengunduh Soloist langsung dari Spotify; tidak dibundel karena redistribusi dilarang.
 4. Pilih perangkat ini sekali dari aplikasi Spotify di jaringan yang sama.
 
+## Tampilan
+
+- Susunannya mengikuti Spotify supaya akrab: koleksi di kiri, isi playlist di tengah, antrean di kanan, pemutar di bawah, pencarian di atas.
+- Logo resmi Spotify tampil utuh di bilah atas sebagai sumber konten. Panduan Spotify melarangnya dipakai sebagai ikon atau nama aplikasi ini.
+- Sampul asli dari CDN Spotify, tidak dipotong atau ditutupi, dan disimpan di RAM dengan batas 4 MB.
+- Latar hitam dan panel abu-abu gelap seperti Spotify, dengan sudut lebih membulat dan pemutar mengambang.
+- Halaman: beranda, playlist, profil (nama dan foto dari Web API), dan pengaturan (akun, tampilan, keluaran audio, volume awal, batas cache, tray, buka otomatis, tombol media).
+- Profil hanya ditampilkan; tanpa fitur edit karena Web API hanya bisa membacanya.
+- Panel kanan: sedang diputar dan antrean. Koleksi dan panel kanan bisa diciutkan.
+- Fitur yang tidak didukung API tidak ditampilkan. Soloist tidak punya opsi untuk kualitas audio, crossfade, equalizer, normalisasi, maupun sakelar autoplay.
+- Tanpa lirik: Soloist tidak menyediakannya, dan [kebijakan developer Spotify](https://developer.spotify.com/policy) (berlaku 7 Januari 2027) melarang integrasi dengan lirik dari layanan lain.
+- Batas Web API: pencarian maksimal 10 hasil per permintaan; simpan lagu lewat `/me/library`. Aturan membaca isi playlist milik orang lain perlu dicek saat dibangun.
+
 ## Keamanan
 
 - PKCE tanpa Client Secret; callback hanya `127.0.0.1`, dengan `state` dan batas waktu.
@@ -66,7 +80,7 @@ Build berlaku 90 hari. Aplikasi memeriksa versi baru dalam 30 hari terakhir dan 
 Total RAM saat memutar di Linux < 100 MB: UI maksimal 40 MB, Soloist sekitar 60 MB (dipantau, di luar kendali aplikasi). CPU UI < 1% satu core saat diam dan < 3% saat memutar. Target macOS dan Windows ditentukan setelah diukur.
 
 - Slint memakai renderer software, dengan animasi sederhana.
-- Sampul dimuat dalam ukuran kecil; hanya yang terlihat disimpan di RAM, sisanya di disk.
+- Sampul dimuat dalam ukuran kecil; hanya yang terakhir dipakai disimpan di RAM. Tidak disimpan di disk karena ketentuan Spotify membatasi penyimpanan konten.
 - Daftar dimuat per halaman.
 - Jendela dilepas saat ditutup ke tray.
 
