@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Account, Library, ListStatus, Player, Shell } from "../state.slint";
+import { Account, Library, ListStatus, Overlay, OverlayKind, Player, Shell } from "../state.slint";
 import { Label, Cover, Avatar } from "../components/basics.slint";
 import { PlayButton, TextButton } from "../components/buttons.slint";
 import { CardSection, TrackRow } from "../components/tracks.slint";
@@ -44,8 +44,15 @@ export component ProfilePage inherits Flickable {
         header := PersonHeader {
             label: @tr("Profil");
             name: Account.name;
-            detail: @tr("{} playlist", Library.playlist-cards.length);
+            detail: @tr("{} playlist", Library.profile-cards.length);
             Avatar { x: 24px; y: 32px; width: header.art; initial: Account.initial; photo: Account.photo-large; }
+        }
+        HorizontalLayout {
+            padding-left: 24px;
+            spacing: 12px;
+            alignment: start;
+            TextButton { outline: true; text: @tr("Edit profil"); clicked => { Shell.open-page("profile"); } }
+            TextButton { outline: true; text: @tr("Atur playlist di profil"); clicked => { Overlay.kind = OverlayKind.profile-playlists; } }
         }
         CardSection { title: @tr("Artis teratas bulan ini"); items: Library.artists; }
         Rectangle {
@@ -67,7 +74,7 @@ export component ProfilePage inherits Flickable {
                 }
             }
         }
-        CardSection { title: @tr("Playlist"); items: Library.playlist-cards; rows: 2; }
+        CardSection { title: @tr("Playlist"); items: Library.profile-cards; rows: 0; }
     }
 }
 

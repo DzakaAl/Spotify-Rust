@@ -2,9 +2,12 @@
 //!
 //! - `UJI_UKURAN=800x600`: ukuran jendela.
 //! - `UJI_TAMPILAN=playlist`: halaman yang dibuka setelah 2,5 detik.
+//! - `UJI_KURSOR=200,250`: menggoyang kursor di titik itu, lalu melaporkan apakah tampilannya berkedip.
 //! - `UJI_GAMBAR=berkas.ppm`: menyimpan gambar jendela setelah `UJI_TUNGGU` detik (4).
-use crate::{app::App, browse::Place, i18n, secrets, ui};
-use slint::{ComponentHandle, LogicalSize, Model, Timer, TimerMode};
+use crate::{app::App, browse::Place, i18n, player::Song, secrets, stats, ui};
+use slint::{
+    ComponentHandle, LogicalPosition, LogicalSize, Model, Timer, TimerMode, platform::WindowEvent,
+};
 use std::{env, fs, rc::Rc, time::Duration};
 
 /// Timer yang dikembalikan harus disimpan selama jendela terbuka.
@@ -31,6 +34,16 @@ pub fn start(window: &ui::App, app: &Rc<App>) -> [Timer; 2] {
         let wait = env::var("UJI_TUNGGU").ok().and_then(|text| text.parse().ok()).unwrap_or(4);
         let weak = window.as_weak();
         timers[1].start(TimerMode::SingleShot, Duration::from_secs(wait), move || {
+            if let (Some(window), Some((x, y))) = (weak.upgrade(), cursor()) {
+                match flickers(&window, x, y) {
+                    Ok(true) => eprintln!("Kursor di {x},{y}: berkedip"),
+                    Ok(false) => eprintln!("Kursor di {x},{y}: stabil"),
+                    Err(error) => eprintln!("Kursor gagal diuji: {error}"),
+                }
+            }
+            if let Some(window) = weak.upgrade() {
+                eprintln!("Jendela terlihat: {}", window.window().is_visible());
+            }
             if let Err(error) =
                 weak.upgrade().ok_or("jendela tertutup".into()).and_then(|w| save(&w, &path))
             {
@@ -44,6 +57,25 @@ pub fn start(window: &ui::App, app: &Rc<App>) -> [Timer; 2] {
 fn parse_size(text: &str) -> Option<(f32, f32)> {
     let (width, height) = text.split_once('x')?;
     Some((width.parse().ok()?, height.parse().ok()?))
+}
+
+fn cursor() -> Option<(f32, f32)> {
+    let text = env::var("UJI_KURSOR").ok()?;
+    let (x, y) = text.split_once(',')?;
+    Some((x.parse().ok()?, y.parse().ok()?))
+}
+
+/// Gerakan sekecil satu piksel tidak boleh mengubah tampilan.
+fn flickers(window: &ui::App, x: f32, y: f32) -> Result<bool, slint::PlatformError> {
+    let mut shots = Vec::new();
+    for step in 0..6 {
+        let position = LogicalPosition::new(x + (step % 2) as f32, y);
+        window.window().dispatch_event(WindowEvent::PointerMoved { position });
+        slint::platform::update_timers_and_animations();
+        shots.push(window.window().take_snapshot()?);
+    }
+    // Gerakan pertama memang memunculkan sorotan.
+    Ok(shots[1..].windows(2).any(|pair| pair[0].as_bytes() != pair[1].as_bytes()))
 }
 
 fn open_view(app: &App, view: &str) {
@@ -71,6 +103,10 @@ fn open_view(app: &App, view: &str) {
         "album" => app.open_item("spotify:album:0000000000000000000003", "Album 3"),
         "artis" => app.open_item("spotify:artist:0000000000000000000003", "Artis 3"),
         "profil" => app.open(Place::Profile),
+        "profil-playlist" => {
+            app.open(Place::Profile);
+            overlay.set_kind(ui::OverlayKind::ProfilePlaylists);
+        }
         "cari" => drop(app.search("contoh")),
         "cari-lagu" => {
             app.search("contoh");
@@ -84,6 +120,49 @@ fn open_view(app: &App, view: &str) {
                 "buat" => ui::OverlayKind::Create,
                 "edit" => ui::OverlayKind::Edit,
                 _ => ui::OverlayKind::Delete,
+            });
+        }
+        "tutup" => window.window().dispatch_event(WindowEvent::CloseRequested),
+        "mini" => app.set_mini(true),
+        "penuh-lagi" => {
+            app.set_mini(true);
+            let app = app.window.clone();
+            Timer::single_shot(Duration::from_millis(700), move || {
+                if let Some(window) = app.upgrade() {
+                    window.global::<ui::Shell>().invoke_set_mini(false);
+                }
+            });
+        }
+        "statistik" => {
+            fake_history();
+            app.open(Place::Stats);
+        }
+        "statistik-kosong" => app.open(Place::Stats),
+        "timer" => {
+            app.set_sleep(30);
+            overlay.invoke_open_at(ui::OverlayKind::SleepMenu, 900.0, 10_000.0);
+        }
+        "timer-lagu" => {
+            app.act(|player| player.seek(0.95));
+            app.set_sleep(-1);
+        }
+        "warna" => {
+            let theme = window.global::<ui::Theme>();
+            theme.set_cover(slint::Color::from_rgb_u8(240, 140, 110));
+            theme.set_has_cover(true);
+            window.global::<ui::Player>().set_tint(slint::Color::from_rgb_u8(110, 45, 35));
+        }
+        "perangkat" => {
+            app.find_devices();
+            overlay.invoke_open_at(ui::OverlayKind::DeviceMenu, 900.0, 0.0);
+        }
+        "perangkat-lain" => {
+            app.find_devices();
+            let app = app.window.clone();
+            Timer::single_shot(Duration::from_millis(500), move || {
+                if let Some(window) = app.upgrade() {
+                    window.global::<ui::Player>().invoke_transfer("hp".into());
+                }
             });
         }
         "hubungkan" => app.open_connect(),
@@ -102,6 +181,24 @@ fn open_view(app: &App, view: &str) {
         "antrean" => window.global::<ui::Navigation>().invoke_toggle(ui::Panel::Queue),
         "panel" => window.global::<ui::Navigation>().set_overlay(true),
         _ => {}
+    }
+}
+
+fn fake_history() {
+    let now = crate::app::now_ms() / 1000;
+    for i in 0..160u64 {
+        let n = i * i % 23;
+        let song = Song {
+            uri: format!("spotify:track:{n:022}"),
+            title: format!("Lagu nomor {n}"),
+            artist: format!("Artis {}", n % 9),
+            artist_uri: format!("spotify:artist:{:022}", n % 9),
+            ..Song::default()
+        };
+        let at = now - (i % 6) * 86_400 - (i * i % 11) * 3600;
+        if let Err(error) = stats::append(&stats::Play { at, ms: 180_000 + n * 4000, song }) {
+            eprintln!("Riwayat tiruan gagal dibuat: {error}");
+        }
     }
 }
 

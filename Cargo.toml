@@ -8,10 +8,12 @@ repository = "https://github.com/DzakaAl/Spotify-Rust"
 publish = false
 
 [dependencies]
-slint = { version = "~1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "unstable-winit-030"] }
+slint = { version = "~1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "system-tray", "unstable-winit-030"] }
 # Memuat fontconfig saat program berjalan, jadi tidak butuh pkg-config.
 fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
 base64 = "0.23"
+# Sudah dipakai Slint; di sini untuk jam dan hari setempat di statistik.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 ctrlc = { version = "3.5.4", features = ["termination"] }
 dirs = "7"
 getrandom = "0.4"
@@ -31,6 +33,10 @@ tar = "0.4"
 
 [target.'cfg(windows)'.dependencies]
 zip = { version = "8", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Sudah dipakai Slint; di sini untuk memeriksa apakah desktop punya tempat ikon tray.
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Library, Navigation, Player, Setup } from "../state.slint";
+import { Account, Library, Navigation, Player, Setup } from "../state.slint";
 import { Label } from "../components/basics.slint";
 import { TextButton } from "../components/buttons.slint";
 import { CardSection, Tile } from "../components/tracks.slint";
@@ -11,7 +11,7 @@ export component HomePage inherits Flickable {
     property <int> tile-count: min(8, Library.playlists.length);
     property <length> top-height: Library.ready ? ceil(root.tile-count / root.tile-columns) * 56px : 88px;
     content-width: self.width;
-    content-height: 92px + root.top-height + cards.height + lists.height + 24px;
+    content-height: lists.y + lists.height + 24px;
 
     Rectangle {
         y: 0;
@@ -60,6 +60,20 @@ export component HomePage inherits Flickable {
         }
     }
 
-    cards := CardSection { x: 0; y: 92px + root.top-height; width: root.width; title: @tr("Dari antreanmu"); items: Player.cards; }
+    recent := CardSection { x: 0; y: 92px + root.top-height; width: root.width; title: @tr("Baru diputar"); items: Library.recent; }
+    property <length> recent-end: recent.y + (Library.recent-locked ? 72px : recent.height);
+    if Library.recent-locked: HorizontalLayout {
+        x: 24px;
+        y: recent.y;
+        width: root.inner;
+        height: 48px;
+        spacing: 16px;
+        Label { horizontal-stretch: 1; text: @tr("Hubungkan ulang untuk melihat lagu yang baru diputar"); color: Theme.muted; }
+        VerticalLayout {
+            alignment: center;
+            TextButton { outline: true; text: @tr("Hubungkan ulang"); clicked => { Account.reconnect(); } }
+        }
+    }
+    cards := CardSection { x: 0; y: root.recent-end; width: root.width; title: @tr("Dari antreanmu"); items: Player.cards; }
     lists := CardSection { x: 0; y: cards.y + cards.height; width: root.width; title: @tr("Playlist kamu"); items: Library.playlist-cards; }
 }

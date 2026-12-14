@@ -138,17 +138,20 @@ export component TitleBar inherits Rectangle {
         x: root.width - root.right-edge - self.width;
         y: 60px;
         width: 220px;
-        height: Library.ready ? 169px : 129px;
+        height: 209px + (Library.ready ? 40px : 0px) + (Shell.tray ? 40px : 0px);
         Rectangle {
             border-radius: 4px;
             background: Theme.popup;
             VerticalLayout {
                 padding: 4px;
                 if Library.ready: MenuRow { text: @tr("Profil"); clicked => { Navigation.go-profile(); } }
+                MenuRow { text: @tr("Statistik"); clicked => { Navigation.go-stats(); } }
+                MenuRow { text: @tr("Timer tidur"); clicked => { Overlay.open-at(OverlayKind.sleep-menu, root.width, 60px); } }
                 MenuRow { text: @tr("Akun Spotify"); external: true; clicked => { Shell.open-page("account"); } }
                 MenuRow { text: @tr("Pengaturan"); clicked => { Navigation.go-settings(); } }
                 Rectangle { height: 1px; background: #333333; }
                 MenuRow { text: @tr("Logout"); clicked => { Overlay.kind = OverlayKind.log-out; } }
+                if Shell.tray: MenuRow { text: @tr("Keluar dari aplikasi"); clicked => { Shell.quit(); } }
             }
         }
     }

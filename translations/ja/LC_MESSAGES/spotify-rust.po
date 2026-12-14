@@ -677,3 +677,156 @@ msgstr "{}から削除しました"
 
 msgid "Izin mengubah playlist belum ada. Putuskan lalu hubungkan lagi di Pengaturan."
 msgstr "プレイリストを編集する許可がまだありません。「設定」で切断してから接続し直してください。"
+
+msgid "Edit profil"
+msgstr "プロフィールを編集"
+
+msgid "Atur playlist di profil"
+msgstr "表示するプレイリストを選択"
+
+msgid "Playlist di profil"
+msgstr "プロフィールのプレイリスト"
+
+msgid "Playlist yang aktif bisa dilihat semua orang di profilmu."
+msgstr "オンにしたプレイリストは誰でも見られます。"
+
+msgid "Selesai"
+msgstr "完了"
+
+msgid "Perangkat itu menolak perintah ini"
+msgstr "そのデバイスはこの操作を拒否しました"
+
+msgid "Perangkat itu sudah tidak aktif"
+msgstr "そのデバイスはもうアクティブではありません"
+
+msgid "Buka Spotify"
+msgstr "Spotifyを開く"
+
+msgid "Mini player"
+msgstr "ミニプレーヤー"
+
+msgid "Keluar dari aplikasi"
+msgstr "終了"
+
+msgid "Kembali ke jendela penuh"
+msgstr "通常のウィンドウに戻る"
+
+msgid "Diputar di {}"
+msgstr "{}で再生中"
+
+msgid "Putar di"
+msgstr "再生するデバイス"
+
+msgid "{} (komputer ini)"
+msgstr "{}（このコンピューター）"
+
+msgid "Perangkat tidak muncul? Buka Spotify di sana dulu."
+msgstr "表示されない場合は、先にそのデバイスでSpotifyを開いてください。"
+
+msgid "Baru diputar"
+msgstr "最近再生した曲"
+
+msgid "Hubungkan ulang untuk melihat lagu yang baru diputar"
+msgstr "最近再生した曲を表示するには再接続してください"
+
+msgid "Hubungkan ulang"
+msgstr "再接続"
+
+msgid "Tetap jalan saat ditutup"
+msgstr "閉じても実行し続ける"
+
+msgid "Musik terus diputar, dan aplikasi ada di ikon tray"
+msgstr "音楽は続き、アプリはトレイに残ります"
+
+msgid "Musik dijeda oleh timer tidur"
+msgstr "スリープタイマーで一時停止しました"
+
+msgid "Akhir lagu ini"
+msgstr "この曲の終わり"
+
+msgid "Statistik gagal dihapus: {}"
+msgstr "統計を削除できませんでした: {}"
+
+msgid "Timer tidur"
+msgstr "スリープタイマー"
+
+msgid "Berhenti: {}"
+msgstr "停止: {}"
+
+msgid "{} menit"
+msgstr "{}分"
+
+msgid "Matikan timer"
+msgstr "タイマーをオフ"
+
+msgid "Hapus statistik?"
+msgstr "統計を削除しますか？"
+
+msgid "Semua catatan mendengarkan di komputer ini dihapus dan tidak bisa dikembalikan."
+msgstr "このコンピューターの再生記録がすべて削除され、元に戻せません。"
+
+msgid "Statistik"
+msgstr "統計"
+
+msgid "Rentang waktu"
+msgstr "期間"
+
+msgid "7 hari"
+msgstr "7日間"
+
+msgid "30 hari"
+msgstr "30日間"
+
+msgid "Jam mendengarkan"
+msgstr "時間帯別の再生"
+
+msgid "Pukul {}:00 • {}"
+msgstr "{}時 • {}"
+
+msgid "{} kali"
+msgstr "{}回"
+
+msgid "Belum ada catatan"
+msgstr "まだ記録がありません"
+
+msgid "Lagu yang kamu dengar mulai sekarang akan muncul di sini."
+msgstr "これから聴いた曲がここに表示されます。"
+
+msgid "Nyalakan pencatatan di bawah untuk memulai."
+msgstr "下の記録をオンにすると始まります。"
+
+msgid "Waktu mendengarkan"
+msgstr "再生時間"
+
+msgid "Lagu berbeda"
+msgstr "曲数"
+
+msgid "Artis berbeda"
+msgstr "アーティスト数"
+
+msgid "Hari berturut-turut"
+msgstr "連続日数"
+
+msgid "Lagu teratas"
+msgstr "トップ曲"
+
+msgid "Artis teratas"
+msgstr "トップアーティスト"
+
+msgid "Catat yang kudengar"
+msgstr "再生した曲を記録"
+
+msgid "Hanya disimpan di komputer ini"
+msgstr "このコンピューターにのみ保存"
+
+msgid "Hapus catatan"
+msgstr "記録を削除"
+
+msgid "Warna mengikuti sampul"
+msgstr "ジャケットの色に合わせる"
+
+msgid "Warna aksen berubah sesuai lagu yang diputar"
+msgstr "再生中の曲に合わせて色が変わります"
+
+msgid "Dipakai selama sampul belum ada"
+msgstr "ジャケットがない間に使われます"

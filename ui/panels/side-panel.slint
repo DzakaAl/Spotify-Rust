@@ -70,6 +70,12 @@ export component SidePanel inherits Rectangle {
     border-radius: Theme.radius;
     background: Theme.panel;
     clip: true;
+    // Panelnya ikut bernuansa sampul
+    if Theme.follow-cover && Player.has-song: Rectangle {
+        y: 0;
+        height: min(360px, root.height);
+        background: @linear-gradient(180deg, Player.tint.mix(Theme.panel, 60%) 0%, Theme.panel 100%);
+    }
     VerticalLayout {
         padding: 8px;
         HorizontalLayout {

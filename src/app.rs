@@ -1,12 +1,18 @@
 //! Penghubung antara UI, Soloist, dan Web API.
 use crate::{
-    browse::Browse,
+    browse::{Browse, Place},
     covers::{self, Key},
     i18n::{tr, tr_with},
     player::{Player, Repeat, Song},
+    remote::Remote,
+    sleep::Sleep,
     soloist::{self, Event, Request},
-    songs::{LARGE, MEDIUM, SMALL, Songs, clock, cover, cover_key, liked_songs, tint, track},
+    songs::{
+        LARGE, MEDIUM, SMALL, Songs, accent, clock, cover, cover_key, liked_songs, tint, track,
+    },
+    stats::Listener,
     ui, web,
+    window::Full,
 };
 use serde_json::Value;
 use slint::{ComponentHandle, Image, Timer, TimerMode};
@@ -22,7 +28,7 @@ const CARDS: usize = 8;
 const PHOTO: u32 = 32;
 const PHOTO_LARGE: u32 = 176;
 
-fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
 }
 
@@ -42,16 +48,34 @@ pub struct App {
     /// Pengguna memilih tidak menghubungkan koleksi.
     pub skip_connect: Cell<bool>,
     pub photo: RefCell<String>,
+    /// ID akun, untuk membuka profilnya di situs Spotify.
+    pub user: RefCell<String>,
     /// Lagu yang disukai di baris pertama, lalu semua playlist.
     pub library: Rc<Songs>,
     pub own_playlists: Rc<Songs>,
     /// Playlist yang sama dengan sampul besar, untuk halaman profil.
     pub library_cards: Rc<Songs>,
+    /// Playlist buatan pengguna, dan yang ia tampilkan di profil.
+    pub profile_choices: Rc<Songs>,
+    pub profile_cards: Rc<Songs>,
     pub tracks: Rc<Songs>,
     /// Hasil pencarian, artis teratas di profil, dan album di halaman artis.
     pub artists: Rc<Songs>,
     pub albums: Rc<Songs>,
     pub found_playlists: Rc<Songs>,
+    /// Lagu yang baru diputar, untuk beranda.
+    pub recent: Rc<Songs>,
+    pub devices: RefCell<Vec<web::Device>>,
+    /// Musik sedang diputar di perangkat lain.
+    pub remote: RefCell<Option<Remote>>,
+    pub sleep: RefCell<Option<Sleep>>,
+    /// Volume yang dipasang lagi setelah timer tidur menjeda musik.
+    pub volume_after_pause: Cell<Option<u64>>,
+    pub listener: RefCell<Listener>,
+    pub top_songs: Rc<Songs>,
+    pub top_artists: Rc<Songs>,
+    pub tray: RefCell<Option<ui::Tray>>,
+    pub full: Cell<Option<Full>>,
     pub browse: RefCell<Browse>,
 }
 
@@ -83,13 +107,26 @@ impl App {
             login: Cell::default(),
             skip_connect: Cell::default(),
             photo: RefCell::default(),
+            user: RefCell::default(),
             library: Songs::new(SMALL, false),
             own_playlists: Songs::new(SMALL, false),
+            profile_choices: Songs::new(SMALL, false),
+            profile_cards: Songs::new(MEDIUM, false),
             tracks: Songs::new(SMALL, true),
             library_cards: Songs::new(MEDIUM, false),
             artists: Songs::new(MEDIUM, false),
             albums: Songs::new(MEDIUM, false),
             found_playlists: Songs::new(MEDIUM, false),
+            recent: Songs::new(MEDIUM, false),
+            devices: RefCell::default(),
+            remote: RefCell::default(),
+            sleep: RefCell::default(),
+            volume_after_pause: Cell::default(),
+            listener: RefCell::default(),
+            top_songs: Songs::new(SMALL, false),
+            top_artists: Songs::new(SMALL, false),
+            tray: RefCell::default(),
+            full: Cell::default(),
             browse: RefCell::default(),
         });
         let player = window.global::<ui::Player>();
@@ -100,9 +137,15 @@ impl App {
         library.set_own_playlists(app.own_playlists.clone().into());
         library.set_tracks(app.tracks.clone().into());
         library.set_playlist_cards(app.library_cards.clone().into());
+        library.set_profile_choices(app.profile_choices.clone().into());
+        library.set_profile_cards(app.profile_cards.clone().into());
         library.set_artists(app.artists.clone().into());
         library.set_albums(app.albums.clone().into());
+        library.set_recent(app.recent.clone().into());
         library.set_found_playlists(app.found_playlists.clone().into());
+        let stats = window.global::<ui::Stats>();
+        stats.set_top_songs(app.top_songs.clone().into());
+        stats.set_top_artists(app.top_artists.clone().into());
         APP.set(Some(app.clone()));
         app
     }
@@ -125,7 +168,26 @@ impl App {
                 account.set_initial("".into());
                 self.photo.borrow_mut().clear();
                 self.show_photo(&window);
+                self.leave_remote();
+                self.show_devices(Vec::new());
                 self.clear_pages(&window);
+            }
+            web::Event::LoginCancelled => {
+                window.global::<ui::Account>().set_connecting(false);
+                window.global::<ui::Setup>().set_step(ui::SetupStep::None);
+            }
+            web::Event::Recent(songs) => {
+                window.global::<ui::Library>().set_recent_locked(songs.is_none());
+                self.recent.set(&songs.unwrap_or_default());
+            }
+            web::Event::Devices(devices) => self.show_devices(devices),
+            web::Event::Transferred(device) => self.transferred(&device),
+            web::Event::Playback(playback) => self.on_playback(playback.map(|boxed| *boxed)),
+            web::Event::Queue(queue) => {
+                if self.is_remote() {
+                    self.player.borrow_mut().queue = queue;
+                    self.render();
+                }
             }
             web::Event::OpenBrowser(url) => {
                 if let Err(error) = open::that_detached(url) {
@@ -145,11 +207,7 @@ impl App {
                 self.login.set(Some(true));
                 window.global::<ui::Account>().set_connecting(false);
                 window.global::<ui::Account>().set_error("".into());
-                let initial = profile.name.chars().next().unwrap_or('?').to_uppercase();
-                window.global::<ui::Account>().set_initial(initial.to_string().into());
-                window.global::<ui::Account>().set_name(profile.name.into());
-                *self.photo.borrow_mut() = profile.image;
-                self.show_photo(&window);
+                self.show_profile(&window, profile);
                 self.library.set(&[liked_songs()]);
                 window.global::<ui::Library>().set_ready(true);
                 let setup = window.global::<ui::Setup>();
@@ -157,7 +215,9 @@ impl App {
                     setup.set_step(ui::SetupStep::None);
                 }
                 self.check_liked();
+                self.ask_web(web::Request::Recent);
             }
+            web::Event::Profile(profile) => self.show_profile(&window, profile),
             web::Event::Liked(uri, liked) => {
                 if self.shown.borrow().as_ref().is_some_and(|song| song.uri == uri) {
                     window.global::<ui::Player>().set_liked(liked);
@@ -208,6 +268,16 @@ impl App {
         }
     }
 
+    /// Meminta izin baru dengan Client ID yang sudah tersimpan.
+    pub fn reconnect(&self) {
+        if let Some(window) = self.window.upgrade() {
+            window.global::<ui::Account>().set_error("".into());
+            window.global::<ui::Account>().set_connecting(true);
+        }
+        self.open_connect();
+        self.ask_web(web::Request::Reconnect);
+    }
+
     pub fn skip_connect(&self) {
         self.skip_connect.set(true);
         self.ask_web(web::Request::CancelLogin);
@@ -230,6 +300,16 @@ impl App {
         self.render();
     }
 
+    fn show_profile(&self, window: &ui::App, profile: web::Profile) {
+        let account = window.global::<ui::Account>();
+        let initial = profile.name.chars().next().unwrap_or('?').to_uppercase();
+        account.set_initial(initial.to_string().into());
+        account.set_name(profile.name.into());
+        *self.user.borrow_mut() = profile.id;
+        *self.photo.borrow_mut() = profile.image;
+        self.show_photo(window);
+    }
+
     fn show_photo(&self, window: &ui::App) {
         let photo = |size| {
             let key = Key { url: self.photo.borrow().clone(), size, circle: true };
@@ -249,6 +329,14 @@ impl App {
     pub fn act(&self, action: impl FnOnce(&mut Player) -> Vec<Value>) {
         let commands = action(&mut self.player.borrow_mut());
         commands.into_iter().for_each(|command| self.request(Request::Send(command)));
+    }
+
+    pub fn next(&self) {
+        self.control(Player::next, |_| web::Control::Next);
+    }
+
+    pub fn previous(&self) {
+        self.control(Player::previous, |_| web::Control::Previous);
     }
 
     pub fn notify(&self, text: &str) {
@@ -273,6 +361,9 @@ impl App {
                 if message["type"] == "error" {
                     let text = message["message"].as_str().unwrap_or("?");
                     self.notify(&tr_with("Spotify menolak perintah: {}", text));
+                }
+                if self.skips_message(&message) {
+                    return;
                 }
                 self.act(|player| player.handle(&message, now_ms()));
                 if std::mem::take(&mut self.player.borrow_mut().rejected) {
@@ -302,6 +393,10 @@ impl App {
             Event::Failed(text) => (ui::SetupStep::Failed, text),
             Event::Ready => return self.finish_setup(&window),
         };
+        // Penyiapan butuh jendela penuh.
+        if step != ui::SetupStep::Starting {
+            self.set_mini(false);
+        }
         window.global::<ui::Setup>().set_step(step);
         window.global::<ui::Setup>().set_detail(detail.into());
     }
@@ -330,8 +425,12 @@ impl App {
         if *self.shown.borrow() != player.song {
             self.show_song(&window, player.song.as_ref());
             self.check_liked();
+            if self.connected.get() && self.browse.borrow().place == Place::Home {
+                self.ask_web(web::Request::Recent);
+            }
         }
         drop(player);
+        self.update_tray();
         self.tick();
     }
 
@@ -342,6 +441,11 @@ impl App {
         window.global::<ui::Player>().set_current(track(&song, SMALL));
         window.global::<ui::Player>().set_cover(cover(&song, LARGE));
         window.global::<ui::Player>().set_tint(tint(&song, LARGE));
+        // Selama sampulnya belum ada, warna lagu sebelumnya tetap dipakai.
+        if let Some(color) = accent(&song, LARGE) {
+            window.global::<ui::Theme>().set_cover(color);
+            window.global::<ui::Theme>().set_has_cover(true);
+        }
     }
 
     pub fn cover_loaded(&self, key: &Key) {
@@ -351,10 +455,15 @@ impl App {
             &self.library,
             &self.library_cards,
             &self.own_playlists,
+            &self.profile_choices,
+            &self.profile_cards,
             &self.tracks,
             &self.artists,
             &self.albums,
             &self.found_playlists,
+            &self.recent,
+            &self.top_songs,
+            &self.top_artists,
         ];
         lists.iter().for_each(|list| list.cover_loaded(key));
         if let Some(window) = self.window.upgrade() {

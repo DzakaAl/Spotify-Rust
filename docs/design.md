@@ -64,9 +64,15 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 - Halaman: beranda, playlist dan album, artis, pencarian, profil, dan pengaturan, dengan riwayat maju dan mundur.
 - Mengurutkan dan mencari di dalam playlist dikerjakan di aplikasi setelah semua lagunya dimuat (maksimal 3.000).
 - Teks sumber berbahasa Indonesia; terjemahan UI dan Rust memakai berkas `.po` yang sama.
-- Profil hanya ditampilkan; tanpa fitur edit karena Web API hanya bisa membacanya.
+- Profil: Web API hanya bisa membaca nama dan foto, jadi **Edit profil** membuka situs Spotify. Playlist yang tampil di profil diatur dari aplikasi lewat status publiknya.
+- Perangkat lain: selama musik diputar di sana, pesan Soloist diabaikan, keadaannya dibaca dari Web API tiap 5 detik, dan tombol pemutar mengirim perintah ke perangkat itu. Musik kembali ke Soloist saat perangkat ini aktif lagi.
+- Statistik dicatat aplikasi sendiri di `history.jsonl`, satu baris per pemutaran minimal 30 detik. Datanya tidak dikirim ke mana pun dan bisa dimatikan atau dihapus.
+- Warna aksen diambil dari rona paling menonjol di sampul, lalu dicerahkan sampai teks hitam di atasnya terbaca. Bisa dimatikan.
+- Timer tidur mengecilkan volume selama 30 detik, menjeda, lalu mengembalikan volume. Di perangkat lain musik langsung dijeda.
+- Mini player memakai jendela yang sama, supaya tidak menambah RAM. Jendela selalu di atas tidak didukung di Wayland; pakai menu jendela GNOME.
+- Menutup jendela menyembunyikannya ke tray (bisa dimatikan). Di Linux tray hanya dipakai jika desktopnya punya tempat ikon. Membuka aplikasi lagi memunculkan jendela yang sudah ada, lewat port lokal di `app.port`.
 - Panel kanan: sedang diputar dan antrean. Koleksi dan panel kanan bisa diciutkan.
-- Fitur yang belum tersambung disembunyikan: keluaran audio, tray, buka otomatis, dan tombol media. Koleksi, pencarian, profil, dan tombol suka muncul setelah Web API dihubungkan.
+- Fitur yang belum tersambung disembunyikan: keluaran audio, buka otomatis, dan tombol media. Koleksi, pencarian, profil, dan tombol suka muncul setelah Web API dihubungkan.
 - Memilih lagu di tengah playlist memakai `PUT /me/player/play` ke perangkat Soloist, karena Soloist tidak bisa mulai dari tengah. Jika gagal, lagunya diputar langsung lewat Soloist.
 - Fitur yang tidak didukung API tidak ditampilkan. Soloist tidak punya opsi untuk kualitas audio, crossfade, equalizer, normalisasi, maupun sakelar autoplay.
 - Tanpa lirik: Soloist tidak menyediakannya, dan [kebijakan developer Spotify](https://developer.spotify.com/policy) (berlaku 7 Januari 2027) melarang integrasi dengan lirik dari layanan lain.

@@ -1,19 +1,22 @@
 import { Theme } from "theme.slint";
-import { Account, Describe, ItemKind, Library, ListStatus, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, SearchTab, Settings, Setup, SetupStep, Shell, SortBy, Track, View, WindowAction, WindowButton } from "state.slint";
+import { Account, Describe, Device, ItemKind, Library, ListStatus, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, SearchTab, Settings, Setup, SetupStep, Shell, SortBy, Stats, Track, View, WindowAction, WindowButton } from "state.slint";
 import { Label } from "components/basics.slint";
 import { TitleBar } from "panels/title-bar.slint";
 import { LibraryPanel } from "panels/library.slint";
 import { SidePanel } from "panels/side-panel.slint";
 import { PlayerBar } from "panels/player-bar.slint";
+import { MiniPlayer } from "panels/mini-player.slint";
 import { HomePage } from "pages/home.slint";
 import { ListPage } from "pages/list.slint";
 import { SearchPage } from "pages/search.slint";
 import { ArtistPage, ProfilePage } from "pages/people.slint";
+import { StatsPage } from "pages/stats.slint";
 import { SettingsPage } from "pages/settings.slint";
 import { SetupPage } from "pages/setup.slint";
 import { Overlays } from "overlays/overlays.slint";
 
-export { Theme, Account, Describe, ItemKind, Library, ListStatus, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, SearchTab, Settings, Setup, SetupStep, Shell, SortBy, Track, View, WindowAction, WindowButton }
+export { Tray } from "tray.slint";
+export { Theme, Account, Describe, Device, ItemKind, Library, ListStatus, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, SearchTab, Settings, Setup, SetupStep, Shell, SortBy, Stats, Track, View, WindowAction, WindowButton }
 
 export component App inherits Window {
     // Yang menciut lebih dulu adalah koleksi, lalu panel kanan menutupi halaman,
@@ -24,7 +27,7 @@ export component App inherits Window {
     property <bool> library-collapsed: Settings.library-collapsed || !root.library-fits;
     property <bool> show-panel: Navigation.shown-panel != Panel.none;
     property <length> side-width: root.width >= 1280px ? 320px : 280px;
-    property <length> body-height: root.height - title-bar.height - player-bar.height - Theme.gap;
+    property <length> body-height: root.height - title-bar.height - player-bar.height;
     property <length> library-width: !root.show-library ? 0px : root.library-collapsed ? 72px : root.side-width;
     property <length> panel-width: root.show-panel && root.wide ? root.side-width : 0px;
     property <length> page-x: Theme.gap + (root.library-width > 0 ? root.library-width + Theme.gap : 0px);
@@ -42,8 +45,9 @@ export component App inherits Window {
     resize-border-width: Shell.custom-frame ? 6px : 0px;
     preferred-width: 1280px;
     preferred-height: 800px;
-    min-width: 480px;
-    min-height: 480px;
+    min-width: Shell.mini ? 300px : 480px;
+    min-height: Shell.mini ? 120px : 480px;
+    always-on-top: Shell.mini;
     background: Theme.base;
 
     if Setup.step == SetupStep.none && root.show-library: LibraryPanel {
@@ -68,6 +72,7 @@ export component App inherits Window {
         if Navigation.view == View.list: ListPage { width: parent.width; height: parent.height; }
         if Navigation.view == View.search: SearchPage { width: parent.width; height: parent.height; }
         if Navigation.view == View.profile: ProfilePage { width: parent.width; height: parent.height; }
+        if Navigation.view == View.stats: StatsPage { width: parent.width; height: parent.height; }
         if Navigation.view == View.artist: ArtistPage { width: parent.width; height: parent.height; }
     }
 
@@ -102,12 +107,21 @@ export component App inherits Window {
         maximized: root.maximized;
     }
 
-    if Overlay.kind != OverlayKind.none: Overlays { x: 0; y: 0; width: root.width; height: root.height; }
+    if Overlay.kind != OverlayKind.none && !Shell.mini: Overlays { x: 0; y: 0; width: root.width; height: root.height; }
+
+    // Menutupi semua halaman, yang tetap dipertahankan di belakangnya
+    if Shell.mini: MiniPlayer {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        TouchArea { z: -1; }
+    }
 
     if Shell.notice != "": Rectangle {
         x: (root.width - self.width) / 2;
-        y: root.height - 136px;
-        width: min(560px, root.width - 48px);
+        y: Shell.mini ? root.height - 56px : root.height - player-bar.height - 64px;
+        width: min(560px, root.width - (Shell.mini ? 16px : 48px));
         height: 48px;
         border-radius: Theme.radius;
         background: Theme.text;

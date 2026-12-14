@@ -100,8 +100,13 @@ export component SettingsPage inherits Flickable {
 
         Heading { text: @tr("Tampilan"); }
         SettingRow {
+            title: @tr("Warna mengikuti sampul");
+            detail: @tr("Warna aksen berubah sesuai lagu yang diputar");
+            Switch { label: @tr("Warna mengikuti sampul"); checked <=> Theme.follow-cover; }
+        }
+        SettingRow {
             title: @tr("Warna aksen");
-            detail: @tr("Dipakai tombol utama dan lagu yang diputar");
+            detail: Theme.follow-cover ? @tr("Dipakai selama sampul belum ada") : @tr("Dipakai tombol utama dan lagu yang diputar");
             HorizontalLayout {
                 spacing: 8px;
                 for choice in [
@@ -113,14 +118,14 @@ export component SettingsPage inherits Flickable {
                     width: 28px;
                     height: 28px;
                     border-radius: 14px;
-                    border-width: Theme.accent == choice.value ? 2px : 0px;
+                    border-width: Theme.chosen == choice.value ? 2px : 0px;
                     border-color: Theme.text;
                     accessible-role: radio-button;
                     accessible-label: choice.name;
-                    accessible-checked: Theme.accent == choice.value;
-                    accessible-action-default => { Theme.accent = choice.value; }
+                    accessible-checked: Theme.chosen == choice.value;
+                    accessible-action-default => { Theme.chosen = choice.value; }
                     Rectangle { width: 18px; height: 18px; border-radius: 9px; background: choice.value; }
-                    TouchArea { mouse-cursor: pointer; clicked => { Theme.accent = choice.value; } }
+                    TouchArea { mouse-cursor: pointer; clicked => { Theme.chosen = choice.value; } }
                 }
             }
         }
@@ -133,6 +138,12 @@ export component SettingsPage inherits Flickable {
             title: @tr("Ciutkan koleksi");
             detail: @tr("Hanya menampilkan sampul di sebelah kiri");
             Switch { label: @tr("Ciutkan koleksi"); checked <=> Settings.library-collapsed; }
+        }
+
+        if Shell.tray: SettingRow {
+            title: @tr("Tetap jalan saat ditutup");
+            detail: @tr("Musik terus diputar, dan aplikasi ada di ikon tray");
+            Switch { label: @tr("Tetap jalan saat ditutup"); checked <=> Settings.close-to-tray; }
         }
 
         Heading { text: @tr("Pemutaran"); }

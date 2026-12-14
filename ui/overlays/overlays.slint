@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Account, ItemKind, Library, Navigation, Overlay, OverlayKind, Player, SortBy, View } from "../state.slint";
-import { Label } from "../components/basics.slint";
+import { Account, ItemKind, Library, Navigation, Overlay, OverlayKind, Player, SortBy, Stats, Track, View } from "../state.slint";
+import { Cover, Label } from "../components/basics.slint";
 import { MenuRow, TextButton } from "../components/buttons.slint";
 import { Field, Switch } from "../components/inputs.slint";
 import { CoverRow } from "../components/tracks.slint";
@@ -68,6 +68,33 @@ component SortMenu inherits Menu {
         checked: Library.sort == option.value;
         clicked => { Library.sort-list(option.value); Overlay.close(); }
     }
+}
+
+component DeviceMenu inherits Menu {
+    width: 280px;
+    Label { height: 40px; text: "   " + @tr("Putar di"); font-weight: 700; }
+    for device in Player.devices: MenuRow {
+        text: device.local ? @tr("{} (komputer ini)", device.name) : device.name;
+        checked: device.active;
+        clicked => { Player.transfer(device.id); Overlay.close(); }
+    }
+    if Player.finding-devices && Player.devices.length == 0: Label { height: 40px; text: "   " + @tr("Memuat..."); color: Theme.muted; }
+    HorizontalLayout {
+        padding: 12px;
+        Label { text: @tr("Perangkat tidak muncul? Buka Spotify di sana dulu."); font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+    }
+}
+
+component SleepMenu inherits Menu {
+    width: 220px;
+    Label { height: 40px; text: "   " + (Player.sleep == "" ? @tr("Timer tidur") : @tr("Berhenti: {}", Player.sleep)); font-weight: 700; }
+    for minutes in [15, 30, 45, 60, 90]: MenuRow {
+        text: @tr("{} menit", minutes);
+        clicked => { Player.set-sleep(minutes); Overlay.close(); }
+    }
+    if Player.has-song: MenuRow { text: @tr("Akhir lagu ini"); clicked => { Player.set-sleep(-1); Overlay.close(); } }
+    if Player.sleep != "": Separator {}
+    if Player.sleep != "": MenuRow { text: @tr("Matikan timer"); clicked => { Player.set-sleep(0); Overlay.close(); } }
 }
 
 component Dialog inherits Rectangle {
@@ -162,6 +189,40 @@ component EditDialog inherits Dialog {
     DialogButtons { confirm: @tr("Simpan"); confirmed => { root.submit(); } }
 }
 
+component PublicRow inherits Rectangle {
+    in property <Track> track;
+    height: 56px;
+    HorizontalLayout {
+        padding-right: 16px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Cover { width: 40px; height: 40px; source: root.track.cover; } }
+        Label { text: root.track.title; horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            // Mengikuti data, supaya kembali sendiri kalau Spotify menolak
+            Switch {
+                controlled: true;
+                label: root.track.title;
+                checked: root.track.public;
+                toggled => { Library.set-public(root.track.uri, !root.track.public); }
+            }
+        }
+    }
+}
+
+component ProfilePlaylistsDialog inherits Dialog {
+    title: @tr("Playlist di profil");
+    Note { text: Library.profile-choices.length == 0 ? @tr("Belum ada playlist milikmu.") : @tr("Playlist yang aktif bisa dilihat semua orang di profilmu."); }
+    ListView {
+        vertical-stretch: 1;
+        for playlist in Library.profile-choices: PublicRow { track: playlist; }
+    }
+    HorizontalLayout {
+        alignment: end;
+        TextButton { text: @tr("Selesai"); clicked => { Overlay.close(); } }
+    }
+}
+
 component DeleteDialog inherits Dialog {
     title: @tr("Hapus playlist?");
     Note { text: @tr("\"{}\" akan dihapus dari Koleksi Kamu.", Overlay.track.title); }
@@ -171,6 +232,15 @@ component DeleteDialog inherits Dialog {
             Library.save-item(Overlay.track.uri, false);
             Overlay.close();
         }
+    }
+}
+
+component ClearStatsDialog inherits Dialog {
+    title: @tr("Hapus statistik?");
+    Note { text: @tr("Semua catatan mendengarkan di komputer ini dihapus dan tidak bisa dikembalikan."); }
+    DialogButtons {
+        confirm: @tr("Hapus");
+        confirmed => { Stats.clear(); Overlay.close(); }
     }
 }
 
@@ -187,7 +257,7 @@ component LogOutDialog inherits Dialog {
 }
 
 export component Overlays inherits Rectangle {
-    property <bool> menu: Overlay.kind == OverlayKind.track-menu || Overlay.kind == OverlayKind.list-menu || Overlay.kind == OverlayKind.sort-menu;
+    property <bool> menu: Overlay.kind == OverlayKind.track-menu || Overlay.kind == OverlayKind.list-menu || Overlay.kind == OverlayKind.sort-menu || Overlay.kind == OverlayKind.device-menu || Overlay.kind == OverlayKind.sleep-menu;
     background: root.menu ? transparent : #000000b3;
     TouchArea {
         pointer-event(event) => {
@@ -200,9 +270,14 @@ export component Overlays inherits Rectangle {
     if Overlay.kind == OverlayKind.track-menu: TrackMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 8px); y: clamp(Overlay.y, 8px, root.height - self.height - 8px); }
     if Overlay.kind == OverlayKind.list-menu: ListMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 8px); y: clamp(Overlay.y, 8px, root.height - self.height - 8px); }
     if Overlay.kind == OverlayKind.sort-menu: SortMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 8px); y: clamp(Overlay.y, 8px, root.height - self.height - 8px); }
+    // Tepat di atas bilah pemutar
+    if Overlay.kind == OverlayKind.device-menu: DeviceMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 8px); y: clamp(Overlay.y, 8px, root.height - self.height - Player.bar-height - 4px); }
+    if Overlay.kind == OverlayKind.sleep-menu: SleepMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 16px); y: clamp(Overlay.y, 8px, root.height - self.height - Player.bar-height - 4px); }
+    if Overlay.kind == OverlayKind.clear-stats: ClearStatsDialog { available-width: root.width; }
     if Overlay.kind == OverlayKind.picker: PickerDialog { available-width: root.width; height: min(520px, root.height - 32px); }
     if Overlay.kind == OverlayKind.create: CreateDialog { available-width: root.width; }
     if Overlay.kind == OverlayKind.edit: EditDialog { available-width: root.width; }
     if Overlay.kind == OverlayKind.delete: DeleteDialog { available-width: root.width; }
+    if Overlay.kind == OverlayKind.profile-playlists: ProfilePlaylistsDialog { available-width: root.width; height: min(520px, root.height - 32px); }
     if Overlay.kind == OverlayKind.log-out: LogOutDialog { available-width: root.width; }
 }

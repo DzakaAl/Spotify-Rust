@@ -32,6 +32,7 @@ export component IconButton inherits Rectangle {
 export component PlayButton inherits Rectangle {
     in property <bool> playing;
     in property <color> fill: Theme.text;
+    out property <bool> hovered: touch.has-hover;
     callback clicked <=> touch.clicked;
     height: self.width;
     accessible-role: button;

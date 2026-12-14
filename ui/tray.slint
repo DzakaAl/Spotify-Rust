@@ -1,0 +1,31 @@
+// Ikon di bilah sistem. Komponen terpisah tidak berbagi keadaan dengan jendela utama,
+// jadi isinya dikirim dari Rust.
+export component Tray inherits SystemTrayIcon {
+    in property <string> song;
+    in property <bool> playing;
+    in property <bool> can-next;
+    in property <bool> can-previous;
+    callback toggle-play();
+    callback next();
+    callback previous();
+    callback open();
+    callback open-mini();
+    callback toggle-window();
+    callback quit();
+    icon: @image-url("../assets/icons/tray.png");
+    title: "Spotify";
+    tooltip: root.song == "" ? "Spotify" : root.song;
+    clicked => { root.toggle-window(); }
+    Menu {
+        MenuItem { title: root.song == "" ? @tr("Belum ada lagu yang diputar") : root.song; enabled: false; }
+        MenuSeparator {}
+        MenuItem { title: root.playing ? @tr("Jeda") : @tr("Putar"); enabled: root.song != ""; activated => { root.toggle-play(); } }
+        MenuItem { title: @tr("Berikutnya"); enabled: root.can-next; activated => { root.next(); } }
+        MenuItem { title: @tr("Sebelumnya"); enabled: root.can-previous; activated => { root.previous(); } }
+        MenuSeparator {}
+        MenuItem { title: @tr("Buka Spotify"); activated => { root.open(); } }
+        MenuItem { title: @tr("Mini player"); activated => { root.open-mini(); } }
+        MenuSeparator {}
+        MenuItem { title: @tr("Keluar dari aplikasi"); activated => { root.quit(); } }
+    }
+}

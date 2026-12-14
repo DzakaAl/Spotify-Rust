@@ -1,8 +1,10 @@
 //! Spotify Web API: login, koleksi, pencarian, profil, dan lagu yang disukai.
 mod auth;
 mod parse;
+mod remote;
 
 pub use auth::{REDIRECT_URI, valid_client_id};
+pub use remote::{Control, Device, Playback};
 
 use crate::{
     i18n::{msg, tr, tr_with},
@@ -39,6 +41,8 @@ pub enum Source {
 
 pub enum Request {
     Login(String),
+    /// Login ulang dengan Client ID yang sama, untuk mendapat izin baru.
+    Reconnect,
     CancelLogin,
     Logout,
     Songs {
@@ -48,12 +52,28 @@ pub enum Request {
     /// Halaman pertama pencarian: lagu, artis, album, dan playlist sekaligus.
     Search(String),
     TopArtists,
+    /// Nama dan foto terbaru, karena bisa diubah lewat situs Spotify.
+    Profile,
+    /// Menampilkan atau menyembunyikan playlist di profil.
+    SetPublic {
+        uri: String,
+        public: bool,
+    },
     /// Keterangan lengkap artis, album, atau playlist.
     Details(String),
     ArtistAlbums(String),
     CheckLiked(String),
     SetLiked(String, bool),
     Play(Play),
+    Recent,
+    Devices,
+    /// Memindahkan musik ke perangkat ini.
+    Transfer(Device),
+    /// Musik sudah kembali ke Soloist.
+    Local,
+    /// Keadaan perangkat lain yang sedang memutar.
+    Playback,
+    Control(Control),
     /// Playlist baru, dengan lagu pertamanya jika ada.
     CreatePlaylist {
         name: String,
@@ -94,12 +114,15 @@ pub enum Play {
         track: String,
     },
     Artist(String),
+    /// Lagu, playlist, atau album dari awal.
+    Uri(String),
     /// Daftar lagu tanpa playlist, misalnya lagu yang disukai.
     Songs(Vec<String>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Profile {
+    pub id: String,
     pub name: String,
     pub image: String,
 }
@@ -109,7 +132,12 @@ pub enum Event {
     LoggedOut,
     OpenBrowser(String),
     LoginFailed(String),
+    /// Login ulang dibatalkan; login lama tetap dipakai.
+    LoginCancelled,
     Connected(Profile),
+    Profile(Profile),
+    /// Playlist gagal diubah; ini keadaan sebenarnya.
+    Public(String, bool),
     Playlists(Vec<Song>),
     /// Playlist baru sudah dibuat dan sudah ada di daftar.
     PlaylistCreated(String),
@@ -130,6 +158,13 @@ pub enum Event {
         playlists: Vec<Song>,
     },
     TopArtists(Vec<Song>),
+    /// `None` jika login ini belum punya izin riwayat.
+    Recent(Option<Vec<Song>>),
+    Devices(Vec<Device>),
+    Transferred(Device),
+    /// `None` jika tidak ada yang sedang memutar.
+    Playback(Option<Box<Playback>>),
+    Queue(Vec<Song>),
     Details(Song),
     ArtistAlbums {
         uri: String,
@@ -205,6 +240,23 @@ fn run(requests: &Receiver<Request>, on_event: &dyn Fn(Event)) {
                 Ok(None) => on_event(Event::LoggedOut),
                 Err(error) => on_event(Event::LoginFailed(error.to_string())),
             },
+            Request::Reconnect => {
+                let Some(id) = client.as_ref().map(|client| client.id.clone()) else { continue };
+                match login(&id, requests, on_event) {
+                    Ok(Some(mut new)) => {
+                        new.save(on_event);
+                        client = match new.greet(on_event) {
+                            Err(Error::Expired) => {
+                                logged_out(on_event, true);
+                                None
+                            }
+                            _ => Some(new),
+                        };
+                    }
+                    Ok(None) => on_event(Event::LoginCancelled),
+                    Err(error) => on_event(Event::LoginFailed(error.to_string())),
+                }
+            }
             Request::CancelLogin => {}
             Request::Logout => {
                 client = None;
@@ -244,6 +296,10 @@ struct Client {
     access: String,
     expires: Instant,
     user: String,
+    /// Perangkat lain yang sedang dikendalikan.
+    target: Option<String>,
+    /// Lagu yang antreannya sudah dikirim.
+    queue_for: Option<String>,
 }
 
 fn agent() -> Agent {
@@ -264,6 +320,8 @@ impl Client {
             access: String::new(),
             expires: Instant::now(),
             user: String::new(),
+            target: None,
+            queue_for: None,
         }
     }
 
@@ -382,12 +440,20 @@ impl Client {
     }
 
     fn load_account(&mut self, on_event: &dyn Fn(Event)) -> Result<(), Error> {
-        let me = self.get("/me", &[], on_event)?;
-        self.user = me["id"].as_str().unwrap_or_default().to_owned();
-        let name = me["display_name"].as_str().or(me["id"].as_str()).unwrap_or("Pengguna");
-        let image = image_url(&me["images"], 300);
-        on_event(Event::Connected(Profile { name: name.to_owned(), image }));
+        let profile = self.profile(on_event)?;
+        self.user.clone_from(&profile.id);
+        on_event(Event::Connected(profile));
         self.load_playlists(on_event)
+    }
+
+    fn profile(&mut self, on_event: &dyn Fn(Event)) -> Result<Profile, Error> {
+        let me = self.get("/me", &[], on_event)?;
+        let name = me["display_name"].as_str().or(me["id"].as_str()).unwrap_or("Pengguna");
+        Ok(Profile {
+            id: me["id"].as_str().unwrap_or_default().to_owned(),
+            name: name.to_owned(),
+            image: image_url(&me["images"], 300),
+        })
     }
 
     fn load_playlists(&mut self, on_event: &dyn Fn(Event)) -> Result<(), Error> {
@@ -439,6 +505,24 @@ impl Client {
                 self.get("/me/top/artists", &query, on_event)
                     .map(|found| on_event(Event::TopArtists(list(&found, item))))
             }
+            Request::Profile => match self.profile(on_event) {
+                Err(Error::Expired) => Err(Error::Expired),
+                // Nama dan foto yang lama masih tampil.
+                Err(_) => Ok(()),
+                Ok(profile) => {
+                    on_event(Event::Profile(profile));
+                    Ok(())
+                }
+            },
+            Request::SetPublic { uri, public } => {
+                let path = format!("/playlists/{}", id(&uri));
+                let body = json!({"public": public});
+                let result = editing(self.call(Method::PUT, &path, &[], Some(body), on_event));
+                if result.is_err() {
+                    on_event(Event::Public(uri, !public));
+                }
+                result.map(drop)
+            }
             Request::Details(uri) => self.details(&uri, on_event),
             Request::ArtistAlbums(uri) => self.artist_albums(uri, on_event),
             Request::CheckLiked(uri) => {
@@ -463,9 +547,11 @@ impl Client {
             }
             Request::Play(play) => match self.play(&play, on_event) {
                 Err(Error::Expired) => Err(Error::Expired),
+                // Jangan menarik musik ke sini kalau pengguna memilih perangkat lain.
+                Err(error) if self.target.is_some() => remote::refused(Err(error)),
                 Err(_) => {
                     let uri = match play {
-                        Play::Playlist { track, .. } => Some(track),
+                        Play::Playlist { track, .. } | Play::Uri(track) => Some(track),
                         Play::Artist(_) => None,
                         Play::Songs(songs) => songs.into_iter().next(),
                     };
@@ -477,6 +563,15 @@ impl Client {
                 }
                 Ok(()) => Ok(()),
             },
+            Request::Recent => self.recent(on_event),
+            Request::Devices => self.devices(on_event),
+            Request::Transfer(device) => self.transfer(device, on_event),
+            Request::Local => {
+                (self.target, self.queue_for) = (None, None);
+                Ok(())
+            }
+            Request::Playback => self.playback(on_event),
+            Request::Control(control) => self.control(control, on_event),
             Request::CreatePlaylist { name, track } => {
                 let body = json!({"name": name, "public": false});
                 let result = self.call(Method::POST, "/me/playlists", &[], Some(body), on_event);
@@ -536,7 +631,9 @@ impl Client {
                 on_event(Event::Liked(uri.clone(), saved == result.is_ok()));
                 result.and_then(|_| self.load_playlists(on_event))
             }
-            Request::Login(_) | Request::CancelLogin | Request::Logout => Ok(()),
+            Request::Login(_) | Request::Reconnect | Request::CancelLogin | Request::Logout => {
+                Ok(())
+            }
         };
         match result {
             Err(Error::Expired) => Err(Error::Expired),
@@ -644,19 +741,28 @@ impl Client {
     }
 
     fn play(&mut self, play: &Play, on_event: &dyn Fn(Event)) -> Result<(), Error> {
-        let devices = self.get("/me/player/devices", &[], on_event)?;
-        let mut devices = devices["devices"].as_array().into_iter().flatten();
-        let device = devices.find(|device| device["name"] == DEVICE_NAME);
-        let device = device.and_then(|device| device["id"].as_str()).ok_or(Error::Status(404))?;
+        let device = match &self.target {
+            Some(target) => target.clone(),
+            None => self.local_device(on_event)?,
+        };
         let body = match play {
             Play::Playlist { uri, track } => {
                 json!({"context_uri": uri, "offset": {"uri": track}})
             }
-            Play::Artist(uri) => json!({"context_uri": uri}),
+            Play::Uri(uri) if uri.starts_with("spotify:track:") => json!({"uris": [uri]}),
+            Play::Artist(uri) | Play::Uri(uri) => json!({"context_uri": uri}),
             Play::Songs(songs) => json!({"uris": songs}),
         };
-        let query = [("device_id", device)];
+        let query = [("device_id", device.as_str())];
         self.call(Method::PUT, "/me/player/play", &query, Some(body), on_event).map(drop)
+    }
+
+    fn local_device(&mut self, on_event: &dyn Fn(Event)) -> Result<String, Error> {
+        let devices = self.get("/me/player/devices", &[], on_event)?;
+        let mut devices = devices["devices"].as_array().into_iter().flatten();
+        let device = devices.find(|device| device["name"] == DEVICE_NAME);
+        let id = device.and_then(|device| device["id"].as_str());
+        id.map(str::to_owned).ok_or(Error::Status(404))
     }
 }
 
@@ -726,7 +832,7 @@ mod tests {
         assert!(matches!(next(), Event::Liked(_, true)));
         let play = Play::Songs(vec!["spotify:track:9".into()]);
         requests.send(Request::Play(play)).unwrap();
-        // Server tiruan tidak punya perangkat, jadi diputar lewat Soloist.
+        // Server tiruan tidak punya Soloist di daftar perangkatnya, jadi diputar lewat Soloist.
         assert!(matches!(next(), Event::PlayDirect(uri) if uri == "spotify:track:9"));
         let track = "spotify:track:1".to_owned();
         let name = "Baru".to_owned();
@@ -750,6 +856,33 @@ mod tests {
         assert!(matches!(next(), Event::ArtistAlbums { albums, .. } if albums.len() == 12));
         requests.send(Request::Details(albums[0].uri.clone())).unwrap();
         assert!(matches!(next(), Event::Details(album) if album.album == "2020"));
+        requests.send(Request::Recent).unwrap();
+        // Lagu yang diputar berulang hanya muncul sekali.
+        assert!(matches!(next(), Event::Recent(Some(songs)) if songs.len() == 5));
+        requests.send(Request::Devices).unwrap();
+        let Event::Devices(devices) = next() else { panic!() };
+        assert_eq!(devices.len(), 1, "perangkat terbatas tidak ditawarkan");
+        requests.send(Request::Transfer(devices[0].clone())).unwrap();
+        assert!(matches!(next(), Event::Transferred(device) if device.name == "HP Uji"));
+        requests.send(Request::Play(Play::Uri("spotify:track:7".into()))).unwrap();
+        requests.send(Request::Control(Control::Volume(30))).unwrap();
+        requests.send(Request::Control(Control::Pause)).unwrap();
+        requests.send(Request::Playback).unwrap();
+        let Event::Playback(Some(playback)) = next() else { panic!() };
+        assert_eq!((playback.volume, playback.playing), (30, false));
+        assert!(playback.song.is_some_and(|song| song.title.ends_with(" 7")));
+        assert!(matches!(next(), Event::Queue(queue) if queue.len() == 5));
+        requests.send(Request::Local).unwrap();
+        requests.send(Request::Profile).unwrap();
+        assert!(matches!(next(), Event::Profile(profile) if profile.id == "uji"));
+        let set_public = |uri: &str| {
+            requests.send(Request::SetPublic { uri: uri.into(), public: true }).unwrap();
+        };
+        // Yang berhasil tidak mengirim event, jadi event pertama berasal dari yang gagal.
+        set_public("spotify:playlist:0000000000000000000001");
+        set_public("spotify:playlist:terkunci");
+        assert!(matches!(next(), Event::Public(uri, false) if uri.ends_with("terkunci")));
+        assert!(matches!(next(), Event::Notice(_)));
         requests.send(Request::Logout).unwrap();
         assert!(matches!(next(), Event::LoggedOut));
     }

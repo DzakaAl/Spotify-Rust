@@ -9,14 +9,19 @@ mod covers;
 mod dock_icon;
 mod i18n;
 mod installer;
+mod instance;
 mod player;
 mod preview;
+mod remote;
 mod secrets;
 mod settings;
+mod sleep;
 mod soloist;
 mod songs;
+mod stats;
 mod titlebar;
 mod web;
+mod window;
 
 /// Dibuat dari folder `ui/` saat kompilasi.
 mod ui {
@@ -28,6 +33,10 @@ use slint::{ComponentHandle, Timer, TimerMode};
 use std::time::Duration;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let open = || drop(slint::invoke_from_event_loop(|| with_app(App::show_window)));
+    if !instance::claim(open) {
+        return Ok(());
+    }
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("software".into())
@@ -47,6 +56,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = App::start(&window);
     app.skip_connect.set(settings::skip_connect());
     callbacks::connect(&window, &app);
+    window::setup(&window, &app);
     covers::start(|key| with_app(|app| app.cover_loaded(key)));
     *app.soloist.borrow_mut() = Some(soloist::start(options, |event| {
         let _ = slint::invoke_from_event_loop(|| with_app(|app| app.on_event(event)));
@@ -56,10 +66,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let _ = slint::quit_event_loop();
     })?;
     let progress = Timer::default();
-    progress.start(TimerMode::Repeated, Duration::from_secs(1), || with_app(App::tick));
+    progress.start(TimerMode::Repeated, Duration::from_secs(1), || {
+        with_app(|app| {
+            app.tick();
+            app.poll_remote();
+            app.tick_sleep();
+            app.tick_stats();
+        });
+    });
     let _preview = preview::start(&window, &app);
 
-    let result = window.run();
+    window.show()?;
+    // Tetap berjalan selama jendelanya disembunyikan ke tray.
+    let result = slint::run_event_loop_until_quit();
+    app.tray.take();
+    app.finish_stats();
     if let Err(error) = settings::save(&window, app.skip_connect.get()) {
         eprintln!("Pengaturan gagal disimpan: {error}");
     }

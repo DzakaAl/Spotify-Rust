@@ -2,9 +2,12 @@
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use std::{
     cell::RefCell,
-    collections::{HashSet, VecDeque},
+    collections::{HashMap, VecDeque},
     rc::Rc,
-    sync::mpsc::{Sender, channel},
+    sync::{
+        Arc, Mutex,
+        mpsc::{Receiver, Sender, channel},
+    },
     time::Duration,
 };
 
@@ -26,12 +29,16 @@ fn allowed(url: &str) -> bool {
 }
 
 /// Batas RAM untuk semua sampul yang disimpan.
-const LIMIT: usize = 4 * 1024 * 1024;
+const LIMIT: usize = 8 * 1024 * 1024;
+/// Unduhan bersamaan, supaya satu gambar yang lambat tidak menahan yang lain.
+const WORKERS: usize = 3;
+/// Setelah gagal sebanyak ini, gambar baru diminta lagi saat ditampilkan ulang.
+const ATTEMPTS: u32 = 3;
 
 struct Store {
     images: VecDeque<(Key, Pixels)>,
-    /// Sedang diunduh atau gagal, jadi tidak diminta berulang.
-    requested: HashSet<Key>,
+    /// Sedang diunduh, dengan jumlah kegagalannya sejauh ini.
+    requested: HashMap<Key, u32>,
     queue: Sender<Key>,
     on_load: Rc<dyn Fn(&Key)>,
 }
@@ -41,24 +48,37 @@ thread_local!(static STORE: RefCell<Option<Store>> = const { RefCell::new(None) 
 /// Menyiapkan pengunduh; `on_load` dipanggil di thread UI saat sampul siap.
 pub fn start(on_load: impl Fn(&Key) + 'static) {
     let (queue, requests) = channel::<Key>();
-    std::thread::spawn(move || {
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(15)))
-            .https_only(true)
-            .build()
-            .into();
-        for key in requests {
-            match load(&agent, &key) {
-                Ok(pixels) => {
-                    let _ = slint::invoke_from_event_loop(move || loaded(key, pixels));
-                }
-                Err(error) => eprintln!("[SAMPUL] gagal dimuat: {error}"),
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(15)))
+        .https_only(true)
+        .build()
+        .into();
+    let requests = Arc::new(Mutex::new(requests));
+    for _ in 0..WORKERS {
+        let (agent, requests) = (agent.clone(), requests.clone());
+        std::thread::spawn(move || {
+            while let Some(key) = next(&requests) {
+                let _ = match load(&agent, &key) {
+                    Ok(pixels) => slint::invoke_from_event_loop(move || loaded(key, pixels)),
+                    Err(error) => {
+                        eprintln!("[SAMPUL] gagal dimuat: {error}");
+                        slint::invoke_from_event_loop(move || failed(key))
+                    }
+                };
             }
-        }
-    });
+        });
+    }
+    install(queue, on_load);
+}
+
+fn next(requests: &Mutex<Receiver<Key>>) -> Option<Key> {
+    requests.lock().ok()?.recv().ok()
+}
+
+fn install(queue: Sender<Key>, on_load: impl Fn(&Key) + 'static) {
     let store = Store {
         images: VecDeque::new(),
-        requested: HashSet::new(),
+        requested: HashMap::new(),
         queue,
         on_load: Rc::new(on_load),
     };
@@ -75,7 +95,8 @@ pub fn get(key: &Key) -> Option<Pixels> {
             store.images.push_back(entry);
             return Some(pixels);
         }
-        if allowed(&key.url) && store.requested.insert(key.clone()) {
+        if allowed(&key.url) && !store.requested.contains_key(key) {
+            store.requested.insert(key.clone(), 0);
             let _ = store.queue.send(key.clone());
         }
         None
@@ -100,10 +121,29 @@ fn loaded(key: Key, pixels: Pixels) {
     }
 }
 
+/// Dicoba lagi setelah 2 lalu 4 detik; gangguan jaringan biasanya hanya sebentar.
+fn failed(key: Key) {
+    let failures = STORE.with_borrow_mut(|slot| {
+        let requested = &mut slot.as_mut()?.requested;
+        let failures = requested.get_mut(&key)?;
+        *failures += 1;
+        if *failures < ATTEMPTS {
+            return Some(*failures);
+        }
+        requested.remove(&key);
+        None
+    });
+    if let Some(failures) = failures {
+        slint::Timer::single_shot(Duration::from_secs(1 << failures), move || {
+            STORE.with_borrow(|slot| slot.as_ref().map(|store| store.queue.send(key)));
+        });
+    }
+}
+
 fn load(agent: &ureq::Agent, key: &Key) -> Result<Pixels, Box<dyn std::error::Error>> {
     let mut response = agent.get(&key.url).call()?;
     let bytes = response.body_mut().with_config().limit(2 * 1024 * 1024).read_to_vec()?;
-    let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)?;
+    let image = image::load_from_memory(&bytes)?;
     let filter = image::imageops::FilterType::Triangle;
     let image = if key.circle {
         image.resize_to_fill(key.size, key.size, filter)
@@ -154,6 +194,68 @@ pub fn tint(pixels: &Pixels) -> slint::Color {
     slint::Color::from_rgb_u8(r, g, b)
 }
 
+/// Warna aksen: rona yang paling menonjol di sampul, dibuat cukup terang untuk teks
+/// hitam di atasnya dan untuk latar gelap aplikasi.
+pub fn accent(pixels: &Pixels) -> slint::Color {
+    const HUES: usize = 24;
+    let mut weights = [0.0f32; HUES];
+    let mut sums = [[0.0f32; 3]; HUES];
+    let mut colored = 0.0;
+    for pixel in pixels.as_slice() {
+        let color = [pixel.r, pixel.g, pixel.b].map(|value| f32::from(value) / 255.0);
+        let (hue, saturation, value) = hsv(color);
+        let weight = saturation * saturation * value;
+        let slot = (hue / 360.0 * HUES as f32) as usize % HUES;
+        weights[slot] += weight;
+        colored += weight;
+        sums[slot].iter_mut().zip(color).for_each(|(sum, value)| *sum += value * weight);
+    }
+    // Sampul hitam putih memakai abu-abu terang.
+    if colored / (pixels.as_slice().len().max(1) as f32) < 0.01 {
+        return slint::Color::from_rgb_u8(214, 214, 214);
+    }
+    let best = (0..HUES).max_by(|a, b| weights[*a].total_cmp(&weights[*b])).unwrap_or(0);
+    let (hue, saturation, _) = hsv(sums[best].map(|sum| sum / weights[best]));
+    let mut color = rgb(hue, saturation.clamp(0.45, 0.85), 0.92);
+    // Biru dan merah pekat terlalu gelap, jadi dicampur putih sampai terbaca.
+    while luminance(color) < 0.36 {
+        color = color.map(|value| value + (1.0 - value) * 0.08);
+    }
+    let [r, g, b] = color.map(|value| (value * 255.0).round() as u8);
+    slint::Color::from_rgb_u8(r, g, b)
+}
+
+fn hsv([r, g, b]: [f32; 3]) -> (f32, f32, f32) {
+    let (high, low) = (r.max(g).max(b), r.min(g).min(b));
+    let range = high - low;
+    if range <= f32::EPSILON {
+        return (0.0, 0.0, high);
+    }
+    let sector = if high == r {
+        ((g - b) / range).rem_euclid(6.0)
+    } else if high == g {
+        (b - r) / range + 2.0
+    } else {
+        (r - g) / range + 4.0
+    };
+    (sector * 60.0, range / high, high)
+}
+
+fn rgb(hue: f32, saturation: f32, value: f32) -> [f32; 3] {
+    [5.0, 3.0, 1.0].map(|offset: f32| {
+        let k = (offset + hue / 60.0) % 6.0;
+        value - value * saturation * k.min(4.0 - k).clamp(0.0, 1.0)
+    })
+}
+
+/// Terang relatif menurut WCAG.
+fn luminance(color: [f32; 3]) -> f32 {
+    let [r, g, b] = color.map(|value| {
+        if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+    });
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
 /// Sampul Lagu yang Disukai: gradasi ungu dengan hati putih.
 pub fn liked(size: u32) -> Pixels {
     let mut pixels = Pixels::new(size, size);
@@ -180,7 +282,7 @@ pub fn liked(size: u32) -> Pixels {
 
 #[cfg(test)]
 mod tests {
-    use super::allowed;
+    use super::*;
 
     #[test]
     fn hanya_mengunduh_dari_cdn_spotify() {
@@ -194,5 +296,36 @@ mod tests {
         ] {
             assert!(!allowed(url));
         }
+    }
+
+    #[test]
+    fn aksen_terbaca_dan_serona_dengan_sampul() {
+        let fill = |r, g, b| {
+            let mut pixels = Pixels::new(8, 8);
+            pixels.make_mut_slice().fill(Rgba8Pixel::new(r, g, b, 255));
+            accent(&pixels)
+        };
+        for (r, g, b) in [(10, 10, 120), (120, 0, 0), (20, 90, 30), (250, 240, 20), (128, 128, 128)]
+        {
+            let color = fill(r, g, b);
+            let values = [color.red(), color.green(), color.blue()].map(|v| f32::from(v) / 255.0);
+            assert!(luminance(values) >= 0.35, "{color:?}");
+        }
+        let blue = fill(10, 10, 120);
+        assert!(blue.blue() > blue.red() && blue.blue() > blue.green());
+        let red = fill(120, 0, 0);
+        assert!(red.red() > red.green() && red.red() > red.blue());
+    }
+
+    #[test]
+    fn sampul_yang_gagal_diminta_lagi() {
+        let (queue, requests) = channel();
+        install(queue, |_| {});
+        let key = Key { url: "https://i.scdn.co/image/a".into(), size: 64, circle: false };
+        assert!(get(&key).is_none() && get(&key).is_none());
+        assert_eq!(requests.try_iter().count(), 1);
+        (0..ATTEMPTS).for_each(|_| failed(key.clone()));
+        assert!(get(&key).is_none());
+        assert_eq!(requests.try_iter().count(), 1);
     }
 }

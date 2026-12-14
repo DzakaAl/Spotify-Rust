@@ -677,3 +677,156 @@ msgstr "Quitada de {}"
 
 msgid "Izin mengubah playlist belum ada. Putuskan lalu hubungkan lagi di Pengaturan."
 msgstr "Aún no hay permiso para editar playlists. Desconecta y vuelve a conectar en Ajustes."
+
+msgid "Edit profil"
+msgstr "Editar perfil"
+
+msgid "Atur playlist di profil"
+msgstr "Elegir playlists del perfil"
+
+msgid "Playlist di profil"
+msgstr "Playlists en tu perfil"
+
+msgid "Playlist yang aktif bisa dilihat semua orang di profilmu."
+msgstr "Cualquiera puede ver las playlists que actives."
+
+msgid "Selesai"
+msgstr "Listo"
+
+msgid "Perangkat itu menolak perintah ini"
+msgstr "Ese dispositivo rechazó la acción"
+
+msgid "Perangkat itu sudah tidak aktif"
+msgstr "Ese dispositivo ya no está activo"
+
+msgid "Buka Spotify"
+msgstr "Abrir Spotify"
+
+msgid "Mini player"
+msgstr "Minirreproductor"
+
+msgid "Keluar dari aplikasi"
+msgstr "Salir"
+
+msgid "Kembali ke jendela penuh"
+msgstr "Volver a la ventana completa"
+
+msgid "Diputar di {}"
+msgstr "Sonando en {}"
+
+msgid "Putar di"
+msgstr "Reproducir en"
+
+msgid "{} (komputer ini)"
+msgstr "{} (este ordenador)"
+
+msgid "Perangkat tidak muncul? Buka Spotify di sana dulu."
+msgstr "¿No aparece? Abre Spotify primero en ese dispositivo."
+
+msgid "Baru diputar"
+msgstr "Escuchado recientemente"
+
+msgid "Hubungkan ulang untuk melihat lagu yang baru diputar"
+msgstr "Vuelve a conectar para ver lo que has escuchado"
+
+msgid "Hubungkan ulang"
+msgstr "Volver a conectar"
+
+msgid "Tetap jalan saat ditutup"
+msgstr "Seguir abierto al cerrar"
+
+msgid "Musik terus diputar, dan aplikasi ada di ikon tray"
+msgstr "La música sigue y la app queda en la bandeja"
+
+msgid "Musik dijeda oleh timer tidur"
+msgstr "El temporizador ha pausado la música"
+
+msgid "Akhir lagu ini"
+msgstr "Al acabar esta canción"
+
+msgid "Statistik gagal dihapus: {}"
+msgstr "No se pudieron borrar las estadísticas: {}"
+
+msgid "Timer tidur"
+msgstr "Temporizador"
+
+msgid "Berhenti: {}"
+msgstr "Se detiene: {}"
+
+msgid "{} menit"
+msgstr "{} minutos"
+
+msgid "Matikan timer"
+msgstr "Desactivar temporizador"
+
+msgid "Hapus statistik?"
+msgstr "¿Borrar estadísticas?"
+
+msgid "Semua catatan mendengarkan di komputer ini dihapus dan tidak bisa dikembalikan."
+msgstr "Se borrará todo el historial de este ordenador. No se puede deshacer."
+
+msgid "Statistik"
+msgstr "Estadísticas"
+
+msgid "Rentang waktu"
+msgstr "Periodo"
+
+msgid "7 hari"
+msgstr "7 días"
+
+msgid "30 hari"
+msgstr "30 días"
+
+msgid "Jam mendengarkan"
+msgstr "Escucha por hora"
+
+msgid "Pukul {}:00 • {}"
+msgstr "{}:00 • {}"
+
+msgid "{} kali"
+msgstr "{} veces"
+
+msgid "Belum ada catatan"
+msgstr "Aún no hay datos"
+
+msgid "Lagu yang kamu dengar mulai sekarang akan muncul di sini."
+msgstr "Las canciones que escuches a partir de ahora aparecerán aquí."
+
+msgid "Nyalakan pencatatan di bawah untuk memulai."
+msgstr "Activa el registro abajo para empezar."
+
+msgid "Waktu mendengarkan"
+msgstr "Tiempo de escucha"
+
+msgid "Lagu berbeda"
+msgstr "Canciones distintas"
+
+msgid "Artis berbeda"
+msgstr "Artistas distintos"
+
+msgid "Hari berturut-turut"
+msgstr "Días seguidos"
+
+msgid "Lagu teratas"
+msgstr "Canciones top"
+
+msgid "Artis teratas"
+msgstr "Artistas top"
+
+msgid "Catat yang kudengar"
+msgstr "Registrar lo que escucho"
+
+msgid "Hanya disimpan di komputer ini"
+msgstr "Solo se guarda en este ordenador"
+
+msgid "Hapus catatan"
+msgstr "Borrar historial"
+
+msgid "Warna mengikuti sampul"
+msgstr "Colores según la portada"
+
+msgid "Warna aksen berubah sesuai lagu yang diputar"
+msgstr "El color cambia con cada canción"
+
+msgid "Dipakai selama sampul belum ada"
+msgstr "Se usa mientras no haya portada"

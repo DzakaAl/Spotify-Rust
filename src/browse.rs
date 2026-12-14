@@ -20,6 +20,7 @@ pub enum Place {
     Home,
     Settings,
     Profile,
+    Stats,
     Search(String),
     /// Playlist, album, atau lagu yang disukai.
     List(Song),
@@ -36,7 +37,7 @@ impl Place {
                 Some(Source::Album(list.uri.clone()))
             }
             Self::List(list) => Some(Source::Playlist(list.uri.clone())),
-            Self::Home | Self::Settings | Self::Artist(_) => None,
+            Self::Home | Self::Settings | Self::Stats | Self::Artist(_) => None,
         }
     }
 
@@ -60,6 +61,7 @@ impl Place {
             Self::Home => ui::View::Home,
             Self::Settings => ui::View::Settings,
             Self::Profile => ui::View::Profile,
+            Self::Stats => ui::View::Stats,
             Self::Search(_) => ui::View::Search,
             Self::List(_) => ui::View::List,
             Self::Artist(_) => ui::View::Artist,
@@ -194,6 +196,8 @@ impl App {
             }
         }
         match &place {
+            Place::Stats => self.show_stats(),
+            Place::Home if self.connected.get() => self.ask_web(Request::Recent),
             Place::Search(text) => {
                 library.set_search_text(text.as_str().into());
                 library.set_tab(ui::SearchTab::All);
@@ -203,6 +207,7 @@ impl App {
             }
             Place::Profile => {
                 self.artists.set(&[]);
+                self.ask_web(Request::Profile);
                 self.ask_web(Request::TopArtists);
             }
             Place::Artist(artist) => {
@@ -251,8 +256,10 @@ impl App {
                 let own: Vec<Song> = playlists.iter().filter(|p| p.editable).cloned().collect();
                 self.own_playlists.set(&own);
                 self.library_cards.set(&playlists);
+                self.show_profile_playlists(&playlists);
                 self.library.set(&[vec![songs::liked_songs()], playlists].concat());
             }
+            Event::Public(uri, public) => self.mark_public(&uri, public),
             Event::PlaylistCreated(uri) => self.open_item(&uri, ""),
             Event::PlaylistChanged(uri) => {
                 let open = self.browse.borrow().place.item().is_some_and(|item| item.uri == uri);
@@ -359,7 +366,7 @@ impl App {
     pub fn search(&self, text: &str) -> bool {
         let text = text.trim();
         if let Some(uri) = parse_link(text) {
-            self.act(|player| player.play(&uri));
+            self.play_uri(&uri);
             return true;
         }
         if text.contains("spotify.com/") || !self.connected.get() {
@@ -409,7 +416,7 @@ impl App {
             // Setelah hasil pencarian, Spotify yang memilih kelanjutannya.
             Some(Source::Search(_)) | None => {
                 drop(browse);
-                return self.act(|player| player.play(&track));
+                return self.play_uri(&track);
             }
             _ => Play::Songs(songs),
         };
@@ -420,12 +427,12 @@ impl App {
         let place = self.browse.borrow().place.clone();
         let current = place.item().is_some_and(|item| item.uri == self.player.borrow().context);
         match place {
-            _ if current => self.act(Player::toggle_play),
+            _ if current => self.toggle_play(),
             Place::Artist(artist) => self.ask_web(Request::Play(Play::Artist(artist.uri))),
             Place::List(list)
                 if !is_liked_songs(&list) && self.browse.borrow().original_order() =>
             {
-                self.act(|player| player.play(&list.uri));
+                self.play_uri(&list.uri);
             }
             _ => self.play_track(0),
         }
@@ -479,6 +486,35 @@ impl App {
         }
     }
 
+    /// Langsung terlihat di layar; dikembalikan lewat `Event::Public` kalau Spotify menolak.
+    pub fn set_public(&self, uri: &str, public: bool) {
+        self.mark_public(uri, public);
+        self.ask_web(Request::SetPublic { uri: uri.to_owned(), public });
+    }
+
+    fn mark_public(&self, uri: &str, public: bool) {
+        for list in [&self.library, &self.library_cards, &self.own_playlists] {
+            let mut songs = list.songs.borrow().clone();
+            songs.iter_mut().filter(|item| item.uri == uri).for_each(|item| item.public = public);
+            list.set(&songs);
+        }
+        if let Some(item) = self.browse.borrow_mut().place.item_mut().filter(|i| i.uri == uri) {
+            item.public = public;
+        }
+        let playlists = self.library_cards.songs.borrow().clone();
+        self.show_profile_playlists(&playlists);
+        if let Some(window) = self.window.upgrade() {
+            self.show_page(&window);
+        }
+    }
+
+    fn show_profile_playlists(&self, playlists: &[Song]) {
+        let owned: Vec<Song> = playlists.iter().filter(|item| item.owned).cloned().collect();
+        let public: Vec<Song> = owned.iter().filter(|item| item.public).cloned().collect();
+        self.profile_choices.set(&owned);
+        self.profile_cards.set(&public);
+    }
+
     /// Menyimpan atau melepas playlist dan album. Playlist sendiri yang dilepas berarti dihapus.
     pub fn save_item(&self, uri: &str, saved: bool) {
         let Some(window) = self.window.upgrade() else { return };
@@ -506,11 +542,15 @@ impl App {
             &self.library,
             &self.library_cards,
             &self.own_playlists,
+            &self.profile_choices,
+            &self.profile_cards,
             &self.artists,
             &self.albums,
             &self.found_playlists,
+            &self.recent,
         ];
         lists.iter().for_each(|list| list.set(&[]));
+        window.global::<ui::Library>().set_recent_locked(false);
         *self.browse.borrow_mut() = Browse::default();
         window.global::<ui::Library>().set_ready(false);
         self.show_place();

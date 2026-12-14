@@ -20,7 +20,7 @@ export struct Track {
     cover: image,
 }
 
-export enum View { home, list, artist, profile, search, settings }
+export enum View { home, list, artist, profile, stats, search, settings }
 export enum SearchTab { all, tracks, artists, albums, playlists }
 export enum SortBy { custom, title, artist, album, added, duration }
 export enum ListStatus { ready, loading, empty, failed }
@@ -31,6 +31,8 @@ export enum WindowAction { minimize, maximize, close }
 
 // Gambar dari tema sistem; kosong jika tombolnya digambar sendiri.
 export struct WindowButton { action: WindowAction, icon: image, hover: image, pressed: image }
+
+export struct Device { id: string, name: string, active: bool, local: bool }
 
 export global Player {
     in property <Track> current;
@@ -51,6 +53,18 @@ export global Player {
     in property <bool> liked;
     in property <[Track]> queue;
     in property <[Track]> cards;
+    // Nama perangkat lain yang sedang memutar; kosong jika diputar di sini
+    in property <string> remote;
+    in property <[Device]> devices;
+    in property <bool> finding-devices;
+    // Tinggi bilah pemutar, dengan baris tambahan selama diputar di perangkat lain
+    out property <length> bar-height: self.remote != "" ? 124px : 88px;
+    // Sisa waktu timer tidur; kosong jika mati
+    in property <string> sleep;
+    // Menit, -1 untuk akhir lagu ini, atau 0 untuk mematikan
+    callback set-sleep(int);
+    callback find-devices();
+    callback transfer(string);
     callback toggle-play();
     callback next();
     callback previous();
@@ -71,6 +85,9 @@ export global Library {
     in property <[Track]> own-playlists;
     // Semua playlist dengan sampul besar
     in property <[Track]> playlist-cards;
+    // Playlist buatan pengguna, dan yang ia tampilkan di profil
+    in property <[Track]> profile-choices;
+    in property <[Track]> profile-cards;
 
     // Playlist, album, atau artis yang dibuka
     in property <Track> page;
@@ -96,6 +113,9 @@ export global Library {
     in property <[Track]> artists;
     in property <[Track]> albums;
     in property <[Track]> found-playlists;
+    in property <[Track]> recent;
+    // Login belum punya izin membaca riwayat
+    in property <bool> recent-locked;
 
     // Mencari lagu atau memutar tautan; hasilnya apakah kotaknya perlu dikosongkan
     callback search(string) -> bool;
@@ -106,6 +126,7 @@ export global Library {
     // Lagu kedua boleh kosong, atau langsung dimasukkan ke playlist baru
     callback create-playlist(string, string);
     callback edit-playlist(string, string, string, bool);
+    callback set-public(string, bool);
     callback save-item(string, bool);
     callback add-to-playlist(string, string);
     callback remove-from-playlist(string);
@@ -136,6 +157,28 @@ export global Describe {
     }
 }
 
+// Catatan mendengarkan di komputer ini
+export global Stats {
+    // 7 hari, 30 hari, atau semua
+    in-out property <int> period;
+    in-out property <bool> recording: true;
+    in property <int> minutes;
+    in property <int> songs;
+    in property <int> artists;
+    in property <int> streak;
+    // Menit untuk tiap jam dalam sehari, dan yang terbanyak
+    in property <[int]> hours;
+    in property <int> busiest;
+    // `count` berisi jumlah pemutaran
+    in property <[Track]> top-songs;
+    in property <[Track]> top-artists;
+    callback load();
+    callback clear();
+    public function ask-clear() {
+        Overlay.kind = OverlayKind.clear-stats;
+    }
+}
+
 export global Account {
     in property <string> name;
     in property <string> initial;
@@ -147,6 +190,8 @@ export global Account {
     callback connect(string);
     callback cancel();
     callback disconnect();
+    // Login ulang dengan Client ID yang sama
+    callback reconnect();
     // Keluar dari akun di Web API dan Soloist
     callback log-out();
 }
@@ -156,6 +201,7 @@ export global Settings {
     in-out property <int> language;
     callback change-language(int);
     in-out property <bool> library-collapsed: false;
+    in-out property <bool> close-to-tray: true;
     in-out property <float> start-volume: 0.4;
     // 200 MB, 500 MB, atau 1 GB
     in-out property <int> cache-limit: 0;
@@ -185,6 +231,11 @@ export global Shell {
     in property <[WindowButton]> right-buttons;
     // Ruang untuk tombol bawaan macOS di kiri atas
     in property <length> native-inset;
+    // Ikon tray tersedia
+    in property <bool> tray;
+    in property <bool> mini;
+    callback set-mini(bool);
+    callback quit();
     callback window-action(WindowAction);
     callback open-page(string);
 }
@@ -203,6 +254,7 @@ export global Navigation {
     callback go-home();
     callback go-settings();
     callback go-profile();
+    callback go-stats();
     callback go-back();
     callback go-forward();
     // URI dan nama yang ditampilkan selama keterangan lengkapnya dimuat
@@ -225,7 +277,7 @@ export global Navigation {
 }
 
 // Menu dan dialog di atas semua halaman
-export enum OverlayKind { none, track-menu, list-menu, sort-menu, picker, create, edit, delete, log-out }
+export enum OverlayKind { none, track-menu, list-menu, sort-menu, device-menu, sleep-menu, clear-stats, picker, create, edit, delete, profile-playlists, log-out }
 export global Overlay {
     in-out property <OverlayKind> kind;
     in-out property <Track> track;

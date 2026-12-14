@@ -677,3 +677,156 @@ msgstr "Dibuang dari {}"
 
 msgid "Izin mengubah playlist belum ada. Putuskan lalu hubungkan lagi di Pengaturan."
 msgstr "Kebenaran mengubah senarai main belum ada. Putuskan dan sambung semula di Tetapan."
+
+msgid "Edit profil"
+msgstr "Edit profil"
+
+msgid "Atur playlist di profil"
+msgstr "Pilih senarai main di profil"
+
+msgid "Playlist di profil"
+msgstr "Senarai main di profil"
+
+msgid "Playlist yang aktif bisa dilihat semua orang di profilmu."
+msgstr "Senarai main yang dihidupkan boleh dilihat oleh semua orang."
+
+msgid "Selesai"
+msgstr "Selesai"
+
+msgid "Perangkat itu menolak perintah ini"
+msgstr "Peranti itu menolak arahan ini"
+
+msgid "Perangkat itu sudah tidak aktif"
+msgstr "Peranti itu tidak lagi aktif"
+
+msgid "Buka Spotify"
+msgstr "Buka Spotify"
+
+msgid "Mini player"
+msgstr "Pemain mini"
+
+msgid "Keluar dari aplikasi"
+msgstr "Keluar daripada aplikasi"
+
+msgid "Kembali ke jendela penuh"
+msgstr "Kembali ke tetingkap penuh"
+
+msgid "Diputar di {}"
+msgstr "Dimainkan di {}"
+
+msgid "Putar di"
+msgstr "Mainkan di"
+
+msgid "{} (komputer ini)"
+msgstr "{} (komputer ini)"
+
+msgid "Perangkat tidak muncul? Buka Spotify di sana dulu."
+msgstr "Peranti tidak muncul? Buka Spotify di sana dahulu."
+
+msgid "Baru diputar"
+msgstr "Baru dimainkan"
+
+msgid "Hubungkan ulang untuk melihat lagu yang baru diputar"
+msgstr "Sambung semula untuk melihat lagu yang baru dimainkan"
+
+msgid "Hubungkan ulang"
+msgstr "Sambung semula"
+
+msgid "Tetap jalan saat ditutup"
+msgstr "Terus berjalan apabila ditutup"
+
+msgid "Musik terus diputar, dan aplikasi ada di ikon tray"
+msgstr "Muzik terus dimainkan dan aplikasi berada di dulang sistem"
+
+msgid "Musik dijeda oleh timer tidur"
+msgstr "Muzik dijeda oleh pemasa tidur"
+
+msgid "Akhir lagu ini"
+msgstr "Akhir lagu ini"
+
+msgid "Statistik gagal dihapus: {}"
+msgstr "Statistik gagal dipadam: {}"
+
+msgid "Timer tidur"
+msgstr "Pemasa tidur"
+
+msgid "Berhenti: {}"
+msgstr "Berhenti: {}"
+
+msgid "{} menit"
+msgstr "{} minit"
+
+msgid "Matikan timer"
+msgstr "Matikan pemasa"
+
+msgid "Hapus statistik?"
+msgstr "Padam statistik?"
+
+msgid "Semua catatan mendengarkan di komputer ini dihapus dan tidak bisa dikembalikan."
+msgstr "Semua catatan pendengaran di komputer ini akan dipadam dan tidak boleh dipulihkan."
+
+msgid "Statistik"
+msgstr "Statistik"
+
+msgid "Rentang waktu"
+msgstr "Julat masa"
+
+msgid "7 hari"
+msgstr "7 hari"
+
+msgid "30 hari"
+msgstr "30 hari"
+
+msgid "Jam mendengarkan"
+msgstr "Pendengaran mengikut jam"
+
+msgid "Pukul {}:00 • {}"
+msgstr "Pukul {}:00 • {}"
+
+msgid "{} kali"
+msgstr "{} kali"
+
+msgid "Belum ada catatan"
+msgstr "Belum ada catatan"
+
+msgid "Lagu yang kamu dengar mulai sekarang akan muncul di sini."
+msgstr "Lagu yang anda dengar mulai sekarang akan muncul di sini."
+
+msgid "Nyalakan pencatatan di bawah untuk memulai."
+msgstr "Hidupkan catatan di bawah untuk bermula."
+
+msgid "Waktu mendengarkan"
+msgstr "Masa mendengar"
+
+msgid "Lagu berbeda"
+msgstr "Lagu berbeza"
+
+msgid "Artis berbeda"
+msgstr "Artis berbeza"
+
+msgid "Hari berturut-turut"
+msgstr "Hari berturut-turut"
+
+msgid "Lagu teratas"
+msgstr "Lagu teratas"
+
+msgid "Artis teratas"
+msgstr "Artis teratas"
+
+msgid "Catat yang kudengar"
+msgstr "Catat yang saya dengar"
+
+msgid "Hanya disimpan di komputer ini"
+msgstr "Hanya disimpan di komputer ini"
+
+msgid "Hapus catatan"
+msgstr "Padam catatan"
+
+msgid "Warna mengikuti sampul"
+msgstr "Warna mengikut kulit album"
+
+msgid "Warna aksen berubah sesuai lagu yang diputar"
+msgstr "Warna aksen berubah mengikut lagu"
+
+msgid "Dipakai selama sampul belum ada"
+msgstr "Digunakan sementara kulit album belum ada"

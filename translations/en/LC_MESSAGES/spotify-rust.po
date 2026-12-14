@@ -677,3 +677,156 @@ msgstr "Removed from {}"
 
 msgid "Izin mengubah playlist belum ada. Putuskan lalu hubungkan lagi di Pengaturan."
 msgstr "The app can't edit playlists yet. Disconnect and connect again in Settings."
+
+msgid "Edit profil"
+msgstr "Edit profile"
+
+msgid "Atur playlist di profil"
+msgstr "Choose profile playlists"
+
+msgid "Playlist di profil"
+msgstr "Playlists on your profile"
+
+msgid "Playlist yang aktif bisa dilihat semua orang di profilmu."
+msgstr "Anyone can see the playlists you turn on."
+
+msgid "Selesai"
+msgstr "Done"
+
+msgid "Perangkat itu menolak perintah ini"
+msgstr "That device refused this action"
+
+msgid "Perangkat itu sudah tidak aktif"
+msgstr "That device is no longer active"
+
+msgid "Buka Spotify"
+msgstr "Open Spotify"
+
+msgid "Mini player"
+msgstr "Mini player"
+
+msgid "Keluar dari aplikasi"
+msgstr "Quit"
+
+msgid "Kembali ke jendela penuh"
+msgstr "Back to full window"
+
+msgid "Diputar di {}"
+msgstr "Playing on {}"
+
+msgid "Putar di"
+msgstr "Play on"
+
+msgid "{} (komputer ini)"
+msgstr "{} (this computer)"
+
+msgid "Perangkat tidak muncul? Buka Spotify di sana dulu."
+msgstr "Don't see your device? Open Spotify on it first."
+
+msgid "Baru diputar"
+msgstr "Recently played"
+
+msgid "Hubungkan ulang untuk melihat lagu yang baru diputar"
+msgstr "Reconnect to see your recently played songs"
+
+msgid "Hubungkan ulang"
+msgstr "Reconnect"
+
+msgid "Tetap jalan saat ditutup"
+msgstr "Keep running when closed"
+
+msgid "Musik terus diputar, dan aplikasi ada di ikon tray"
+msgstr "Music keeps playing, and the app stays in the tray"
+
+msgid "Musik dijeda oleh timer tidur"
+msgstr "Paused by the sleep timer"
+
+msgid "Akhir lagu ini"
+msgstr "End of this song"
+
+msgid "Statistik gagal dihapus: {}"
+msgstr "Couldn't delete stats: {}"
+
+msgid "Timer tidur"
+msgstr "Sleep timer"
+
+msgid "Berhenti: {}"
+msgstr "Stops: {}"
+
+msgid "{} menit"
+msgstr "{} minutes"
+
+msgid "Matikan timer"
+msgstr "Turn off timer"
+
+msgid "Hapus statistik?"
+msgstr "Delete stats?"
+
+msgid "Semua catatan mendengarkan di komputer ini dihapus dan tidak bisa dikembalikan."
+msgstr "All listening history on this computer will be deleted. This can't be undone."
+
+msgid "Statistik"
+msgstr "Stats"
+
+msgid "Rentang waktu"
+msgstr "Time range"
+
+msgid "7 hari"
+msgstr "7 days"
+
+msgid "30 hari"
+msgstr "30 days"
+
+msgid "Jam mendengarkan"
+msgstr "Listening by hour"
+
+msgid "Pukul {}:00 • {}"
+msgstr "{}:00 • {}"
+
+msgid "{} kali"
+msgstr "{} plays"
+
+msgid "Belum ada catatan"
+msgstr "Nothing here yet"
+
+msgid "Lagu yang kamu dengar mulai sekarang akan muncul di sini."
+msgstr "Songs you listen to from now on will show up here."
+
+msgid "Nyalakan pencatatan di bawah untuk memulai."
+msgstr "Turn on tracking below to get started."
+
+msgid "Waktu mendengarkan"
+msgstr "Time listened"
+
+msgid "Lagu berbeda"
+msgstr "Different songs"
+
+msgid "Artis berbeda"
+msgstr "Different artists"
+
+msgid "Hari berturut-turut"
+msgstr "Day streak"
+
+msgid "Lagu teratas"
+msgstr "Top songs"
+
+msgid "Artis teratas"
+msgstr "Top artists"
+
+msgid "Catat yang kudengar"
+msgstr "Track what I play"
+
+msgid "Hanya disimpan di komputer ini"
+msgstr "Stored only on this computer"
+
+msgid "Hapus catatan"
+msgstr "Delete history"
+
+msgid "Warna mengikuti sampul"
+msgstr "Match cover colors"
+
+msgid "Warna aksen berubah sesuai lagu yang diputar"
+msgstr "The accent color changes with the song"
+
+msgid "Dipakai selama sampul belum ada"
+msgstr "Used until a cover is available"

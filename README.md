@@ -27,10 +27,14 @@ Pada pengukuran di Linux, seluruh prosesnya memakai sekitar 80 MB RAM saat memut
 | | |
 |---|---|
 | **Pemutaran** | Putar, jeda, lompat, geser posisi, volume, acak, ulangi, dan antrean otomatis |
-| **Koleksi** | Playlist, Lagu yang Disukai, album, artis, dan profil |
+| **Perangkat** | Pindahkan musik ke HP, speaker, atau perangkat lain, lalu kendalikan dari sini |
+| **Mini player dan tray** | Jendela kecil, dan musik tetap jalan saat jendela ditutup |
+| **Timer tidur** | Volume mengecil perlahan, lalu musik dijeda setelah waktu tertentu atau di akhir lagu |
+| **Statistik** | Lagu, artis, dan jam mendengarkan terbanyak, hanya disimpan di komputermu |
+| **Koleksi** | Playlist, Lagu yang Disukai, album, artis, profil, dan lagu yang baru diputar |
 | **Pencarian** | Lagu, artis, album, dan playlist |
 | **Kelola playlist** | Buat, edit, hapus, tambah dan pindahkan lagu, cari, serta urutkan |
-| **Tampilan** | Menyesuaikan lebar jendela dan bilah judul tiap sistem, termasuk tema GNOME |
+| **Tampilan** | Warna mengikuti sampul lagu. Menyesuaikan lebar jendela dan bilah judul tiap sistem, termasuk tema GNOME |
 | **Keamanan** | Kunci dan login tersimpan di penyimpanan kunci sistem |
 | **Bahasa** | Indonesia, Inggris, Melayu, Spanyol, dan Jepang |
 
@@ -62,6 +66,8 @@ Yang dibutuhkan: akun Spotify Premium, dan aplikasi Spotify di HP untuk pairing 
 |---|---|
 | Lagu melompat terus, atau login ditolak | Tekan **Coba lagi** untuk pairing ulang. Kalau tetap ditolak, buat kunci baru, lalu tekan **Ganti kunci**. |
 | Perangkat tidak muncul di HP | Pastikan Wi-Fi-nya sama, lalu periksa VPN dan firewall. |
+| Lagu yang baru diputar tidak muncul | Tekan **Hubungkan ulang** di beranda. Login lama belum punya izinnya. |
+| Ikon tray tidak ada di GNOME | Aktifkan ekstensi AppIndicator. Tanpa itu, menutup jendela berarti keluar. |
 | Playlist tidak bisa diubah | Buka **Pengaturan**, tekan **Putuskan**, lalu **Hubungkan** lagi. |
 | Penyebabnya belum jelas | Jalankan dengan `SPOTIFY_RUST_LOG=1`, lalu periksa `soloist/soloist.log` di folder data aplikasi. |
 
@@ -97,8 +103,12 @@ cargo run --release
 │   ├── app.rs        Penghubung UI, Soloist, dan Web API
 │   ├── browse.rs     Navigasi, daftar lagu, dan playlist
 │   ├── player.rs     Status pemutar
+│   ├── remote.rs     Memutar di perangkat lain
+│   ├── sleep.rs      Timer tidur
+│   ├── stats.rs      Statistik mendengarkan
 │   ├── soloist.rs    Proses Soloist dan API lokalnya
 │   ├── titlebar.rs   Bilah judul tiap sistem
+│   ├── window.rs     Tray dan mini player
 │   └── web/          Login dan Web API
 ├── tests/          Soloist dan Web API tiruan
 ├── translations/   Terjemahan (.po)

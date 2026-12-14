@@ -96,7 +96,8 @@ export component TrackRow inherits Rectangle {
     in property <bool> show-added;
     callback clicked <=> touch.clicked;
     property <bool> active: Player.has-song && root.track.uri == Player.current.uri;
-    property <bool> hovered: touch.has-hover || more.hovered || artist.hovered;
+    property <bool> hovered: touch.has-hover || more.hovered || artist.hovered || root.album-hovered;
+    property <bool> album-hovered;
     property <length> rest: root.width - 172px - (root.show-album ? 16px : 0px) - (root.show-added ? 116px : 0px);
     height: Theme.compact ? 36px : 56px;
     border-radius: 4px;
@@ -156,7 +157,13 @@ export component TrackRow inherits Rectangle {
         if root.show-album: VerticalLayout {
             width: root.rest * 0.42;
             alignment: center;
-            LinkText { preferred-height: 19px; text: root.track.album; uri: root.track.album-uri; bright: root.hovered; }
+            LinkText {
+                preferred-height: 19px;
+                text: root.track.album;
+                uri: root.track.album-uri;
+                bright: root.hovered;
+                changed hovered => { root.album-hovered = self.hovered; }
+            }
         }
         if root.show-added: Label { width: 100px; text: root.track.added; color: Theme.muted; }
         Label { width: 48px; horizontal-alignment: right; text: root.track.duration; color: Theme.muted; }

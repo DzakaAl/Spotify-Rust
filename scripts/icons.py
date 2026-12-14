@@ -31,6 +31,7 @@ def render(name):
 
 circle = render("icon.svg")
 circle.resize((256, 256), Image.LANCZOS).save(icons / "linux.png", optimize=True)
+circle.resize((64, 64), Image.LANCZOS).save(icons / "tray.png", optimize=True)
 circle.crop(circle.getbbox()).resize((256, 256), Image.LANCZOS).save(
     icons / "windows.ico", sizes=[(size, size) for size in (16, 20, 24, 32, 40, 48, 64, 128, 256)]
 )

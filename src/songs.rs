@@ -53,6 +53,11 @@ pub fn tint(song: &Song, size: u32) -> slint::Color {
     pixels.map_or(slint::Color::from_rgb_u8(38, 38, 38), |pixels| covers::tint(&pixels))
 }
 
+/// Warna aksen dari sampulnya, jika sudah termuat.
+pub fn accent(song: &Song, size: u32) -> Option<slint::Color> {
+    covers::get(&cover_key(song, size)).map(|pixels| covers::accent(&pixels))
+}
+
 fn kind(uri: &str) -> ItemKind {
     match uri.split(':').nth(1) {
         _ if uri == LIKED => ItemKind::Liked,
@@ -126,9 +131,15 @@ impl Songs {
     }
 
     pub fn set(&self, songs: &[Song]) {
-        if *self.songs.borrow() != songs {
-            *self.songs.borrow_mut() = songs.to_vec();
-            self.notify.reset();
+        let old = self.songs.replace(songs.to_vec());
+        let same_rows =
+            old.len() == songs.len() && old.iter().zip(songs).all(|(old, new)| old.uri == new.uri);
+        if !same_rows {
+            return self.notify.reset();
+        }
+        // Daftar yang sama cukup diperbarui di baris yang berubah, tanpa berkedip.
+        for (row, _) in old.iter().zip(songs).enumerate().filter(|(_, (old, new))| old != new) {
+            self.notify.row_changed(row + self.lead);
         }
     }
 

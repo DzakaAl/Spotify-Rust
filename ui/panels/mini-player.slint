@@ -1,0 +1,52 @@
+import { Theme } from "../theme.slint";
+import { Library, Player, Shell, WindowAction } from "../state.slint";
+import { Label, Cover } from "../components/basics.slint";
+import { IconButton, PlayButton } from "../components/buttons.slint";
+import { Slider } from "../components/inputs.slint";
+
+// Isi jendela saat diciutkan. Bisa digeser dari mana saja di luar tombol.
+export component MiniPlayer inherits Rectangle {
+    property <length> top: Shell.native-inset > 0 ? 24px : 0px;
+    background: Player.tint.mix(Theme.panel, 45%);
+    WindowMoveArea {
+        TouchArea { double-clicked => { Shell.set-mini(false); } }
+    }
+    Cover { x: 12px; y: root.top + 12px; width: 80px; height: 80px; source: Player.current.cover; }
+    Label { x: 104px; y: root.top + 12px; width: root.width - 180px; height: 22px; text: Player.has-song ? Player.current.title : @tr("Belum ada lagu yang diputar"); font-weight: 700; }
+    Label { x: 104px; y: root.top + 34px; width: root.width - 116px; height: 18px; text: Player.current.artist; font-size: 12px; color: #ffffffb3; }
+    HorizontalLayout {
+        x: root.width - self.width - 8px;
+        y: root.top + 6px;
+        width: self.preferred-width;
+        height: 28px;
+        IconButton { height: 28px; icon: @image-url("../icons/expand.svg"); label: @tr("Kembali ke jendela penuh"); clicked => { Shell.set-mini(false); } }
+        if Shell.custom-frame: IconButton { height: 28px; icon: @image-url("../icons/close.svg"); label: @tr("Tutup"); clicked => { Shell.window-action(WindowAction.close); } }
+    }
+    HorizontalLayout {
+        x: 100px;
+        y: root.top + 58px;
+        width: self.preferred-width;
+        height: 34px;
+        spacing: 6px;
+        IconButton { icon: @image-url("../icons/previous.svg"); label: @tr("Sebelumnya"); enabled: Player.can-previous; clicked => { Player.previous(); } }
+        PlayButton { width: 33px; playing: Player.playing; clicked => { Player.toggle-play(); } }
+        IconButton { icon: @image-url("../icons/next.svg"); label: @tr("Berikutnya"); enabled: Player.can-next; clicked => { Player.next(); } }
+        if Library.ready && Player.has-song: IconButton {
+            icon: Player.liked ? @image-url("../icons/liked.svg") : @image-url("../icons/like.svg");
+            icon-size: 18px;
+            colored: Player.liked;
+            label: Player.liked ? @tr("Hapus dari Lagu yang Disukai") : @tr("Tambahkan ke Lagu yang Disukai");
+            clicked => { Player.toggle-like(); }
+        }
+    }
+    HorizontalLayout {
+        x: 12px;
+        y: root.top + 104px;
+        width: root.width - 24px;
+        height: 16px;
+        spacing: 8px;
+        Label { text: Player.elapsed; font-size: 11px; color: #ffffffb3; }
+        Slider { horizontal-stretch: 1; label: @tr("Posisi lagu"); value: Player.progress; enabled: Player.can-seek; changed(at) => { Player.seek(at); } }
+        Label { text: Player.has-song ? Player.current.duration : "0:00"; font-size: 11px; color: #ffffffb3; }
+    }
+}

@@ -1,4 +1,5 @@
 //! Status pemutar: mengolah event Soloist dan menyusun perintah untuknya.
+use crate::web::{Control, Playback};
 use serde_json::{Value, json};
 
 /// Lagu yang berhenti sendiri secepat ini setelah mulai dicoba sekali lagi.
@@ -32,6 +33,9 @@ pub struct Song {
     pub count: u32,
     /// Playlist milik pengguna, yang isinya boleh diubah.
     pub editable: bool,
+    /// Playlist yang dibuat pengguna; yang kolaboratif bisa milik orang lain.
+    pub owned: bool,
+    /// Tampil di profil pemiliknya.
     pub public: bool,
 }
 
@@ -278,6 +282,55 @@ impl Player {
         (self.position.ms + moved).min(duration)
     }
 
+    /// Musik pindah ke perangkat lain.
+    pub fn deactivated(&mut self) {
+        self.active = false;
+    }
+
+    pub fn refresh(&mut self) -> Vec<Value> {
+        vec![command("get_state"), self.ask_queue()]
+    }
+
+    /// Meniru keadaan perangkat lain yang sedang memutar.
+    pub fn mirror(&mut self, playback: Playback, now: u64) {
+        self.user_acted();
+        self.song = playback.song;
+        self.playing = playback.playing;
+        self.context = playback.context;
+        self.position = Position { ms: playback.position_ms, at: now, speed: 1.0 };
+        self.volume = playback.volume;
+        self.shuffle = playback.shuffle;
+        self.repeat = playback.repeat;
+        self.actions = playback.actions;
+    }
+
+    /// Hasil perintah ke perangkat lain, ditampilkan sebelum kabar berikutnya datang.
+    pub fn expect(&mut self, control: &Control, now: u64) {
+        match control {
+            Control::Play | Control::Pause => {
+                let ms = self.position_ms(now);
+                self.position = Position { ms, at: now, speed: 1.0 };
+                self.playing = *control == Control::Play;
+            }
+            Control::Seek(ms) => self.position = Position { ms: *ms, at: now, speed: 1.0 },
+            Control::Volume(level) => self.volume = *level,
+            Control::Shuffle(on) => self.shuffle = *on,
+            Control::Repeat(repeat) => self.repeat = *repeat,
+            Control::Next | Control::Previous | Control::Queue(_) => {}
+        }
+    }
+
+    pub fn remaining_ms(&self, now: u64) -> u64 {
+        let duration = self.song.as_ref().map_or(0, |song| song.duration_ms);
+        duration.saturating_sub(self.position_ms(now))
+    }
+
+    /// Posisi pada bagian lagu `at`, dari 0 sampai 1.
+    pub fn position_at(&self, at: f32) -> u64 {
+        let duration = self.song.as_ref().map_or(0, |song| song.duration_ms);
+        (duration as f64 * f64::from(at.clamp(0.0, 1.0))) as u64
+    }
+
     /// Menjadikan Soloist perangkat aktif jika belum.
     fn activated(&self, command: Value) -> Vec<Value> {
         if self.active { vec![command] } else { vec![self::command("activate"), command] }
@@ -306,9 +359,7 @@ impl Player {
 
     /// `at` adalah bagian lagu, dari 0 sampai 1.
     pub fn seek(&self, at: f32) -> Vec<Value> {
-        let duration = self.song.as_ref().map_or(0, |song| song.duration_ms);
-        let position = (duration as f64 * f64::from(at.clamp(0.0, 1.0))) as u64;
-        vec![json!({"type": "command", "command": "seek", "position_ms": position})]
+        vec![json!({"type": "command", "command": "seek", "position_ms": self.position_at(at)})]
     }
 
     /// `level` dari 0 sampai 1.
@@ -338,6 +389,16 @@ impl Player {
             Repeat::Track => {
                 vec![toggle("set_repeat_track", false), toggle("set_repeat_context", false)]
             }
+        }
+    }
+}
+
+impl Repeat {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Context,
+            Self::Context => Self::Track,
+            Self::Track => Self::Off,
         }
     }
 }
@@ -386,6 +447,20 @@ mod tests {
             assert_eq!(parse_link(link), None);
         }
         assert_eq!(parse_link(&format!("spotify:episode:{ID}")), None);
+    }
+
+    #[test]
+    fn meniru_perangkat_lain() {
+        let mut player = Player::default();
+        let song = Song { duration_ms: 100_000, ..Song::default() };
+        player.song = Some(song);
+        player.expect(&Control::Seek(10_000), 1000);
+        player.expect(&Control::Play, 1000);
+        assert_eq!(player.position_ms(3000), 12_000);
+        player.expect(&Control::Pause, 3000);
+        assert!(!player.playing);
+        assert_eq!(player.position_ms(9000), 12_000);
+        assert_eq!(player.position_at(0.5), 50_000);
     }
 
     #[test]

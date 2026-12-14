@@ -60,7 +60,16 @@ export component Slider inherits Rectangle {
 
 export component Switch inherits Rectangle {
     in-out property <bool> checked;
+    // Keadaannya hanya diubah pemiliknya, setelah `toggled`
+    in property <bool> controlled;
     in property <string> label;
+    callback toggled();
+    function toggle() {
+        if !root.controlled {
+            root.checked = !root.checked;
+        }
+        root.toggled();
+    }
     width: 42px;
     height: 24px;
     border-radius: 12px;
@@ -69,8 +78,8 @@ export component Switch inherits Rectangle {
     accessible-label: root.label;
     accessible-checkable: true;
     accessible-checked: root.checked;
-    accessible-action-default => { root.checked = !root.checked; }
-    TouchArea { mouse-cursor: pointer; clicked => { root.checked = !root.checked; } }
+    accessible-action-default => { root.toggle(); }
+    TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } }
     Rectangle {
         x: root.checked ? 20px : 2px;
         width: 20px;

@@ -1,7 +1,7 @@
 //! Pengaturan pengguna, disimpan saat aplikasi ditutup.
 use crate::{
     i18n, soloist,
-    ui::{App, Settings, Theme},
+    ui::{App, Settings, Stats, Theme},
 };
 use serde_json::{Value, json};
 use slint::{Color, ComponentHandle};
@@ -24,10 +24,13 @@ pub fn load(window: &App) -> soloist::Options {
     settings.set_language(language as i32);
     i18n::select(language);
     if let Some(accent) = saved["accent"].as_u64().and_then(|color| u32::try_from(color).ok()) {
-        theme.set_accent(Color::from_argb_encoded(accent | 0xff00_0000));
+        theme.set_chosen(Color::from_argb_encoded(accent | 0xff00_0000));
     }
+    theme.set_follow_cover(saved["follow_cover"] != false);
+    window.global::<Stats>().set_recording(saved["record_stats"] != false);
     theme.set_compact(saved["compact"] == true);
     settings.set_library_collapsed(saved["library_collapsed"] == true);
+    settings.set_close_to_tray(saved["close_to_tray"] != false);
     if let Some(volume) = saved["start_volume"].as_f64() {
         settings.set_start_volume(volume.clamp(0.0, 1.0) as f32);
     }
@@ -48,9 +51,12 @@ pub fn skip_connect() -> bool {
 pub fn save(window: &App, skip_connect: bool) -> io::Result<()> {
     let (theme, settings) = (window.global::<Theme>(), window.global::<Settings>());
     let saved = json!({
-        "accent": theme.get_accent().as_argb_encoded(),
+        "follow_cover": theme.get_follow_cover(),
+        "record_stats": window.global::<Stats>().get_recording(),
+        "accent": theme.get_chosen().as_argb_encoded(),
         "compact": theme.get_compact(),
         "library_collapsed": settings.get_library_collapsed(),
+        "close_to_tray": settings.get_close_to_tray(),
         "start_volume": settings.get_start_volume(),
         "language": i18n::code(settings.get_language() as usize),
         "skip_connect": skip_connect,

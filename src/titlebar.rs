@@ -6,6 +6,7 @@
 use crate::ui;
 use slint::{
     ComponentHandle,
+    platform::WindowEvent,
     winit_030::winit::window::{Theme, WindowAttributes},
 };
 
@@ -47,7 +48,7 @@ pub fn setup(window: &ui::App) {
         match action {
             ui::WindowAction::Minimize => window.set_minimized(true),
             ui::WindowAction::Maximize => window.set_maximized(!window.is_maximized()),
-            ui::WindowAction::Close => drop(slint::quit_event_loop()),
+            ui::WindowAction::Close => window.dispatch_event(WindowEvent::CloseRequested),
         }
     });
 }

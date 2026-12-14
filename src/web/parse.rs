@@ -52,6 +52,7 @@ pub fn playlist(entry: &Value, user: &str) -> Option<Song> {
         description: plain(entry["description"].as_str().unwrap_or_default()),
         count: total.unwrap_or(0) as u32,
         editable: owner["id"] == user || entry["collaborative"] == true,
+        owned: owner["id"] == user,
         public: entry["public"] == true,
         ..item(entry)?
     })

@@ -1,0 +1,193 @@
+import { Theme } from "../theme.slint";
+import { Describe, ItemKind, Navigation, Player, Stats, Track } from "../state.slint";
+import { Label, Cover } from "../components/basics.slint";
+import { TextButton } from "../components/buttons.slint";
+import { Choice, Switch } from "../components/inputs.slint";
+
+component Tile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    height: 88px;
+    border-radius: Theme.radius;
+    background: Theme.raised;
+    accessible-role: text;
+    accessible-label: root.label + ": " + root.value;
+    Label { x: 16px; y: 14px; width: parent.width - 32px; height: 20px; text: root.label; font-size: 13px; color: Theme.muted; }
+    Label { x: 16px; y: 38px; width: parent.width - 32px; height: 36px; text: root.value; font-size: 26px; font-weight: 800; }
+}
+
+// Menit mendengarkan untuk tiap jam dalam sehari
+component HourChart inherits Rectangle {
+    property <length> slot: (root.width - 32px) / 24;
+    property <length> plot: 120px;
+    property <int> hovered: -1;
+    height: 216px;
+    border-radius: Theme.radius;
+    background: Theme.raised;
+    Label { x: 16px; y: 14px; height: 20px; text: @tr("Jam mendengarkan"); font-weight: 700; }
+    Label {
+        x: root.width - self.width - 16px;
+        y: 14px;
+        height: 20px;
+        text: root.hovered < 0 ? "" : @tr("Pukul {}:00 • {}", root.hovered, Describe.length(Stats.hours[root.hovered]));
+        font-size: 13px;
+        color: Theme.muted;
+    }
+    Rectangle { x: 16px; y: 52px + root.plot; width: root.width - 32px; height: 1px; background: Theme.line; }
+    for minutes[hour] in Stats.hours: Rectangle {
+        x: 16px + hour * root.slot;
+        y: 52px;
+        width: root.slot;
+        height: root.plot + 28px;
+        accessible-role: text;
+        accessible-label: @tr("Pukul {}:00 • {}", hour, Describe.length(minutes));
+        touch := TouchArea {
+            changed has-hover => {
+                if self.has-hover {
+                    root.hovered = hour;
+                } else if root.hovered == hour {
+                    root.hovered = -1;
+                }
+            }
+        }
+        if minutes > 0: Rectangle {
+            width: min(20px, root.slot - 3px);
+            height: max(3px, root.plot * minutes / max(1, Stats.busiest));
+            y: root.plot - self.height;
+            border-top-left-radius: min(4px, self.height);
+            border-top-right-radius: min(4px, self.height);
+            background: root.hovered == hour ? Theme.text : Theme.accent;
+        }
+        if mod(hour, 6) == 0 || hour == 23: Label { x: (parent.width - self.width) / 2; y: root.plot + 8px; height: 16px; text: hour; font-size: 12px; color: Theme.muted; }
+    }
+}
+
+component RankRow inherits Rectangle {
+    in property <Track> track;
+    in property <int> number;
+    in property <int> most;
+    height: 56px;
+    border-radius: 4px;
+    background: touch.has-hover ? Theme.overlay : transparent;
+    accessible-role: button;
+    accessible-label: root.number + ". " + root.track.title + ", " + @tr("{} kali", root.track.count);
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if root.track.kind == ItemKind.track {
+                Player.play-uri(root.track.uri);
+            } else {
+                Navigation.open-item(root.track.uri, root.track.title);
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Label { width: 20px; text: root.number; color: Theme.muted; horizontal-alignment: right; }
+        VerticalLayout {
+            alignment: center;
+            Cover { width: 40px; height: 40px; round: root.track.kind == ItemKind.artist; source: root.track.cover; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 5px;
+            Label { text: root.track.title; }
+            if root.track.kind == ItemKind.track: Label { text: root.track.artist; font-size: 12px; color: Theme.muted; }
+            if root.track.kind == ItemKind.artist: Rectangle {
+                height: 4px;
+                Rectangle { x: 0; width: parent.width * root.track.count / max(1, root.most); border-radius: 2px; background: Theme.accent; }
+            }
+        }
+        Label { text: @tr("{} kali", root.track.count); font-size: 13px; color: Theme.muted; horizontal-alignment: right; }
+    }
+}
+
+component Ranking inherits VerticalLayout {
+    in property <string> title;
+    in property <[Track]> items;
+    alignment: start;
+    Label { height: 44px; text: root.title; font-size: 20px; font-weight: 800; }
+    for item[i] in root.items: RankRow { track: item; number: i + 1; most: root.items[0].count; }
+}
+
+export component StatsPage inherits Flickable {
+    property <bool> wide: root.width >= 640px;
+    content-width: self.width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        padding: 24px;
+        spacing: 16px;
+        Label { height: 44px; text: @tr("Statistik"); font-size: 32px; font-weight: 800; }
+        HorizontalLayout {
+            alignment: start;
+            Choice {
+                label: @tr("Rentang waktu");
+                options: [@tr("7 hari"), @tr("30 hari"), @tr("Semua")];
+                selected: Stats.period;
+                picked(i) => { Stats.period = i; Stats.load(); }
+            }
+        }
+        if Stats.songs == 0: Rectangle {
+            height: 120px;
+            border-radius: Theme.radius;
+            background: Theme.raised;
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                Label { text: @tr("Belum ada catatan"); font-size: 16px; font-weight: 700; horizontal-alignment: center; }
+                Label { text: Stats.recording ? @tr("Lagu yang kamu dengar mulai sekarang akan muncul di sini.") : @tr("Nyalakan pencatatan di bawah untuk memulai."); color: Theme.muted; horizontal-alignment: center; }
+            }
+        }
+        if Stats.songs > 0: Rectangle {
+            property <int> columns: root.wide ? 4 : 2;
+            property <length> cell: (self.width + 12px) / self.columns;
+            height: root.wide ? 88px : 188px;
+            for tile[i] in [
+                { label: @tr("Waktu mendengarkan"), value: Describe.length(Stats.minutes) },
+                { label: @tr("Lagu berbeda"), value: "" + Stats.songs },
+                { label: @tr("Artis berbeda"), value: "" + Stats.artists },
+                { label: @tr("Hari berturut-turut"), value: "" + Stats.streak },
+            ]: Tile {
+                x: mod(i, parent.columns) * parent.cell;
+                y: floor(i / parent.columns) * 100px;
+                width: parent.cell - 12px;
+                label: tile.label;
+                value: tile.value;
+            }
+        }
+        if Stats.songs > 0: HourChart {}
+        if Stats.songs > 0 && root.wide: HorizontalLayout {
+            spacing: 24px;
+            Ranking { width: (root.width - 72px) / 2; title: @tr("Lagu teratas"); items: Stats.top-songs; }
+            Ranking { width: (root.width - 72px) / 2; title: @tr("Artis teratas"); items: Stats.top-artists; }
+        }
+        if Stats.songs > 0 && !root.wide: Ranking { title: @tr("Lagu teratas"); items: Stats.top-songs; }
+        if Stats.songs > 0 && !root.wide: Ranking { title: @tr("Artis teratas"); items: Stats.top-artists; }
+        HorizontalLayout {
+            height: 56px;
+            spacing: 16px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 3px;
+                Label { text: @tr("Catat yang kudengar"); }
+                Label { text: @tr("Hanya disimpan di komputer ini"); font-size: 13px; color: Theme.muted; }
+            }
+            if Stats.songs > 0 || Stats.streak > 0: VerticalLayout {
+                alignment: center;
+                TextButton { outline: true; text: @tr("Hapus catatan"); clicked => { Stats.ask-clear(); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                Switch { label: @tr("Catat yang kudengar"); checked <=> Stats.recording; }
+            }
+        }
+    }
+}

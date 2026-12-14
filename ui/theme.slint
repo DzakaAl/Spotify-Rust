@@ -12,6 +12,13 @@ export global Theme {
     out property <color> danger: #f3727f;
     out property <length> gap: 8px;
     out property <length> radius: 8px;
-    in-out property <color> accent: #1ed760;
+    // Jarak isi bilah pemutar ke tepi jendela
+    out property <length> bar-padding: 20px;
+    // Warna pilihan pengguna, dan warna dari sampul lagu yang diputar
+    in-out property <color> chosen: #1ed760;
+    in-out property <bool> follow-cover: true;
+    in property <color> cover;
+    in property <bool> has-cover;
+    out property <color> accent: self.follow-cover && self.has-cover ? self.cover : self.chosen;
     in-out property <bool> compact: false;
 }

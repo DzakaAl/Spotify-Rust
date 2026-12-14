@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Web API tiruan dengan data buatan. Mencetak alamatnya, lalu melayani sampai dihentikan."""
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 liked, expired_once, created = set(), [], []
+phone = {"active": False, "track": 4, "playing": True, "volume": 60}
 
 
 def track(n, title="Lagu nomor"):
@@ -93,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(page(12, query, album) if rest.endswith("/albums") else artist(number))
         if kind == "albums":
             return self.reply(page(12, query, track) if rest.endswith("/tracks") else album(number))
-        if kind == "playlists" and "/" not in rest:
+        if kind == "playlists" and "/" not in rest and "terkunci" not in rest:
             return self.reply(playlist(number))
         if path.startswith("/playlists/"):
             if "terkunci" in path:
@@ -108,8 +110,31 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/me/library":
             (liked.add if self.command == "PUT" else liked.discard)(query["uris"])
             return self.reply(None)
+        if path == "/me/player/recently-played":
+            if "UJI_TANPA_RIWAYAT" in os.environ:
+                return self.reply({}, 403)
+            return self.reply({"items": [{"track": track(n % 5 + 1), "played_at": ""} for n in range(20)]})
+        device = {"id": "hp", "name": "HP Uji", "is_active": phone["active"], "is_restricted": False, "volume_percent": phone["volume"]}
         if path == "/me/player/devices":
-            return self.reply({"devices": []})
+            return self.reply({"devices": [device, {"id": "tv", "name": "TV", "is_restricted": True}]})
+        if path == "/me/player/queue" and self.command == "GET":
+            return self.reply({"queue": [track(phone["track"] + n) for n in range(1, 6)]})
+        if path == "/me/player":
+            if self.command == "PUT":
+                phone["active"] = json.loads(body)["device_ids"] == ["hp"]
+            elif phone["active"]:
+                return self.reply({"device": device, "item": track(phone["track"]), "is_playing": phone["playing"],
+                                   "progress_ms": 30000, "shuffle_state": False, "repeat_state": "off", "actions": {"disallows": {}}})
+            return self.reply(None)
+        if path.startswith("/me/player/") and phone["active"]:
+            action = path.rpartition("/")[2]
+            if action in ("play", "pause"):
+                phone["playing"] = action == "play"
+                if body:
+                    phone["track"] = int(json.loads(body).get("uris", ["a:1"])[0].split(":")[-1])
+            elif action == "volume":
+                phone["volume"] = int(query["volume_percent"])
+            return self.reply(None)
         self.reply({}, 404)
 
     do_GET = do_POST = do_PUT = do_DELETE = serve
