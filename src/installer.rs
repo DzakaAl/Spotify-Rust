@@ -38,7 +38,13 @@ pub fn install(program: &Path, progress: &dyn Fn(f32)) -> Res<()> {
     let folder = program.parent().ok_or("folder Soloist tidak dikenali")?;
     fs::create_dir_all(folder)?;
     let download = Temporary(folder.join("soloist.unduhan"));
-    fetch(&format!("{SERVER}{archive}"), &download.0, progress)?;
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .https_only(true)
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_global(Some(Duration::from_secs(600)))
+        .build()
+        .into();
+    fetch(&agent, &format!("{SERVER}{archive}"), &download.0, progress)?;
     let unpacked = Temporary(folder.join("soloist.baru"));
     extract(&download.0, &unpacked.0)?;
     #[cfg(unix)]
@@ -58,13 +64,7 @@ impl Drop for Temporary {
     }
 }
 
-fn fetch(url: &str, target: &Path, progress: &dyn Fn(f32)) -> Res<()> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .https_only(true)
-        .timeout_connect(Some(Duration::from_secs(15)))
-        .timeout_global(Some(Duration::from_secs(600)))
-        .build()
-        .into();
+pub fn fetch(agent: &ureq::Agent, url: &str, target: &Path, progress: &dyn Fn(f32)) -> Res<()> {
     let mut response = agent.get(url).call()?;
     let total = response.body().content_length().unwrap_or(0);
     if total > SIZE_LIMIT {

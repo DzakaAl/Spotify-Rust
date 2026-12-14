@@ -830,3 +830,63 @@ msgstr "再生中の曲に合わせて色が変わります"
 
 msgid "Dipakai selama sampul belum ada"
 msgstr "ジャケットがない間に使われます"
+
+msgid "Tanda tangan pembaruan tidak cocok, jadi tidak dipasang. Coba lagi nanti."
+msgstr "更新の署名が一致しないため、インストールしませんでした。後でもう一度お試しください。"
+
+msgid "Rilis terbaru tidak bisa dibaca"
+msgstr "最新リリースを読み取れませんでした"
+
+msgid "Unduhan pembaruan rusak. Coba lagi."
+msgstr "更新のダウンロードが破損しています。もう一度お試しください。"
+
+msgid "Pemasangan dibatalkan"
+msgstr "インストールをキャンセルしました"
+
+msgid "Pembaruan gagal dipasang. Unduh installernya dari halaman rilis."
+msgstr "更新をインストールできませんでした。リリースページからインストーラーをダウンロードしてください。"
+
+msgid "Versi {} tersedia"
+msgstr "バージョン{}が利用可能です"
+
+msgid "Musik berhenti sebentar, lalu aplikasi terbuka lagi. Login dan pengaturanmu tetap tersimpan."
+msgstr "音楽が少し止まり、アプリが再起動します。ログインと設定は保持されます。"
+
+msgid "Mengunduh... {}%"
+msgstr "ダウンロード中... {}%"
+
+msgid "Memasang... Sistem mungkin meminta kata sandi komputermu."
+msgstr "インストール中... コンピューターのパスワードを求められる場合があります。"
+
+msgid "Buka halaman rilis"
+msgstr "リリースページを開く"
+
+msgid "Lewati versi ini"
+msgstr "このバージョンをスキップ"
+
+msgid "Nanti"
+msgstr "後で"
+
+msgid "Perbarui"
+msgstr "更新"
+
+msgid "Pembaruan"
+msgstr "アップデート"
+
+msgid "Memeriksa..."
+msgstr "確認中..."
+
+msgid "Sudah versi terbaru"
+msgstr "最新バージョンです"
+
+msgid "Dari halaman rilis di GitHub"
+msgstr "GitHubのリリースページから"
+
+msgid "Periksa sekarang"
+msgstr "今すぐ確認"
+
+msgid "Periksa otomatis"
+msgstr "自動で確認"
+
+msgid "Sekali sehari. Pemasangan selalu menunggu persetujuanmu."
+msgstr "1日1回。承認なしにインストールされることはありません。"

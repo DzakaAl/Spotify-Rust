@@ -87,6 +87,14 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 - Folder data Soloist hanya bisa dibaca pemiliknya. Token dan kunci tidak masuk log.
 - Unduhan hanya lewat HTTPS dari `soloist-builds.spotifycdn.com`; ekstraksi menolak tautan dan path tidak aman.
 
+## Pembaruan aplikasi
+
+- Versi terbaru dibaca dari pengalihan `releases/latest`, bukan API GitHub yang dibatasi 60 permintaan per jam. Diperiksa 10 detik setelah dibuka, lalu sekali sehari.
+- Workflow rilis menandatangani `SHA256SUMS` dengan Ed25519. Kunci rahasianya hanya ada di GitHub Secrets (`UPDATE_SIGNING_KEY`), dan pasangannya di `assets/update.pub`. Kalau kuncinya hilang atau diganti, pengguna harus memasang satu versi secara manual.
+- Nama berkas di daftar itu memuat versinya, jadi rilis lama tidak bisa disajikan sebagai versi baru.
+- Linux: `pkexec` menyalin dan memeriksa ulang `.deb` di folder milik root sebelum `apt-get install`. macOS: bundelnya diganti di tempat. Windows: installer berjalan diam-diam setelah aplikasi ditutup.
+- Build dari kode sumber tidak memeriksa pembaruan.
+
 ## Pembaruan Soloist
 
 Soloist diunduh otomatis ke folder data aplikasi karena Spotify melarangnya dibagikan bersama aplikasi lain. Build berlaku 90 hari; aplikasi mengambil yang baru saat dibuka jika yang terpasang berumur lebih dari 60 hari atau sudah kedaluwarsa (kode keluar 10). Build lama tetap dipakai kalau pembaruannya gagal.

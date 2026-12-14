@@ -179,6 +179,23 @@ export global Stats {
     }
 }
 
+export enum UpdateState { idle, checking, current, available, downloading, installing, failed }
+export global Updater {
+    // Dipasang dari installer; build dari kode sumber tidak bisa diperbarui di sini
+    in property <bool> supported;
+    in property <UpdateState> state;
+    in property <string> version;
+    in property <string> changes;
+    in property <float> progress;
+    in property <string> error;
+    in-out property <bool> automatic: true;
+    // Versi yang tidak perlu ditawarkan lagi
+    in-out property <string> skipped;
+    callback check();
+    callback install();
+    callback skip();
+}
+
 export global Account {
     in property <string> name;
     in property <string> initial;
@@ -277,7 +294,7 @@ export global Navigation {
 }
 
 // Menu dan dialog di atas semua halaman
-export enum OverlayKind { none, track-menu, list-menu, sort-menu, device-menu, sleep-menu, clear-stats, picker, create, edit, delete, profile-playlists, log-out }
+export enum OverlayKind { none, track-menu, list-menu, sort-menu, device-menu, sleep-menu, clear-stats, update, picker, create, edit, delete, profile-playlists, log-out }
 export global Overlay {
     in-out property <OverlayKind> kind;
     in-out property <Track> track;

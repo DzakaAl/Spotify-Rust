@@ -830,3 +830,63 @@ msgstr "The accent color changes with the song"
 
 msgid "Dipakai selama sampul belum ada"
 msgstr "Used until a cover is available"
+
+msgid "Tanda tangan pembaruan tidak cocok, jadi tidak dipasang. Coba lagi nanti."
+msgstr "The update's signature doesn't match, so it wasn't installed. Try again later."
+
+msgid "Rilis terbaru tidak bisa dibaca"
+msgstr "Couldn't read the latest release"
+
+msgid "Unduhan pembaruan rusak. Coba lagi."
+msgstr "The update download is corrupted. Try again."
+
+msgid "Pemasangan dibatalkan"
+msgstr "Installation canceled"
+
+msgid "Pembaruan gagal dipasang. Unduh installernya dari halaman rilis."
+msgstr "Couldn't install the update. Download the installer from the release page."
+
+msgid "Versi {} tersedia"
+msgstr "Version {} is available"
+
+msgid "Musik berhenti sebentar, lalu aplikasi terbuka lagi. Login dan pengaturanmu tetap tersimpan."
+msgstr "Music stops briefly, then the app reopens. Your login and settings are kept."
+
+msgid "Mengunduh... {}%"
+msgstr "Downloading... {}%"
+
+msgid "Memasang... Sistem mungkin meminta kata sandi komputermu."
+msgstr "Installing... Your system may ask for your computer password."
+
+msgid "Buka halaman rilis"
+msgstr "Open release page"
+
+msgid "Lewati versi ini"
+msgstr "Skip this version"
+
+msgid "Nanti"
+msgstr "Later"
+
+msgid "Perbarui"
+msgstr "Update"
+
+msgid "Pembaruan"
+msgstr "Updates"
+
+msgid "Memeriksa..."
+msgstr "Checking..."
+
+msgid "Sudah versi terbaru"
+msgstr "You're up to date"
+
+msgid "Dari halaman rilis di GitHub"
+msgstr "From the GitHub release page"
+
+msgid "Periksa sekarang"
+msgstr "Check now"
+
+msgid "Periksa otomatis"
+msgstr "Check automatically"
+
+msgid "Sekali sehari. Pemasangan selalu menunggu persetujuanmu."
+msgstr "Once a day. Nothing is installed without your approval."

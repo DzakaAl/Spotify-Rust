@@ -830,3 +830,63 @@ msgstr "El color cambia con cada canción"
 
 msgid "Dipakai selama sampul belum ada"
 msgstr "Se usa mientras no haya portada"
+
+msgid "Tanda tangan pembaruan tidak cocok, jadi tidak dipasang. Coba lagi nanti."
+msgstr "La firma de la actualización no coincide y no se instaló. Inténtalo más tarde."
+
+msgid "Rilis terbaru tidak bisa dibaca"
+msgstr "No se pudo leer la última versión"
+
+msgid "Unduhan pembaruan rusak. Coba lagi."
+msgstr "La descarga está dañada. Inténtalo de nuevo."
+
+msgid "Pemasangan dibatalkan"
+msgstr "Instalación cancelada"
+
+msgid "Pembaruan gagal dipasang. Unduh installernya dari halaman rilis."
+msgstr "No se pudo instalar. Descarga el instalador desde la página de versiones."
+
+msgid "Versi {} tersedia"
+msgstr "Versión {} disponible"
+
+msgid "Musik berhenti sebentar, lalu aplikasi terbuka lagi. Login dan pengaturanmu tetap tersimpan."
+msgstr "La música se detiene un momento y la app se vuelve a abrir. Tu sesión y ajustes se conservan."
+
+msgid "Mengunduh... {}%"
+msgstr "Descargando... {}%"
+
+msgid "Memasang... Sistem mungkin meminta kata sandi komputermu."
+msgstr "Instalando... Puede que el sistema pida la contraseña de tu ordenador."
+
+msgid "Buka halaman rilis"
+msgstr "Abrir página de versiones"
+
+msgid "Lewati versi ini"
+msgstr "Omitir esta versión"
+
+msgid "Nanti"
+msgstr "Más tarde"
+
+msgid "Perbarui"
+msgstr "Actualizar"
+
+msgid "Pembaruan"
+msgstr "Actualizaciones"
+
+msgid "Memeriksa..."
+msgstr "Comprobando..."
+
+msgid "Sudah versi terbaru"
+msgstr "Ya tienes la última versión"
+
+msgid "Dari halaman rilis di GitHub"
+msgstr "Desde la página de versiones en GitHub"
+
+msgid "Periksa sekarang"
+msgstr "Comprobar ahora"
+
+msgid "Periksa otomatis"
+msgstr "Comprobar automáticamente"
+
+msgid "Sekali sehari. Pemasangan selalu menunggu persetujuanmu."
+msgstr "Una vez al día. Nada se instala sin tu permiso."

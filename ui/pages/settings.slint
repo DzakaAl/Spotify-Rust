@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Account, Library, Overlay, OverlayKind, Settings, Setup, Shell } from "../state.slint";
+import { Account, Library, Overlay, OverlayKind, Settings, Setup, Shell, Updater, UpdateState } from "../state.slint";
 import { Label } from "../components/basics.slint";
 import { TextButton } from "../components/buttons.slint";
 import { Choice, Slider, Switch } from "../components/inputs.slint";
@@ -156,6 +156,32 @@ export component SettingsPage inherits Flickable {
             title: @tr("Batas cache lagu");
             detail: @tr("Berlaku setelah aplikasi dibuka ulang");
             Choice { label: @tr("Batas cache lagu"); options: ["200 MB", "500 MB", "1 GB"]; selected: Settings.cache-limit; picked(i) => { Settings.cache-limit = i; } }
+        }
+
+        if Updater.supported: Heading { text: @tr("Pembaruan"); }
+        if Updater.supported: SettingRow {
+            title: Updater.state == UpdateState.checking ? @tr("Memeriksa...")
+                : Updater.state == UpdateState.current ? @tr("Sudah versi terbaru")
+                : Updater.version != "" ? @tr("Versi {} tersedia", Updater.version)
+                : @tr("Versi {}", Shell.version);
+            detail: @tr("Dari halaman rilis di GitHub");
+            TextButton {
+                property <bool> found: Updater.version != "" && Updater.state != UpdateState.current;
+                outline: !self.found;
+                text: self.found ? @tr("Perbarui") : @tr("Periksa sekarang");
+                clicked => {
+                    if self.found {
+                        Overlay.kind = OverlayKind.update;
+                    } else {
+                        Updater.check();
+                    }
+                }
+            }
+        }
+        if Updater.supported: SettingRow {
+            title: @tr("Periksa otomatis");
+            detail: @tr("Sekali sehari. Pemasangan selalu menunggu persetujuanmu.");
+            Switch { label: @tr("Periksa otomatis"); checked <=> Updater.automatic; }
         }
 
         Label { height: 64px; text: @tr("Versi {}", Shell.version); font-size: 13px; color: Theme.muted; }

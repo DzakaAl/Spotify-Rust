@@ -127,6 +127,11 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
     stats.on_load(call(App::show_stats));
     stats.on_clear(call(App::clear_stats));
 
+    let updater = window.global::<ui::Updater>();
+    updater.on_check(call(App::check_updates));
+    updater.on_install(call(App::install_update));
+    updater.on_skip(call(App::skip_update));
+
     let account = window.global::<ui::Account>();
     account.on_cancel(call(|app| app.ask_web(web::Request::CancelLogin)));
     account.on_reconnect(call(App::reconnect));
@@ -204,6 +209,7 @@ fn open_page(page: &str, user: &str) -> std::io::Result<()> {
         return open::that_detached(profile_url(user).as_str());
     }
     let url = match page {
+        "releases" => "https://github.com/DzakaAl/Spotify-Rust/releases/latest",
         "account" => "https://www.spotify.com/account/",
         "web-dashboard" => "https://developer.spotify.com/dashboard",
         "soloist-key" => "https://developer.spotify.com/dashboard/soloist",

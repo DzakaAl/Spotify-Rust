@@ -830,3 +830,63 @@ msgstr "Warna aksen berubah mengikut lagu"
 
 msgid "Dipakai selama sampul belum ada"
 msgstr "Digunakan sementara kulit album belum ada"
+
+msgid "Tanda tangan pembaruan tidak cocok, jadi tidak dipasang. Coba lagi nanti."
+msgstr "Tandatangan kemas kini tidak sepadan, jadi tidak dipasang. Cuba lagi nanti."
+
+msgid "Rilis terbaru tidak bisa dibaca"
+msgstr "Keluaran terbaharu tidak dapat dibaca"
+
+msgid "Unduhan pembaruan rusak. Coba lagi."
+msgstr "Muat turun kemas kini rosak. Cuba lagi."
+
+msgid "Pemasangan dibatalkan"
+msgstr "Pemasangan dibatalkan"
+
+msgid "Pembaruan gagal dipasang. Unduh installernya dari halaman rilis."
+msgstr "Kemas kini gagal dipasang. Muat turun pemasang dari halaman keluaran."
+
+msgid "Versi {} tersedia"
+msgstr "Versi {} tersedia"
+
+msgid "Musik berhenti sebentar, lalu aplikasi terbuka lagi. Login dan pengaturanmu tetap tersimpan."
+msgstr "Muzik berhenti sebentar, kemudian aplikasi dibuka semula. Log masuk dan tetapan anda kekal disimpan."
+
+msgid "Mengunduh... {}%"
+msgstr "Memuat turun... {}%"
+
+msgid "Memasang... Sistem mungkin meminta kata sandi komputermu."
+msgstr "Memasang... Sistem mungkin meminta kata laluan komputer anda."
+
+msgid "Buka halaman rilis"
+msgstr "Buka halaman keluaran"
+
+msgid "Lewati versi ini"
+msgstr "Langkau versi ini"
+
+msgid "Nanti"
+msgstr "Nanti"
+
+msgid "Perbarui"
+msgstr "Kemas kini"
+
+msgid "Pembaruan"
+msgstr "Kemas kini aplikasi"
+
+msgid "Memeriksa..."
+msgstr "Memeriksa..."
+
+msgid "Sudah versi terbaru"
+msgstr "Sudah versi terbaharu"
+
+msgid "Dari halaman rilis di GitHub"
+msgstr "Dari halaman keluaran di GitHub"
+
+msgid "Periksa sekarang"
+msgstr "Periksa sekarang"
+
+msgid "Periksa otomatis"
+msgstr "Periksa secara automatik"
+
+msgid "Sekali sehari. Pemasangan selalu menunggu persetujuanmu."
+msgstr "Sekali sehari. Pemasangan sentiasa menunggu persetujuan anda."

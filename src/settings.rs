@@ -1,7 +1,7 @@
 //! Pengaturan pengguna, disimpan saat aplikasi ditutup.
 use crate::{
     i18n, soloist,
-    ui::{App, Settings, Stats, Theme},
+    ui::{App, Settings, Stats, Theme, Updater},
 };
 use serde_json::{Value, json};
 use slint::{Color, ComponentHandle};
@@ -28,6 +28,9 @@ pub fn load(window: &App) -> soloist::Options {
     }
     theme.set_follow_cover(saved["follow_cover"] != false);
     window.global::<Stats>().set_recording(saved["record_stats"] != false);
+    let updater = window.global::<Updater>();
+    updater.set_automatic(saved["check_updates"] != false);
+    updater.set_skipped(saved["skipped_update"].as_str().unwrap_or_default().into());
     theme.set_compact(saved["compact"] == true);
     settings.set_library_collapsed(saved["library_collapsed"] == true);
     settings.set_close_to_tray(saved["close_to_tray"] != false);
@@ -51,6 +54,8 @@ pub fn skip_connect() -> bool {
 pub fn save(window: &App, skip_connect: bool) -> io::Result<()> {
     let (theme, settings) = (window.global::<Theme>(), window.global::<Settings>());
     let saved = json!({
+        "check_updates": window.global::<Updater>().get_automatic(),
+        "skipped_update": window.global::<Updater>().get_skipped().as_str(),
         "follow_cover": theme.get_follow_cover(),
         "record_stats": window.global::<Stats>().get_recording(),
         "accent": theme.get_chosen().as_argb_encoded(),

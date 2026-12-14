@@ -11,7 +11,9 @@ use crate::{
         LARGE, MEDIUM, SMALL, Songs, accent, clock, cover, cover_key, liked_songs, tint, track,
     },
     stats::Listener,
-    ui, web,
+    ui,
+    update::{Release, Updater},
+    web,
     window::Full,
 };
 use serde_json::Value;
@@ -74,6 +76,9 @@ pub struct App {
     pub listener: RefCell<Listener>,
     pub top_songs: Rc<Songs>,
     pub top_artists: Rc<Songs>,
+    pub updater: RefCell<Updater>,
+    /// Versi baru yang dibuka setelah aplikasi ini ditutup.
+    pub relaunch: RefCell<Option<Release>>,
     pub tray: RefCell<Option<ui::Tray>>,
     pub full: Cell<Option<Full>>,
     pub browse: RefCell<Browse>,
@@ -125,6 +130,8 @@ impl App {
             listener: RefCell::default(),
             top_songs: Songs::new(SMALL, false),
             top_artists: Songs::new(SMALL, false),
+            updater: RefCell::default(),
+            relaunch: RefCell::default(),
             tray: RefCell::default(),
             full: Cell::default(),
             browse: RefCell::default(),

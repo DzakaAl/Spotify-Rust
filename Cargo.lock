@@ -4438,6 +4438,7 @@ dependencies = [
  "keyring",
  "libc",
  "open",
+ "ring",
  "serde_json",
  "sha2",
  "slint",

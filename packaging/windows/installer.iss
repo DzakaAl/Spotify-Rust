@@ -34,3 +34,11 @@ Name: "{autodesktop}\Spotify Rust"; Filename: "{app}\spotify-rust.exe"; IconFile
 
 [Run]
 Filename: "{app}\spotify-rust.exe"; Description: "Buka Spotify Rust"; Flags: nowait postinstall skipifsilent
+; Pembaruan dari dalam aplikasi memakai /buka=1; lihat src/update.rs.
+Filename: "{app}\spotify-rust.exe"; Flags: nowait; Check: BukaLagi
+
+[Code]
+function BukaLagi: Boolean;
+begin
+  Result := ExpandConstant('{param:buka|0}') = '1';
+end;

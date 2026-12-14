@@ -142,6 +142,26 @@ fn open_view(app: &App, view: &str) {
             app.set_sleep(30);
             overlay.invoke_open_at(ui::OverlayKind::SleepMenu, 900.0, 10_000.0);
         }
+        "pembaruan" | "pembaruan-unduh" | "pembaruan-gagal" | "pembaruan-pengaturan" => {
+            let updater = window.global::<ui::Updater>();
+            updater.set_supported(true);
+            updater.set_version("9.1.0".into());
+            let changes = "• Tray, mini player, dan pindah perangkat tanpa kehilangan posisi lagu\n• Sampul yang gagal dimuat dicoba lagi";
+            updater.set_changes(changes.into());
+            updater.set_progress(0.4);
+            updater.set_error(i18n::tr("Pemasangan dibatalkan").into());
+            updater.set_state(match view {
+                "pembaruan-unduh" => ui::UpdateState::Downloading,
+                "pembaruan-gagal" => ui::UpdateState::Failed,
+                _ => ui::UpdateState::Available,
+            });
+            if view == "pembaruan-pengaturan" {
+                app.open(Place::Settings);
+                window.global::<ui::Navigation>().set_scroll(0.0);
+            } else {
+                overlay.set_kind(ui::OverlayKind::Update);
+            }
+        }
         "timer-lagu" => {
             app.act(|player| player.seek(0.95));
             app.set_sleep(-1);

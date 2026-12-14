@@ -20,6 +20,7 @@ mod soloist;
 mod songs;
 mod stats;
 mod titlebar;
+mod update;
 mod web;
 mod window;
 
@@ -57,6 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.skip_connect.set(settings::skip_connect());
     callbacks::connect(&window, &app);
     window::setup(&window, &app);
+    app.start_updates(&window);
     covers::start(|key| with_app(|app| app.cover_loaded(key)));
     *app.soloist.borrow_mut() = Some(soloist::start(options, |event| {
         let _ = slint::invoke_from_event_loop(|| with_app(|app| app.on_event(event)));
@@ -72,6 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             app.poll_remote();
             app.tick_sleep();
             app.tick_stats();
+            app.tick_updates();
         });
     });
     let _preview = preview::start(&window, &app);
@@ -86,5 +89,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let soloist = app.soloist.take();
     drop(soloist);
+    if let Some(release) = app.relaunch.take() {
+        instance::release();
+        update::relaunch(&release)?;
+    }
     Ok(result?)
 }

@@ -5,12 +5,20 @@ use std::{
     io::{self, Read, Write},
     net::{SocketAddr, TcpListener, TcpStream},
     path::Path,
+    sync::atomic::{AtomicBool, Ordering},
     time::Duration,
 };
 
 const HELLO: &[u8; 18] = b"spotify-rust: buka";
 const REPLY: &[u8; 16] = b"spotify-rust: ya";
 const WAIT: Duration = Duration::from_millis(500);
+
+/// Aplikasi sedang ditutup untuk diganti versi baru, jadi tidak menjawab lagi.
+static CLOSING: AtomicBool = AtomicBool::new(false);
+
+pub fn release() {
+    CLOSING.store(true, Ordering::Relaxed);
+}
 
 /// `false` jika aplikasi sudah berjalan, dan jendelanya sudah diminta muncul.
 pub fn claim(on_open: impl Fn() + Send + 'static) -> bool {
@@ -54,7 +62,7 @@ fn answer(mut stream: TcpStream) -> io::Result<()> {
     stream.set_read_timeout(Some(WAIT))?;
     let mut hello = [0; HELLO.len()];
     stream.read_exact(&mut hello)?;
-    if &hello != HELLO {
+    if &hello != HELLO || CLOSING.load(Ordering::Relaxed) {
         return Err(io::Error::other("bukan aplikasi ini"));
     }
     stream.write_all(REPLY)

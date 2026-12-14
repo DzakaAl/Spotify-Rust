@@ -125,9 +125,24 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Publish
+      - name: Sign
+        # Aplikasi menolak pembaruan yang tanda tangannya tidak cocok dengan assets/update.pub
+        env:
+          SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           last=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)
           git log --format='- %s (%h)' "${last:+$last..}HEAD" > notes.md
-          (cd dist && sha256sum -- * > SHA256SUMS)
+          cp notes.md dist/CHANGES.md
+          (cd dist && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          openssl pkeyutl -sign -rawin -inkey "$key" -in dist/SHA256SUMS -out signature
+          # Kunci yang salah ketahuan di sini, bukan di komputer pengguna
+          (printf '\060\052\060\005\006\003\053\145\160\003\041\000'; cat assets/update.pub) > public.der
+          openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey public.der -in dist/SHA256SUMS -sigfile signature
+          (umask 022 && base64 -w0 signature > dist/SHA256SUMS.sig)
+      - name: Publish
+        run: |
           gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md

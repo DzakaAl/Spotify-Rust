@@ -35,6 +35,7 @@ Pada pengukuran di Linux, seluruh prosesnya memakai sekitar 80 MB RAM saat memut
 | **Pencarian** | Lagu, artis, album, dan playlist |
 | **Kelola playlist** | Buat, edit, hapus, tambah dan pindahkan lagu, cari, serta urutkan |
 | **Tampilan** | Warna mengikuti sampul lagu. Menyesuaikan lebar jendela dan bilah judul tiap sistem, termasuk tema GNOME |
+| **Pembaruan** | Memberi tahu saat ada versi baru, lalu memasangnya setelah kamu setujui |
 | **Keamanan** | Kunci dan login tersimpan di penyimpanan kunci sistem |
 | **Bahasa** | Indonesia, Inggris, Melayu, Spanyol, dan Jepang |
 
@@ -68,6 +69,7 @@ Yang dibutuhkan: akun Spotify Premium, dan aplikasi Spotify di HP untuk pairing 
 | Perangkat tidak muncul di HP | Pastikan Wi-Fi-nya sama, lalu periksa VPN dan firewall. |
 | Lagu yang baru diputar tidak muncul | Tekan **Hubungkan ulang** di beranda. Login lama belum punya izinnya. |
 | Ikon tray tidak ada di GNOME | Aktifkan ekstensi AppIndicator. Tanpa itu, menutup jendela berarti keluar. |
+| Pembaruan gagal dipasang | Unduh installernya dari [rilis terbaru](https://github.com/DzakaAl/Spotify-Rust/releases/latest), lalu pasang seperti biasa. |
 | Playlist tidak bisa diubah | Buka **Pengaturan**, tekan **Putuskan**, lalu **Hubungkan** lagi. |
 | Penyebabnya belum jelas | Jalankan dengan `SPOTIFY_RUST_LOG=1`, lalu periksa `soloist/soloist.log` di folder data aplikasi. |
 
@@ -108,6 +110,7 @@ cargo run --release
 │   ├── stats.rs      Statistik mendengarkan
 │   ├── soloist.rs    Proses Soloist dan API lokalnya
 │   ├── titlebar.rs   Bilah judul tiap sistem
+│   ├── update.rs     Pembaruan dari rilis GitHub
 │   ├── window.rs     Tray dan mini player
 │   └── web/          Login dan Web API
 ├── tests/          Soloist dan Web API tiruan

@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Account, ItemKind, Library, Navigation, Overlay, OverlayKind, Player, SortBy, Stats, Track, View } from "../state.slint";
+import { Account, ItemKind, Library, Navigation, Overlay, OverlayKind, Player, Shell, SortBy, Stats, Track, Updater, UpdateState, View } from "../state.slint";
 import { Cover, Label } from "../components/basics.slint";
 import { MenuRow, TextButton } from "../components/buttons.slint";
 import { Field, Switch } from "../components/inputs.slint";
@@ -244,6 +244,29 @@ component ClearStatsDialog inherits Dialog {
     }
 }
 
+component UpdateDialog inherits Dialog {
+    property <bool> busy: Updater.state == UpdateState.downloading || Updater.state == UpdateState.installing;
+    title: @tr("Versi {} tersedia", Updater.version);
+    if Updater.state == UpdateState.failed: Note { text: Updater.error; color: Theme.danger; }
+    if !root.busy && Updater.changes != "": Note { text: Updater.changes; color: Theme.text; }
+    if !root.busy: Note { text: @tr("Musik berhenti sebentar, lalu aplikasi terbuka lagi. Login dan pengaturanmu tetap tersimpan."); }
+    if root.busy: Note { text: Updater.state == UpdateState.downloading ? @tr("Mengunduh... {}%", round(Updater.progress * 100)) : @tr("Memasang... Sistem mungkin meminta kata sandi komputermu."); }
+    if root.busy: Rectangle {
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.line;
+        Rectangle { x: 0; width: parent.width * (Updater.state == UpdateState.downloading ? Updater.progress : 1); border-radius: 2px; background: Theme.accent; }
+    }
+    if !root.busy: HorizontalLayout {
+        spacing: 12px;
+        alignment: end;
+        if Updater.state == UpdateState.failed: TextButton { outline: true; text: @tr("Buka halaman rilis"); clicked => { Shell.open-page("releases"); Overlay.close(); } }
+        if Updater.state != UpdateState.failed: TextButton { outline: true; text: @tr("Lewati versi ini"); clicked => { Updater.skip(); Overlay.close(); } }
+        if Updater.state != UpdateState.failed: TextButton { outline: true; text: @tr("Nanti"); clicked => { Overlay.close(); } }
+        TextButton { text: Updater.state == UpdateState.failed ? @tr("Coba lagi") : @tr("Perbarui"); clicked => { Updater.install(); } }
+    }
+}
+
 component LogOutDialog inherits Dialog {
     title: @tr("Logout dari akun ini?");
     Note { text: @tr("Musik berhenti, lalu perangkat ini perlu dipasangkan dan dihubungkan lagi. Kunci Soloist tetap tersimpan."); }
@@ -273,6 +296,7 @@ export component Overlays inherits Rectangle {
     // Tepat di atas bilah pemutar
     if Overlay.kind == OverlayKind.device-menu: DeviceMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 8px); y: clamp(Overlay.y, 8px, root.height - self.height - Player.bar-height - 4px); }
     if Overlay.kind == OverlayKind.sleep-menu: SleepMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 16px); y: clamp(Overlay.y, 8px, root.height - self.height - Player.bar-height - 4px); }
+    if Overlay.kind == OverlayKind.update: UpdateDialog { available-width: root.width; }
     if Overlay.kind == OverlayKind.clear-stats: ClearStatsDialog { available-width: root.width; }
     if Overlay.kind == OverlayKind.picker: PickerDialog { available-width: root.width; height: min(520px, root.height - 32px); }
     if Overlay.kind == OverlayKind.create: CreateDialog { available-width: root.width; }
