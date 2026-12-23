@@ -97,51 +97,178 @@ component SleepMenu inherits Menu {
     if Player.sleep != "": MenuRow { text: @tr("Matikan timer"); clicked => { Player.set-sleep(0); Overlay.close(); } }
 }
 
-// Dua kolom supaya muat di jendela terpendek; kalau layarnya banyak, isinya bisa digulir.
+component MenuTitle inherits Label {
+    height: 32px;
+    font-weight: 700;
+    vertical-alignment: center;
+}
+
+// Pilihan bergambar: gambarnya di atas, namanya di bawah
+component PictureChoice inherits Rectangle {
+    in property <string> name;
+    in property <bool> chosen;
+    callback clicked <=> touch.clicked;
+    height: 70px;
+    accessible-role: radio-button;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; }
+    Rectangle {
+        y: 0;
+        height: 50px;
+        border-radius: 6px;
+        border-width: root.chosen ? 2px : 1px;
+        border-color: root.chosen ? Theme.accent : touch.has-hover ? #8a8a8a : #333333;
+        background: touch.has-hover ? #2a2a2a : #141414;
+        @children
+    }
+    Label {
+        // Boleh memakai sela di antara pilihan
+        x: -4px;
+        y: 52px;
+        width: root.width + 8px;
+        height: 18px;
+        text: root.name;
+        font-size: 12px;
+        horizontal-alignment: center;
+        color: root.chosen ? Theme.text : Theme.muted;
+        font-weight: root.chosen ? 700 : 400;
+    }
+}
+
+// Gambar kecil layar yang terbagi: 0 utuh, 1 kiri-kanan, 2 atas-bawah
+component LayoutPicture inherits Rectangle {
+    in property <int> layout;
+    in property <color> tint;
+    width: 48px;
+    height: 28px;
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.layout == 1 ? 23px : 48px;
+        height: root.layout == 2 ? 13px : 28px;
+        border-radius: 2px;
+        background: root.tint;
+    }
+    if root.layout > 0: Rectangle {
+        x: root.layout == 1 ? 25px : 0px;
+        y: root.layout == 2 ? 15px : 0px;
+        width: root.layout == 1 ? 23px : 48px;
+        height: root.layout == 2 ? 13px : 28px;
+        border-radius: 2px;
+        background: root.tint.with-alpha(0.45);
+    }
+}
+
+// Membuka panggung lirik di satu layar
+component ScreenButton inherits Rectangle {
+    in property <string> name;
+    // Ukuran layarnya, supaya layar yang berbeda mudah dikenali
+    in property <string> detail;
+    callback clicked <=> touch.clicked;
+    height: 40px;
+    border-radius: 20px;
+    background: touch.has-hover ? Theme.text : #f0f0f0;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Image { source: @image-url("../icons/expand.svg"); width: 14px; height: 14px; colorize: #000000; }
+        }
+        VerticalLayout {
+            alignment: center;
+            max-width: root.width - 46px;
+            Label { text: root.name; font-size: 13px; font-weight: 700; color: #000000; }
+            if root.detail != "": Label { text: root.detail; font-size: 11px; color: #4a4a4a; }
+        }
+    }
+}
+
+// Urutannya mengikuti langkahnya: tema, tata letak, lalu layar tempat dibuka. Kalau
+// jendelanya pendek atau layarnya banyak, isinya bisa digulir.
 component LyricsMenu inherits Rectangle {
     in property <length> available-height;
-    width: 440px;
+    property <int> buttons: Lyrics.screens.length > 1 ? Lyrics.screens.length + 1 : 1;
+    property <length> inner: self.width - 32px;
+    width: 452px;
     height: min(rows.preferred-height, root.available-height);
-    border-radius: 4px;
+    border-radius: 8px;
     background: Theme.popup;
     border-width: 1px;
     border-color: #333333;
+    // Klik di sela pilihan tidak menutup menunya
+    TouchArea {}
     Flickable {
         content-width: self.width;
         content-height: rows.preferred-height;
         rows := VerticalLayout {
             width: root.width;
-            padding: 4px;
-            HorizontalLayout {
-                VerticalLayout {
-                    alignment: start;
-                    width: 50%;
-                    Label { height: 36px; text: "   " + @tr("Tema lirik"); font-weight: 700; }
-                    for theme in LyricsThemes.count: MenuRow {
-                        height: 34px;
-                        text: LyricsThemes.name(theme);
-                        checked: Lyrics.theme == theme;
-                        clicked => { Lyrics.theme = theme; }
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 6px;
+            padding-bottom: 14px;
+            MenuTitle { text: @tr("Tema lirik"); }
+            Rectangle {
+                height: 70px;
+                for theme in LyricsThemes.count: PictureChoice {
+                    x: theme * (self.width + 8px);
+                    width: (root.inner - 32px) / 5;
+                    name: LyricsThemes.name(theme);
+                    chosen: Lyrics.theme == theme;
+                    clicked => { Lyrics.theme = theme; }
+                    Image {
+                        x: 3px;
+                        y: 3px;
+                        width: parent.width - 6px;
+                        height: 44px;
+                        image-fit: cover;
+                        source: LyricsThemes.picture(theme);
                     }
-                }
-                VerticalLayout {
-                    alignment: start;
-                    width: 50%;
-                    Label { height: 36px; text: "   " + @tr("Tata letak"); font-weight: 700; }
-                    for name[i] in [@tr("Satu layar"), @tr("Berdampingan"), @tr("Atas bawah")]: MenuRow {
-                        height: 34px;
-                        text: name;
-                        checked: Lyrics.layout == i;
-                        clicked => { Lyrics.layout = i; }
-                    }
-                    Separator {}
-                    MenuRow { height: 34px; text: @tr("Bingkai story 9:16"); checked: Lyrics.story; clicked => { Lyrics.story = !Lyrics.story; } }
                 }
             }
-            Separator {}
-            Label { height: 36px; text: "   " + @tr("Tampilkan di"); font-weight: 700; }
-            for screen[i] in Lyrics.screens: MenuRow { height: 34px; text: screen; clicked => { Overlay.close(); Lyrics.expand(i); } }
-            if Lyrics.screens.length > 1: MenuRow { height: 34px; text: @tr("Semua layar"); clicked => { Overlay.close(); Lyrics.expand(-1); } }
+            MenuTitle { text: @tr("Tata letak"); }
+            Rectangle {
+                height: 70px;
+                for name[i] in [@tr("Satu layar"), @tr("Berdampingan"), @tr("Atas bawah")]: PictureChoice {
+                    x: i * (self.width + 8px);
+                    width: (root.inner - 16px) / 3;
+                    name: name;
+                    chosen: Lyrics.layout == i;
+                    clicked => { Lyrics.layout = i; }
+                    LayoutPicture { layout: i; tint: Lyrics.layout == i ? Theme.accent : #8a8a8a; }
+                }
+            }
+            HorizontalLayout {
+                height: 44px;
+                Label { text: @tr("Bingkai story 9:16"); vertical-alignment: center; horizontal-stretch: 1; }
+                VerticalLayout {
+                    alignment: center;
+                    Switch { label: @tr("Bingkai story 9:16"); checked <=> Lyrics.story; }
+                }
+            }
+            if root.buttons > 1: MenuTitle { text: @tr("Buka layar penuh di"); }
+            Rectangle {
+                property <int> columns: root.buttons > 3 ? 3 : root.buttons;
+                property <length> cell: (root.inner + 8px) / self.columns;
+                height: ceil(root.buttons / self.columns) * 48px - 8px;
+                for i in root.buttons: ScreenButton {
+                    x: mod(i, parent.columns) * parent.cell;
+                    y: floor(i / parent.columns) * 48px;
+                    width: parent.cell - 8px;
+                    name: root.buttons == 1 ? @tr("Buka layar penuh") : i == Lyrics.screens.length ? @tr("Semua layar") : Lyrics.screens[i];
+                    detail: root.buttons > 1 && i < Lyrics.screens.length ? Lyrics.screen-sizes[i] : "";
+                    clicked => { Overlay.close(); Lyrics.expand(root.buttons == 1 ? 0 : i == Lyrics.screens.length ? -1 : i); }
+                }
+            }
         }
     }
 }

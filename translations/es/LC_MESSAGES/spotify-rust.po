@@ -906,11 +906,11 @@ msgstr "Letra no encontrada"
 msgid "Lirik gagal dimuat"
 msgstr "No se pudo cargar la letra"
 
-msgid "Tampilkan lirik dari LRCLIB"
-msgstr "Mostrar letras de LRCLIB"
+msgid "Tampilkan lirik lagu"
+msgstr "Mostrar la letra de las canciones"
 
-msgid "Judul, artis, dan durasi lagu dikirim ke lrclib.net"
-msgstr "Se envían a lrclib.net el título, el artista y la duración"
+msgid "Judul, artis, dan durasi dikirim ke lrclib.net, dan ID lagunya ke GitHub (AMLL)"
+msgstr "Se envían a lrclib.net el título, el artista y la duración, y a GitHub (AMLL) el ID de la canción"
 
 msgid "Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut."
 msgstr "A partir del 7 de enero de 2027, la política para desarrolladores de Spotify prohíbe las letras de otros servicios. Si lo activas, podrían revocar tu Client ID y tu clave de Soloist."
@@ -921,8 +921,11 @@ msgstr "Tema de la letra"
 msgid "Bingkai story 9:16"
 msgstr "Marco 9:16 para historias"
 
-msgid "Tampilkan di"
-msgstr "Mostrar en"
+msgid "Buka layar penuh di"
+msgstr "Abrir a pantalla completa en"
+
+msgid "Buka layar penuh"
+msgstr "Abrir a pantalla completa"
 
 msgid "Lirik layar penuh"
 msgstr "Letra a pantalla completa"
@@ -934,7 +937,7 @@ msgid "Layar penuh tidak bisa dibuka"
 msgstr "No se pudo abrir la pantalla completa"
 
 msgid "Semua layar"
-msgstr "Todas las pantallas"
+msgstr "Todas"
 
 msgid "Swiss"
 msgstr "Suizo"

@@ -906,11 +906,11 @@ msgstr "Lirik tidak ditemui"
 msgid "Lirik gagal dimuat"
 msgstr "Lirik gagal dimuatkan"
 
-msgid "Tampilkan lirik dari LRCLIB"
-msgstr "Paparkan lirik daripada LRCLIB"
+msgid "Tampilkan lirik lagu"
+msgstr "Paparkan lirik lagu"
 
-msgid "Judul, artis, dan durasi lagu dikirim ke lrclib.net"
-msgstr "Tajuk, artis, dan tempoh lagu dihantar ke lrclib.net"
+msgid "Judul, artis, dan durasi dikirim ke lrclib.net, dan ID lagunya ke GitHub (AMLL)"
+msgstr "Tajuk, artis, dan tempoh dihantar ke lrclib.net, dan ID lagu ke GitHub (AMLL)"
 
 msgid "Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut."
 msgstr "Mulai 7 Januari 2027, dasar pembangun Spotify melarang lirik daripada perkhidmatan lain. Jika dihidupkan, Client ID dan kunci Soloist anda boleh dibatalkan."
@@ -921,8 +921,11 @@ msgstr "Tema lirik"
 msgid "Bingkai story 9:16"
 msgstr "Bingkai story 9:16"
 
-msgid "Tampilkan di"
-msgstr "Paparkan di"
+msgid "Buka layar penuh di"
+msgstr "Buka skrin penuh di"
+
+msgid "Buka layar penuh"
+msgstr "Buka skrin penuh"
 
 msgid "Lirik layar penuh"
 msgstr "Lirik skrin penuh"

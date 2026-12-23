@@ -126,7 +126,12 @@ impl ToStage {
                     .filter_map(|line| {
                         let at = line[0].as_u64()?.min(24 * 3_600_000);
                         let text: String = line[1].as_str()?.chars().take(MAX_CHARS).collect();
-                        let words = line[2].as_array()?.iter().filter_map(Value::as_u64);
+                        let words = line[2].as_array()?.iter().filter_map(|word| {
+                            Some((
+                                word[0].as_u64()? as usize,
+                                word[1].as_u64()?.min(24 * 3_600_000),
+                            ))
+                        });
                         Some(Line { at, text, words: words.take(MAX_CHARS).collect() })
                     })
                     .collect(),
@@ -217,7 +222,11 @@ mod tests {
             ToStage::Tempo { uri: "u".into(), tempo: Tapped::new(500.0, 12.0) },
             ToStage::Tempo { uri: "u".into(), tempo: None },
             ToStage::Song { uri: "u".into(), duration: 5 },
-            ToStage::Lyrics(vec![Line { at: 1, text: "halo 世界".into(), words: vec![1, 2] }]),
+            ToStage::Lyrics(vec![Line {
+                at: 1,
+                text: "halo 世界".into(),
+                words: vec![(0, 1), (4, 2)],
+            }]),
             ToStage::Position { ms: 5, at: 9, playing: true },
             ToStage::Close,
         ];

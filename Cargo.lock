@@ -4471,6 +4471,7 @@ dependencies = [
  "open",
  "pollster",
  "ring",
+ "roxmltree",
  "serde_json",
  "sha2",
  "slint",

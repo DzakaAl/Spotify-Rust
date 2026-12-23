@@ -79,7 +79,7 @@ export global Player {
 
 export enum LyricsStatus { loading, synced, plain, instrumental, missing, failed }
 
-// Lirik dari LRCLIB; mati kecuali diaktifkan pengguna
+// Lirik dari AMLL dan LRCLIB; mati kecuali diaktifkan pengguna
 export global Lyrics {
     in-out property <bool> enabled: false;
     in property <LyricsStatus> status;
@@ -99,6 +99,7 @@ export global Lyrics {
     // Tata letak layar penuh: 0 satu layar, 1 berdampingan, 2 atas bawah
     in-out property <int> layout;
     in property <[string]> screens;
+    in property <[string]> screen-sizes;
     callback find-screens();
     // Nomor layar, atau -1 untuk semua layar
     callback expand(int);
@@ -106,6 +107,10 @@ export global Lyrics {
 
 export global LyricsThemes {
     out property <int> count: 5;
+    // Cuplikan kecil dari panggung aslinya
+    public pure function picture(theme: int) -> image {
+        theme == 0 ? @image-url("images/swiss.png") : theme == 1 ? @image-url("images/editorial.png") : theme == 2 ? @image-url("images/sinema.png") : theme == 3 ? @image-url("images/geometri.png") : @image-url("images/memphis.png")
+    }
     public pure function name(theme: int) -> string {
         theme == 0 ? @tr("Swiss") : theme == 1 ? @tr("Editorial") : theme == 2 ? @tr("Sinema") : theme == 3 ? @tr("Geometris") : @tr("Memphis")
     }

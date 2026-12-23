@@ -229,8 +229,10 @@ impl Memphis {
         for row in 0..rows {
             let line: Vec<&Placed> = placed.iter().filter(|p| p.row == row).collect();
             let Some(first) = line.first() else { continue };
+            // Alasnya datang sedikit sebelum katanya.
+            const EARLY: f32 = 170.0;
             let start = view.shot.words[first.index].at;
-            if view.age < start - 40.0 {
+            if view.age < start - EARLY {
                 continue;
             }
             let paper = [CREAM, BLACK, colors[0], colors[1]][(row + view.index) % 4];
@@ -245,7 +247,7 @@ impl Memphis {
                 first.line.h + pad * 2.0,
             );
             let angle = tilt(view, row, 0.035);
-            let q = ease::out_back(((view.age - start + 40.0) / view.pace(460.0)).min(1.0));
+            let q = ease::out_back(((view.age - start + EARLY) / view.pace(460.0)).min(1.0));
             let from = if row % 2 == 0 { -1.0 } else { 1.0 };
             let slide =
                 Affine::around(r.center(), angle, 1.0, 1.0).shifted(from * (1.0 - q) * cx.w, 0.0);

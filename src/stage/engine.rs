@@ -6,7 +6,7 @@ use super::{
     clock::EstimatedBeat,
     draw::{self, Affine, Clip, Color, Frame, Item, Pane, Post, Rect, ease, hash},
     layout::{self, Fit, Label, Placed, Token},
-    score::{Score, Section, Shot},
+    score::{LEAD, Score, Section, Shot},
     text::{Face, Fonts},
     themes,
 };
@@ -65,12 +65,19 @@ impl View<'_> {
         wanted.min(self.len() * 0.22).max(90.0)
     }
 
+    /// Kata yang cepat berlalu masuk dengan cepat, yang ditahan boleh memakai waktunya.
+    fn held(&self, i: usize) -> f32 {
+        let words = &self.shot.words;
+        words.get(i + 1).map_or(f32::MAX, |next| ((next.at - words[i].at) * 1.5).max(140.0))
+    }
+
     /// 0 sampai 1: sejauh mana kata ini sudah masuk. `None` kalau belum waktunya.
     pub fn word(&self, i: usize, wanted: f32) -> Option<f32> {
         let at = self.shot.words.get(i)?.at;
-        // Kata pertama mulai sedikit lebih awal dari garisnya.
-        let local = self.age - at + 40.0;
-        (local >= 0.0).then(|| (local / self.pace(wanted)).min(1.0))
+        // Geraknya mulai lebih awal, jadi katanya sudah terbaca tepat saat dinyanyikan.
+        let pace = self.pace(wanted).min(self.held(i));
+        let local = self.age - at + 40.0 + pace * 0.3;
+        (local >= 0.0).then(|| (local / pace).min(1.0))
     }
 
     pub fn random(&self, salt: u64) -> f32 {
@@ -424,7 +431,10 @@ impl Moment<'_> {
             seed: hash(self.score.seed, (index as u64) << 8 | u64::from(self.theme)),
         };
         let change = theme.transition(cx, &view);
-        let length = (change.ms * tempo_of(shot.section)).min(view.len() * 0.4).max(1.0);
+        // Separuhnya selesai saat kata pertama dinyanyikan.
+        let lead = if shot.silent { LEAD as f32 } else { shot.words[0].at.max(60.0) };
+        let limit = (view.len() * 0.4).min(2.0 * lead);
+        let length = (change.ms * tempo_of(shot.section)).min(limit).max(1.0);
         let p = view.age / length;
         if index > 0 && (0.0..1.0).contains(&p) && change.ms > 1.0 {
             if change.old_on_top {
@@ -500,7 +510,7 @@ fn scene(moment: &Moment, fonts: &mut Fonts, arr: &Arrangement, frame: &mut Fram
             let parts = plan(moment.score, index, arr.swap, side);
             let from = panes.get(number ^ 1).or_else(|| panes.get(number.wrapping_sub(1)));
             if let (Part::Words(first @ 1.., _), Some(&before)) = (parts[number % 2], from) {
-                let since = view.age - shot.words[first].at + 40.0;
+                let since = view.age - shot.words[first].at + 200.0;
                 if (0.0..520.0).contains(&since) {
                     let q = ease::out_expo(since / 520.0);
                     let (dx, dy) = (before.x - rect.x, before.y - rect.y);

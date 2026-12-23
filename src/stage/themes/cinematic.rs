@@ -173,13 +173,15 @@ impl Cinematic {
     /// 3: kata yang sedang dinyanyikan raksasa di tengah, baris lengkapnya sebagai takarir.
     fn current(&self, cx: &mut Cx, view: &View, out: &mut Vec<Item>) {
         let full = frame(cx);
-        let now = view.shot.words.iter().rposition(|w| w.at <= view.age + 40.0).unwrap_or(0);
+        let now = view.shot.words.iter().rposition(|w| w.at <= view.age + 100.0).unwrap_or(0);
         let tokens = engine::tokens(cx, view, |_| (Face::InterBlack, true));
         let stage = Rect::new(full.x, full.y, full.w, full.h * 0.68);
         let options = Fit { rows: 1, max: cx.h * 0.6, ..Fit::default() };
         if let (Some(word), Some(token)) = (view.shot.words.get(now), tokens.get(now)) {
             let mut big = fit(std::slice::from_ref(token), stage, options);
-            let since = (view.age - word.at + 40.0).max(0.0);
+            // Kata pertama langsung bergerak begitu barisnya tampil.
+            let begin = if now == 0 { 0.0 } else { word.at - 100.0 };
+            let since = (view.age - begin).max(0.0);
             let q = ease::out_expo(since / view.pace(380.0));
             for placed in big.iter_mut() {
                 let pivot = placed.ink().center();

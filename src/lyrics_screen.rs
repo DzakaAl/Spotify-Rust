@@ -113,12 +113,20 @@ impl App {
         let found = window
             .window()
             .with_winit_window(|window| window.available_monitors().collect::<Vec<_>>());
-        let names = setup(&ordered(found.unwrap_or_default())).into_iter().enumerate();
-        let name = |(i, (_, _, width, height))| {
-            SharedString::from(format!("{} {} ({width}×{height})", tr("Layar"), i + 1))
-        };
-        let names: Vec<SharedString> = names.map(name).collect();
-        window.global::<ui::Lyrics>().set_screens(ModelRc::new(VecModel::from(names)));
+        let (names, sizes): (Vec<SharedString>, Vec<SharedString>) =
+            setup(&ordered(found.unwrap_or_default()))
+                .into_iter()
+                .enumerate()
+                .map(|(i, (_, _, width, height))| {
+                    (
+                        format!("{} {}", tr("Layar"), i + 1).into(),
+                        format!("{width}×{height}").into(),
+                    )
+                })
+                .unzip();
+        let lyrics = window.global::<ui::Lyrics>();
+        lyrics.set_screens(ModelRc::new(VecModel::from(names)));
+        lyrics.set_screen_sizes(ModelRc::new(VecModel::from(sizes)));
     }
 
     /// `chosen` adalah nomor layar, atau negatif untuk semua layar.

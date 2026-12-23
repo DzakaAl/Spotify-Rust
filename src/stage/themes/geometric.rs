@@ -62,7 +62,7 @@ fn margin(cx: &Cx) -> f32 {
 
 /// Balok warna menyapu menutupi kata, lalu pergi meninggalkan hurufnya.
 fn stamp(out: &mut Vec<Item>, view: &View, placed: &Placed, color: Color, block: Color) {
-    let Some(p) = view.word(placed.index, 480.0) else {
+    let Some(p) = view.word(placed.index, 300.0) else {
         return;
     };
     let ink = placed.ink();
@@ -254,8 +254,10 @@ impl Geometric {
         for row in 0..rows {
             let line: Vec<&Placed> = placed.iter().filter(|p| p.row == row).collect();
             let Some(first) = line.first() else { continue };
+            // Alasnya datang sedikit sebelum katanya.
+            const EARLY: f32 = 170.0;
             let start = view.shot.words[first.index].at;
-            if view.age < start - 40.0 {
+            if view.age < start - EARLY {
                 continue;
             }
             let color = colors[(row + view.index) % 3];
@@ -267,7 +269,7 @@ impl Geometric {
                 first.line.w + 2.0 * pad,
                 first.line.h + 2.0 * pad,
             );
-            let q = ease::out_back(((view.age - start + 40.0) / view.pace(420.0)).min(1.0));
+            let q = ease::out_back(((view.age - start + EARLY) / view.pace(420.0)).min(1.0));
             let from = if row % 2 == 0 { -1.0 } else { 1.0 };
             let offset = from * (1.0 - q) * cx.w;
             out.push(Item::rect(Rect::new(r.x + offset, r.y, r.w, r.h), color));

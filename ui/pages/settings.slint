@@ -21,7 +21,7 @@ component SettingRow inherits Rectangle {
             spacing: 3px;
             horizontal-stretch: 1;
             Label { text: root.title; }
-            Label { text: root.detail; font-size: 13px; color: Theme.muted; }
+            if root.detail != "": Label { text: root.detail; font-size: 13px; color: Theme.muted; }
         }
         VerticalLayout {
             alignment: center;
@@ -160,10 +160,16 @@ export component SettingsPage inherits Flickable {
 
         Heading { text: @tr("Lirik"); }
         SettingRow {
-            title: @tr("Tampilkan lirik dari LRCLIB");
-            detail: @tr("Judul, artis, dan durasi lagu dikirim ke lrclib.net");
-            Switch { label: @tr("Tampilkan lirik dari LRCLIB"); checked <=> Lyrics.enabled; }
+            title: @tr("Tampilkan lirik lagu");
+            Switch { label: @tr("Tampilkan lirik lagu"); checked <=> Lyrics.enabled; }
         }
+        Text {
+            text: @tr("Judul, artis, dan durasi dikirim ke lrclib.net, dan ID lagunya ke GitHub (AMLL)");
+            wrap: word-wrap;
+            font-size: 13px;
+            color: Theme.muted;
+        }
+        Rectangle { height: 8px; }
         Text {
             text: @tr("Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut.");
             wrap: word-wrap;

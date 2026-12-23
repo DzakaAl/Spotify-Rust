@@ -1,4 +1,5 @@
-//! Lirik dari LRCLIB: hanya diambil saat panelnya terlihat, dan hanya disimpan di RAM.
+//! Lirik dari AMLL (waktu per kata) atau LRCLIB: hanya diambil saat panelnya terlihat, dan
+//! hanya disimpan di RAM.
 //!
 //! Modul ini sengaja tidak mengenal Soloist: tidak ada lirik yang dikirim ke proses itu,
 //! dicatat di log, atau ditulis ke berkas.
@@ -25,8 +26,13 @@ const USER_AGENT: &str =
 const SETTLE: Duration = Duration::from_millis(300);
 /// Lama berhenti meminta kalau LRCLIB membatasi tanpa menyebut waktunya.
 const PAUSE: u64 = 60;
+/// Lirik yang waktunya per kata, dari database terbuka (CC0). Dicari menurut ID lagu.
+const WORD_TIMED: &str =
+    "https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/spotify-lyrics";
+/// Hanya pelengkap, jadi tidak boleh lama menahan LRCLIB.
+const WORD_TIMED_WAIT: Duration = Duration::from_secs(4);
 const MAX_BYTES: u64 = 1024 * 1024;
-/// Isi LRCLIB dikirim oleh siapa saja, jadi jumlah dan panjang barisnya dibatasi.
+/// Liriknya dikirim oleh siapa saja, jadi jumlah dan panjang barisnya dibatasi.
 const MAX_LINES: usize = 500;
 const MAX_CHARS: usize = 300;
 /// Lirik yang diingat, supaya lagu yang sama tidak diminta lagi.
@@ -39,8 +45,9 @@ pub struct Line {
     /// Waktu mulai dalam milidetik.
     pub at: u64,
     pub text: String,
-    /// Waktu mulai tiap kata, kalau liriknya punya; selain itu kosong.
-    pub words: Vec<u64>,
+    /// Titik waktu di dalam baris: urutan huruf (spasi tidak dihitung) dan milidetiknya.
+    /// Kosong kalau liriknya hanya punya waktu per baris.
+    pub words: Vec<(usize, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -195,7 +202,8 @@ fn start() -> Sender<Song> {
     let (songs, requests) = channel();
     std::thread::spawn(move || {
         let url = format!("{}/api/get", web::server("https://lrclib.net"));
-        work(&web::agent(), &requests, &url, |uri, result| {
+        let timed = web::server(WORD_TIMED);
+        work(&web::agent(), &requests, &url, &timed, |uri, result| {
             let _ = slint::invoke_from_event_loop(move || {
                 with_app(|app| app.lyrics_found(uri, result));
             });
@@ -208,9 +216,11 @@ fn work(
     agent: &ureq::Agent,
     requests: &Receiver<Song>,
     url: &str,
+    timed: &str,
     found: impl Fn(String, Option<Lyrics>),
 ) {
     let mut paused = Instant::now();
+    let mut timed_paused = Instant::now();
     let mut last: Option<(String, Lyrics)> = None;
     while let Ok(mut song) = requests.recv() {
         while let Ok(newer) = requests.recv_timeout(SETTLE) {
@@ -220,11 +230,106 @@ fn work(
             found(song.uri, Some(lyrics.clone()));
             continue;
         }
-        let result =
-            if Instant::now() < paused { None } else { find(agent, url, &song, &mut paused) };
+        let result = match word_timed(agent, timed, &song, &mut timed_paused) {
+            Some(lines) => Some(Lyrics::Synced(lines)),
+            None if Instant::now() < paused => None,
+            None => find(agent, url, &song, &mut paused),
+        };
         last = result.clone().map(|lyrics| (song.uri.clone(), lyrics));
         found(song.uri, result);
     }
+}
+
+/// Lirik AMLL untuk lagu itu; `None` kalau tidak ada atau gagal, lalu LRCLIB yang ditanya.
+fn word_timed(
+    agent: &ureq::Agent,
+    url: &str,
+    song: &Song,
+    paused: &mut Instant,
+) -> Option<Vec<Line>> {
+    // Pengenalnya memuat judul dan artis sesudah URI.
+    let id = song.uri.split(' ').next()?.strip_prefix("spotify:track:")?;
+    let valid = id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric());
+    if !valid || Instant::now() < *paused {
+        return None;
+    }
+    let request = agent.get(format!("{url}/{id}.ttml")).header("User-Agent", "SpotifyRust");
+    let Ok(mut response) = request.config().timeout_global(Some(WORD_TIMED_WAIT)).build().call()
+    else {
+        eprintln!("[LIRIK] AMLL tidak bisa dihubungi");
+        *paused = Instant::now() + Duration::from_secs(PAUSE);
+        return None;
+    };
+    match response.status().as_u16() {
+        200 => {
+            let body = response.body_mut().with_config().limit(MAX_BYTES).read_to_string();
+            let Ok(body) = body else {
+                eprintln!("[LIRIK] jawaban AMLL terputus");
+                *paused = Instant::now() + Duration::from_secs(PAUSE);
+                return None;
+            };
+            parse_ttml(&body).filter(|lines| !lines.is_empty())
+        }
+        404 => None,
+        status => {
+            eprintln!("[LIRIK] AMLL menjawab {status}");
+            *paused = Instant::now() + Duration::from_secs(PAUSE);
+            None
+        }
+    }
+}
+
+/// Membaca TTML: satu `p` per baris, satu `span` per kata atau suku kata. Terjemahan, ejaan
+/// Latin, dan suara latar dilewati. `None` untuk bentuk yang tidak dikenal.
+fn parse_ttml(text: &str) -> Option<Vec<Line>> {
+    const ROLE: (&str, &str) = ("http://www.w3.org/ns/ttml#metadata", "role");
+    let options = roxmltree::ParsingOptions { nodes_limit: 60_000, ..Default::default() };
+    let document = roxmltree::Document::parse_with_options(text, options).ok()?;
+    let time = |node: roxmltree::Node| node.attribute("begin").and_then(clock_time);
+    let mut lines = Vec::new();
+    for p in document.descendants().filter(|node| node.tag_name().name() == "p").take(MAX_LINES) {
+        let mut text = String::new();
+        let mut words: Vec<(usize, u64)> = Vec::new();
+        let mut count = 0;
+        for child in p.children().filter(|child| child.attribute(ROLE).is_none()) {
+            let part = if child.is_text() {
+                child.text().unwrap_or_default()
+            } else if child.is_element() {
+                if child.children().any(|inner| inner.is_element()) {
+                    return None;
+                }
+                let part = child.text().unwrap_or_default();
+                // Waktu yang mundur diabaikan.
+                let at = time(child).filter(|at| words.last().is_none_or(|last| last.1 <= *at));
+                if let Some(at) = at.filter(|_| !part.trim().is_empty()) {
+                    words.push((count, at));
+                }
+                part
+            } else {
+                continue;
+            };
+            count += part.chars().filter(|c| !c.is_whitespace()).count();
+            text.push_str(part);
+        }
+        let text = shortened(&text.split_whitespace().collect::<Vec<_>>().join(" "));
+        let Some(at) = words.first().map(|word| word.1).or_else(|| time(p)) else { continue };
+        if !text.is_empty() {
+            words.truncate(MAX_CHARS);
+            lines.push(Line { at, text, words });
+        }
+    }
+    lines.sort_by_key(|line| line.at);
+    Some(lines)
+}
+
+/// `jam:menit:detik.pecahan`, `menit:detik`, atau hanya detik, menjadi milidetik.
+fn clock_time(text: &str) -> Option<u64> {
+    let mut total = 0.0;
+    for part in text.trim().trim_end_matches('s').split(':') {
+        let value: f64 = part.parse().ok()?;
+        total = total * 60.0 + value;
+    }
+    (0.0..86_400.0).contains(&total).then(|| (total * 1000.0).round() as u64)
 }
 
 /// `None` jika gagal, jadi boleh dicoba lagi.
@@ -327,6 +432,13 @@ fn parse(text: &str) -> Vec<Line> {
         let text = if text.is_empty() { "♪".to_owned() } else { text };
         // Waktu per kata hanya dipakai kalau tiap kata mendapat satu dan barisnya sekali.
         let words = if times.len() == 1 && words.len() == count { words } else { Vec::new() };
+        let mut letters = 0;
+        let starts = text.split_whitespace().map(|word| {
+            let start = letters;
+            letters += word.chars().count();
+            start
+        });
+        let words: Vec<_> = starts.zip(words).collect();
         lines.extend(times.into_iter().map(|at| Line {
             at,
             text: text.clone(),
@@ -337,7 +449,7 @@ fn parse(text: &str) -> Vec<Line> {
     for line in &mut lines {
         let shift = offset.saturating_neg();
         line.at = line.at.saturating_add_signed(shift);
-        line.words.iter_mut().for_each(|at| *at = at.saturating_add_signed(shift));
+        line.words.iter_mut().for_each(|(_, at)| *at = at.saturating_add_signed(shift));
     }
     lines.sort_by_key(|line| line.at);
     lines
@@ -455,8 +567,72 @@ mod tests {
         let mixed = &parse("[00:01.00]<00:01.00>satu <00:01.50>dua <3")[0];
         assert_eq!((mixed.text.as_str(), mixed.words.len()), ("satu dua <3", 0));
         let timed = &parse("[00:01.00]<00:01.00>satu <00:01.50>dua<00:02.00>")[0];
-        assert_eq!((timed.text.as_str(), timed.words.as_slice()), ("satu dua", &[1000, 1500][..]));
+        assert_eq!(
+            (timed.text.as_str(), timed.words.as_slice()),
+            ("satu dua", &[(0, 1000), (4, 1500)][..])
+        );
         assert!(parse("[").is_empty());
+    }
+
+    #[test]
+    fn membaca_ttml_per_kata() {
+        let ttml = |body: &str| {
+            format!(
+                r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:m="http://www.w3.org/ns/ttml#metadata"><body><div>{body}</div></body></tt>"#
+            )
+        };
+        let lines = parse_ttml(&ttml(
+            r#"<p begin="1:02.5" end="1:05"><span begin="1:02.500">I&apos;m</span> <span begin="1:03.1">up</span><span m:role="x-bg" begin="1:04"><span begin="1:04">(ooh)</span></span><span m:role="x-translation">Aku bangun</span></p>
+            <p begin="10.0" end="12.0"><span begin="10.25">夜</span><span begin="10.75">の</span><span begin="11.5">街</span></p>
+            <p begin="0:00:05">tanpa kata</p><p begin="20"><span m:role="x-bg"><span begin="20">hu</span></span></p>"#,
+        ));
+        let expected = [
+            Line { at: 5000, text: "tanpa kata".into(), words: Vec::new() },
+            Line {
+                at: 10_250,
+                text: "夜の街".into(),
+                words: vec![(0, 10_250), (1, 10_750), (2, 11_500)],
+            },
+            Line { at: 62_500, text: "I'm up".into(), words: vec![(0, 62_500), (3, 63_100)] },
+        ];
+        assert_eq!(lines.unwrap(), expected);
+        // Bentuk asing, rusak, atau jahat tidak dipakai dan tidak membuat aplikasi berhenti.
+        assert_eq!(parse_ttml(&ttml("<p begin='1'><span><i>a</i></span></p>")), None);
+        assert_eq!(parse_ttml("<tt><p"), None);
+        assert_eq!(parse_ttml("<!DOCTYPE a [<!ENTITY b 'c'>]><a>&b;</a>"), None);
+        for deep in [1_000, 100_000] {
+            let _ = parse_ttml(&ttml(&format!("{}{}", "<p>".repeat(deep), "</p>".repeat(deep))));
+        }
+        let many = "<p begin='1'>a</p>".repeat(MAX_LINES * 2);
+        assert_eq!(parse_ttml(&ttml(&many)).unwrap().len(), MAX_LINES);
+        assert_eq!(["-1", "nan", "inf", "", "1:x"].map(clock_time), [None; 5]);
+    }
+
+    #[test]
+    fn amll_didahulukan_lalu_lrclib() {
+        const TTML: &str = "HTTP/1.1 200 OK\r\nContent-Length: 40\r\nConnection: close\r\n\r\n<tt><p begin='1'><span>a</span></p></tt>";
+        let track = "spotify:track:0000000000000000000001 A X";
+        let get = |answers: Vec<&'static str>| {
+            let (url, server) = serve(answers);
+            let (songs, requests) = channel();
+            songs.send(song(track, "A", "X")).unwrap();
+            drop(songs);
+            let found = RefCell::new(None);
+            let base = url.trim_end_matches("/api/get");
+            work(&agent(), &requests, &url, base, |_, result| *found.borrow_mut() = result);
+            (found.into_inner(), server.join().unwrap())
+        };
+        let (found, requests) = get(vec![TTML]);
+        assert!(matches!(found, Some(Lyrics::Synced(_))) && requests.len() == 1);
+        let head = requests[0].to_lowercase();
+        assert!(requests[0].starts_with("GET /0000000000000000000001.ttml "));
+        // Nama repo, judul, dan artis tidak ikut terkirim ke GitHub.
+        assert!(head.contains("user-agent: spotifyrust\n") || head.ends_with("spotifyrust"));
+        for answer in [NOT_FOUND, LIMITED, BROKEN] {
+            let (found, requests) = get(vec![answer, PLAIN]);
+            assert_eq!(found, Some(Lyrics::Plain(vec!["la".into()])));
+            assert!(requests[1].starts_with("GET /api/get?"));
+        }
     }
 
     #[test]
@@ -518,7 +694,7 @@ mod tests {
         send("a");
         let results = RefCell::new(Vec::new());
         let begin = Instant::now();
-        work(&agent(), &requests, &url, |uri, result| {
+        work(&agent(), &requests, &url, "http://127.0.0.1:1", |uri, result| {
             results.borrow_mut().push((uri.clone(), result));
             if uri == "a" { send("b") } else { drop(songs.take()) }
         });
@@ -536,7 +712,7 @@ mod tests {
         send("lewat");
         send("a");
         let count = RefCell::new(0);
-        work(&agent(), &requests, &url, |uri, result| {
+        work(&agent(), &requests, &url, "http://127.0.0.1:1", |uri, result| {
             assert_eq!((uri.as_str(), result.is_some()), ("a", true));
             *count.borrow_mut() += 1;
             if *count.borrow() == 1 { send("a") } else { drop(songs.take()) }

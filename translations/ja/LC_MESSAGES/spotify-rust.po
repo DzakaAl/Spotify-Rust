@@ -906,11 +906,11 @@ msgstr "歌詞が見つかりません"
 msgid "Lirik gagal dimuat"
 msgstr "歌詞を読み込めませんでした"
 
-msgid "Tampilkan lirik dari LRCLIB"
-msgstr "LRCLIBの歌詞を表示"
+msgid "Tampilkan lirik lagu"
+msgstr "曲の歌詞を表示"
 
-msgid "Judul, artis, dan durasi lagu dikirim ke lrclib.net"
-msgstr "曲名、アーティスト、再生時間がlrclib.netに送信されます"
+msgid "Judul, artis, dan durasi dikirim ke lrclib.net, dan ID lagunya ke GitHub (AMLL)"
+msgstr "曲名、アーティスト、再生時間はlrclib.netに、曲のIDはGitHub(AMLL)に送信されます"
 
 msgid "Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut."
 msgstr "2027年1月7日以降、Spotifyの開発者ポリシーは他サービスの歌詞を禁止します。有効にすると、Client IDとSoloistキーが取り消される可能性があります。"
@@ -921,8 +921,11 @@ msgstr "歌詞のテーマ"
 msgid "Bingkai story 9:16"
 msgstr "ストーリー用 9:16"
 
-msgid "Tampilkan di"
-msgstr "表示する画面"
+msgid "Buka layar penuh di"
+msgstr "全画面で開く画面"
+
+msgid "Buka layar penuh"
+msgstr "全画面で開く"
 
 msgid "Lirik layar penuh"
 msgstr "歌詞を全画面表示"

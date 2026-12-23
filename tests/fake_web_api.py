@@ -64,6 +64,16 @@ class Handler(BaseHTTPRequestHandler):
         self.reply({"instrumental": n == 5, "plainLyrics": "\n".join(lines),
                     "syncedLyrics": None if n == 2 else synced})
 
+    def word_timed(self):
+        lines = "".join(
+            f'<p begin="{i * 5}.0">' + " ".join(f'<span begin="{i * 5 + w * 0.7:.2f}">{word}</span>' for w, word in enumerate(["Kata", "tepat", "waktu", f"ke-{i}"])) + "</p>"
+            for i in range(1, 30))
+        data = f"<tt><body><div>{lines}</div></body></tt>".encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def serve(self):
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length).decode()
@@ -75,6 +85,9 @@ class Handler(BaseHTTPRequestHandler):
             ok = form["grant_type"] == ["refresh_token"] or {"code", "code_verifier", "redirect_uri"} <= form.keys()
             token = {"access_token": "akses", "refresh_token": "segar", "expires_in": 3600}
             return self.reply(token if ok else {}, 200 if ok else 400)
+        if path.endswith(".ttml"):
+            # AMLL tiruan: hanya lagu nomor 6 yang punya waktu per kata.
+            return self.word_timed() if int(path[-27:-5]) == 6 else self.reply({}, 404)
         if path == "/api/get":
             return self.lyrics(query)
         # Permintaan pertama ditolak sekali untuk menguji pembaruan token.

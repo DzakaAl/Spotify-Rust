@@ -46,11 +46,28 @@ pub struct Score {
 
 /// Jeda sepanjang ini dianggap bagian instrumental.
 const BREAK: f32 = 8_000.0;
-/// Baris disorot sedikit lebih awal supaya terasa pas dengan suaranya.
-const LEAD: u64 = 150;
+/// Baris mulai tampil sekian milidetik sebelum dinyanyikan, supaya pergantiannya sudah
+/// lewat separuh saat kata pertamanya terdengar.
+pub const LEAD: u64 = 350;
 
 pub fn seed(uri: &str) -> u64 {
     uri.bytes().fold(0xcbf2_9ce4_8422_2325u64, |sum, byte| hash(sum, u64::from(byte)))
+}
+
+/// Aksara tanpa spasi antar kata.
+fn wide(c: char) -> bool {
+    ('\u{2e80}'..='\u{9fff}').contains(&c) || ('\u{ff00}'..='\u{ffef}').contains(&c)
+}
+
+/// Tanda yang tidak boleh mengawali baris.
+fn stays(c: char) -> bool {
+    "、。，．！？!?」』）】］｝〉》・：；…‥ー～々ゝゞゃゅょっぁぃぅぇぉゎャュョッァィゥェォヮ"
+        .contains(c)
+}
+
+/// Tanda yang tidak boleh ditinggal di ujung baris.
+fn opens(c: char) -> bool {
+    "「『（【［｛〈《".contains(c)
 }
 
 /// Memecah baris; aksara tanpa spasi dipecah per beberapa huruf supaya bisa turun baris.
@@ -58,9 +75,6 @@ pub fn seed(uri: &str) -> u64 {
 pub fn split(line: &str) -> Vec<(String, bool)> {
     let mut words = Vec::new();
     for word in line.split_whitespace() {
-        let wide = |c: char| {
-            ('\u{2e80}'..='\u{9fff}').contains(&c) || ('\u{ff00}'..='\u{ffef}').contains(&c)
-        };
         if !word.chars().any(wide) {
             break_long(word, &mut words);
             continue;
@@ -70,10 +84,6 @@ pub fn split(line: &str) -> Vec<(String, bool)> {
         // dipotong di mana saja, jadi tiap empat huruf.
         let hiragana = |c: char| ('\u{3040}'..='\u{309f}').contains(&c);
         let katakana = |c: char| ('\u{30a0}'..='\u{30ff}').contains(&c);
-        let stays = |c: char| {
-            "、。，．！？!?」』）】］｝〉》・：；…‥ー～々ゝゞゃゅょっぁぃぅぇぉゎャュョッァィゥェォヮ".contains(c)
-        };
-        let opens = |c: char| "「『（【［｛〈《".contains(c);
         let kana = word.chars().any(|c| hiragana(c) || katakana(c));
         let limit = if kana { 7 } else { 4 };
         let mut part = String::new();
@@ -124,33 +134,130 @@ fn break_long(word: &str, words: &mut Vec<(String, bool)>) {
     }
 }
 
-/// Waktu tiap kata, dibagi menurut panjangnya kalau liriknya tidak memberi waktu per kata.
-fn word_times(words: &[(String, bool)], given: &[u64], start: u64, long: f32) -> Vec<f32> {
-    let whole = words.iter().all(|(_, glued)| !glued);
-    if whole && !given.is_empty() && given.len() == words.len() {
-        return given
-            .iter()
-            .map(|at| (at.saturating_sub(start) as f32).clamp(0.0, long * 0.75))
-            .collect();
+/// Perkiraan jumlah suku kata: kelompok huruf hidup, atau per huruf untuk aksara lain.
+fn syllables(word: &str) -> f32 {
+    let (mut count, mut inside) = (0.0, false);
+    for c in word.chars().flat_map(char::to_lowercase) {
+        let vowel = "aiueoyàáâãäåæèéêëìíîïòóôõöøùúûüýÿāēīōūăĕĭŏŭąęįųőűаеёиоуыэюяіїєαειουηωάέίόύήώ"
+            .contains(c);
+        count += match c {
+            _ if vowel && !inside => 1.0,
+            _ if vowel || !c.is_alphanumeric() => 0.0,
+            '\u{4e00}'..='\u{9fff}' => 1.6,
+            '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}' => 1.0,
+            '\u{0590}'..='\u{0e7f}' => 0.5,
+            _ => 0.0,
+        };
+        inside = vowel;
     }
-    let weight = |word: &str| 2.0 + word.chars().count() as f32;
-    let total: f32 = words.iter().map(|(word, _)| weight(word)).sum();
-    // Kata terakhir sudah muncul jauh sebelum barisnya habis.
-    let span = (long * 0.62).min(words.len() as f32 * 420.0);
-    let mut sum = 0.0;
-    words
-        .iter()
-        .map(|(word, _)| {
-            let at = span * sum / total.max(1.0);
-            sum += weight(word);
-            at
-        })
-        .collect()
+    f32::max(count, 1.0)
 }
 
-fn words(text: &str, given: &[u64], start: u64, long: f32) -> Vec<Word> {
-    let parts = split(text);
-    let times = word_times(&parts, given, start, long);
+/// Lama satu suku kata dinyanyikan di lagu ini, milidetik. Jarak antar baris memuat jeda
+/// napas, jadi yang dipakai baris yang agak rapat, bukan rata-ratanya.
+fn singing_pace(lines: &[Line]) -> f32 {
+    let mut found: Vec<f32> = lines
+        .windows(2)
+        .filter_map(|pair| {
+            let gap = pair[1].at.saturating_sub(pair[0].at) as f32;
+            let count: f32 = pair[0].text.split_whitespace().map(syllables).sum();
+            (pair[0].text != "♪" && count >= 3.0 && (500.0..BREAK).contains(&gap))
+                .then_some(gap / count)
+        })
+        .collect();
+    if found.len() < 4 {
+        return 260.0;
+    }
+    found.sort_by(f32::total_cmp);
+    found[found.len() * 2 / 5].clamp(120.0, 450.0)
+}
+
+/// Letak satu baris: tampil sejak `lead` milidetik sebelum dinyanyikan, selama `long`.
+#[derive(Clone, Copy)]
+struct Sung {
+    at: u64,
+    lead: f32,
+    long: f32,
+    pace: f32,
+}
+
+/// Waktu huruf ke-`letter`: tepat di titiknya, atau di antara dua titik.
+fn time_of(given: &[(usize, u64)], letter: usize) -> Option<f32> {
+    let next = given.partition_point(|(from, _)| *from <= letter);
+    let (from, at) = *given.get(next.checked_sub(1)?)?;
+    let Some((to, end)) = given.get(next) else { return Some(at as f32) };
+    let share = (letter - from) as f32 / (to - from).max(1) as f32;
+    Some(at as f32 + end.saturating_sub(at) as f32 * share)
+}
+
+/// Saat tiap kata dinyanyikan, dihitung dari tampilnya baris. Kalau liriknya tidak memberi
+/// waktu per kata, dibagi menurut suku katanya.
+fn word_times(words: &[(String, bool)], given: &[(usize, u64)], sung: Sung) -> Vec<f32> {
+    // Kata terakhir harus sempat terbaca sebelum barisnya diganti.
+    let latest = sung.long * 0.82;
+    let lead = sung.lead.min(sung.long * 0.3);
+    if !given.is_empty() {
+        // Waktunya pasti, jadi kata terakhir boleh datang di ujung baris.
+        let latest = (sung.long - 150.0).max(latest);
+        let mut letter = 0;
+        let mut before = 0.0;
+        return words
+            .iter()
+            .map(|(word, _)| {
+                let at = time_of(given, letter).unwrap_or(sung.at as f32) - sung.at as f32;
+                letter += word.chars().count();
+                before = (sung.lead + at.max(0.0)).min(latest).max(before);
+                before
+            })
+            .collect();
+    }
+    let counts: Vec<f32> = words.iter().map(|(word, _)| syllables(word)).collect();
+    let before = |i: usize| counts[..i].iter().sum::<f32>();
+    let last = before(words.len().saturating_sub(1));
+    let pace = sung.pace.min((latest - lead) / last.max(1.0));
+    (0..words.len()).map(|i| lead + before(i) * pace).collect()
+}
+
+/// Suku kata yang terdengar lebih dari ini sesudah awal potongannya muncul sendiri.
+const TOGETHER: f32 = 250.0;
+
+/// Memotong lagi menurut waktunya, supaya suku kata yang ditahan tidak muncul lebih awal.
+/// Kata berspasi hanya dipotong sesudah tanda hubung.
+fn cut_by_time(parts: Vec<(String, bool)>, given: &[(usize, u64)]) -> Vec<(String, bool)> {
+    if given.is_empty() {
+        return parts;
+    }
+    let mut result = Vec::new();
+    let mut letter = 0;
+    for (text, mut glued) in parts {
+        let mut part = String::new();
+        let mut begin = time_of(given, letter);
+        let mut before = None::<char>;
+        for c in text.chars() {
+            let marked = given.binary_search_by_key(&letter, |(from, _)| *from).is_ok();
+            let now = time_of(given, letter).filter(|_| marked);
+            let allowed = before.is_some_and(|b| ((wide(b) || wide(c)) && !opens(b)) || b == '-');
+            if let (Some(from), Some(at)) = (begin, now)
+                && allowed
+                && !stays(c)
+                && at - from >= TOGETHER
+            {
+                result.push((std::mem::take(&mut part), glued));
+                glued = true;
+                begin = now;
+            }
+            part.push(c);
+            before = Some(c);
+            letter += 1;
+        }
+        result.push((part, glued));
+    }
+    result
+}
+
+fn words(text: &str, given: &[(usize, u64)], sung: Sung) -> Vec<Word> {
+    let parts = cut_by_time(split(text), given);
+    let times = word_times(&parts, given, sung);
     parts.into_iter().zip(times).map(|((text, glued), at)| Word { text, glued, at }).collect()
 }
 
@@ -206,10 +313,11 @@ impl Score {
         let seed = seed(uri);
         let starts: Vec<u64> = lines.iter().map(|line| line.at).collect();
         let tempo = clock::estimate(&starts);
+        let pace = singing_pace(lines);
         let rest = |start: f32, end: f32, section: Section| Shot {
             start,
             end,
-            words: words("♪", &[], 0, (end - start).min(4000.0)),
+            words: words("♪", &[], Sung { at: 0, lead: 0.0, long: end - start, pace: 0.0 }),
             section,
             silent: true,
         };
@@ -227,8 +335,17 @@ impl Score {
         if lines.is_empty() {
             fill(&mut shots, 0.0, duration, Section::Verse);
         } else {
-            let at: Vec<f32> =
-                lines.iter().map(|line| line.at.saturating_sub(LEAD) as f32).collect();
+            // Baris baru tidak menutupi kata terakhir baris sebelumnya, kalau waktunya diketahui.
+            let last = |i: usize| lines[..i].last()?.words.last().map(|(_, at)| at + 250);
+            let mut at: Vec<f32> = Vec::with_capacity(lines.len());
+            for (i, line) in lines.iter().enumerate() {
+                let early = line.at.saturating_sub(LEAD).max(last(i).unwrap_or(0).min(line.at));
+                // Baris yang rapat tetap berjarak, jadi tidak ada yang terlewat.
+                let apart = i.checked_sub(1).map_or(0.0, |before| {
+                    at[before] + line.at.saturating_sub(lines[before].at).min(LEAD) as f32
+                });
+                at.push(apart.max(early as f32));
+            }
             let texts: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
             let parts = sections(&texts, &at, duration);
             fill(&mut shots, 0.0, at[0], Section::Opening);
@@ -249,7 +366,11 @@ impl Score {
                 shots.push(Shot {
                     start,
                     end,
-                    words: words(&line.text, &line.words, line.at, end - start),
+                    words: words(
+                        &line.text,
+                        &line.words,
+                        Sung { at: line.at, lead: line.at as f32 - start, long: end - start, pace },
+                    ),
                     section: parts[i],
                     silent: false,
                 });
@@ -372,12 +493,77 @@ mod tests {
     }
 
     #[test]
+    fn kata_mengikuti_kecepatan_lagunya() {
+        assert_eq!(
+            ["berjalan", "I'm", "queue", "夜の", "—"].map(syllables),
+            [3.0, 1.0, 1.0, 2.6, 1.0]
+        );
+        // Lagu yang sama liriknya, dinyanyikan dua kali lebih pelan.
+        let sing = |gap: u64| {
+            let lines: Vec<Line> =
+                (0..8).map(|i| line(2000 + i * gap, "aku berjalan pulang malam ini")).collect();
+            let score = Score::new("a", 200_000, &lines);
+            let shot = score.shots.iter().find(|shot| !shot.silent).unwrap().clone();
+            // Kata pertama tepat di waktu barisnya.
+            assert_eq!(shot.start + shot.words[0].at, 2000.0);
+            shot.words[4].at - shot.words[0].at
+        };
+        let (fast, slow) = (sing(2500), sing(5000));
+        assert!(slow > fast * 1.7 && slow > 3000.0, "{fast} {slow}");
+    }
+
+    #[test]
+    fn waktu_per_kata_dipakai_apa_adanya() {
+        let timed = |at: u64, text: &str, words: &[(usize, u64)]| Line {
+            at,
+            text: text.into(),
+            words: words.to_vec(),
+        };
+        // Cepat, lalu ditahan lama, lalu cepat lagi tepat di ujung baris.
+        let lines = [
+            timed(2000, "aku mau pulang ya", &[(0, 2000), (3, 2120), (6, 2240), (12, 5700)]),
+            timed(6000, "夜の街を歩いていく", &[(0, 6000), (1, 6100), (2, 7000), (4, 7600)]),
+        ];
+        let score = Score::new("a", 60_000, &lines);
+        let sung = |shot: &Shot| -> Vec<f32> {
+            shot.words.iter().map(|word| (shot.start + word.at).round()).collect()
+        };
+        let found: Vec<&Shot> = score.shots.iter().filter(|shot| !shot.silent).collect();
+        assert_eq!(sung(found[0]), [2000.0, 2120.0, 2240.0, 5700.0]);
+        // Kata terakhirnya masih sempat tampil sebelum baris berikutnya masuk.
+        assert!(found[1].start >= 5950.0);
+        assert_eq!(sung(found[1])[..3], [6000.0, 7000.0, 7600.0]);
+        // Suku kata yang ditahan muncul sendiri, yang rapat tetap bersama.
+        let held = [(0, 1000), (1, 1100), (2, 2000), (3, 2100), (4, 3500)];
+        let cut = |text: &str, given: &[(usize, u64)]| -> Vec<String> {
+            cut_by_time(split(text), given).into_iter().map(|part| part.0).collect()
+        };
+        assert_eq!(cut("神話になれ", &held), ["神話", "にな", "れ"]);
+        assert_eq!(cut("woah-oh yeah", &[(0, 0), (5, 900), (7, 1800)]), ["woah-", "oh", "yeah"]);
+        assert_eq!(cut("berjalan", &[(0, 0), (3, 900)]), ["berjalan"]);
+        // Angka dan huruf Latin di tengah aksara Jepang atau Mandarin juga ikut waktunya.
+        let mixed = [(0, 0), (1, 100), (2, 1400), (3, 3000)];
+        assert_eq!(cut("午前0時", &mixed), ["午前", "0", "時"]);
+        // Baris rapat sesudah baris yang waktunya per kata tidak hilang.
+        let close = [
+            timed(2000, "satu dua", &[(0, 2000), (4, 4000)]),
+            timed(4100, "tiga", &[]),
+            timed(4200, "empat", &[]),
+        ];
+        let score = Score::new("a", 20_000, &close);
+        assert_eq!(score.shots.iter().filter(|shot| !shot.silent).count(), 3);
+        assert_eq!(time_of(&[(0, 1000), (4, 2000)], 2), Some(1500.0));
+        assert_eq!((time_of(&[], 0), time_of(&[(3, 5)], 0)), (None, None));
+    }
+
+    #[test]
     fn kata_muncul_sebelum_baris_habis() {
-        let found = words("satu dua tiga empat lima", &[], 0, 2000.0);
-        assert!(found[0].at == 0.0 && found[4].at < 1300.0);
+        let sung = |at, long, pace| Sung { at, lead: 350.0, long, pace };
+        let found = words("satu dua tiga empat lima", &[], sung(0, 2000.0, 300.0));
+        assert!(found[0].at == 350.0 && found[4].at <= 1640.0);
         assert!(found.windows(2).all(|w| w[0].at < w[1].at));
-        let timed = words("satu dua", &[1100, 1900], 1000, 3000.0);
-        assert_eq!((timed[0].at, timed[1].at), (100.0, 900.0));
+        let timed = words("satu dua", &[(0, 1100), (4, 1900)], sung(1000, 3000.0, 300.0));
+        assert_eq!((timed[0].at, timed[1].at), (450.0, 1250.0));
         let japanese = split("夜の街を歩いていく君と二人で");
         assert!(japanese.len() > 2 && !japanese[0].1 && japanese[1].1);
         let parts = |text: &str| split(text).into_iter().map(|p| p.0).collect::<Vec<_>>();
