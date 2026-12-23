@@ -221,6 +221,15 @@ impl Fonts {
             .is_some_and(|found| found.charmap().map(c) != 0)
     }
 
+    /// Semua hurufnya punya fon. Aksara Jepang dan Arab bergantung pada fon di sistem.
+    #[cfg(test)]
+    pub fn can_write(&mut self, text: &str) -> bool {
+        text.chars().filter(|c| !c.is_whitespace()).all(|c| {
+            let font = self.font_for(Face::InterBlack, c);
+            self.covers(font, c)
+        })
+    }
+
     /// Fon yang punya huruf itu: fon tema, fon sistem, atau tetap fon tema.
     fn font_for(&mut self, face: Face, c: char) -> u16 {
         let primary = self.primary(face);

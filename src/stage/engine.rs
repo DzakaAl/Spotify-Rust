@@ -938,6 +938,8 @@ mod tests {
     #[test]
     fn semua_tata_letak_utuh_di_panelnya() {
         let mut fonts = Fonts::new();
+        // Tanpa fon aksaranya di sistem, tidak ada yang bisa digambar.
+        let texts: Vec<&str> = TEXTS.into_iter().filter(|text| fonts.can_write(text)).collect();
         let sizes = [(1920.0, 1080.0), (1080.0, 1920.0), (1366.0, 768.0), (3440.0, 1440.0)];
         for theme in 0..THEMES as u32 {
             for size in sizes {
@@ -945,7 +947,7 @@ mod tests {
                     for (uri, monitor) in [("spotify:track:a", 0), ("spotify:track:b", 1)] {
                         let arr = Arrangement::own(size, layout, monitor);
                         let what = format!("{size:?} tata {layout}");
-                        check_layout(&mut fonts, &score(uri, &TEXTS), theme, &arr, &what);
+                        check_layout(&mut fonts, &score(uri, &texts), theme, &arr, &what);
                     }
                 }
             }
@@ -956,7 +958,7 @@ mod tests {
             for (screens, layout) in [(side, SIDE), (stack, STACKED), (side, STACKED)] {
                 for own in 0..2 {
                     let arr = Arrangement::arrange(&screens, &canvases, own, layout);
-                    check_layout(&mut fonts, &score("c", &TEXTS), theme, &arr, "dua layar");
+                    check_layout(&mut fonts, &score("c", &texts), theme, &arr, "dua layar");
                 }
             }
         }

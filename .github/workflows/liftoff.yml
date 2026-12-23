@@ -68,7 +68,11 @@ jobs:
           key: ${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
       - name: Run tests
         if: runner.os == 'Linux'
-        run: scripts/test.sh
+        run: |
+          # Tes tata letak lirik Jepang butuh fon aksaranya
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          scripts/test.sh
       - name: Stamp version
         run: |
           # Hanya baris versi pertama, yaitu versi paketnya
