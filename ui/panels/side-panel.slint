@@ -1,8 +1,8 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Library, Navigation, Overlay, Panel, Player } from "../state.slint";
+import { Library, Lyrics, LyricsStatus, Navigation, Overlay, OverlayKind, Panel, Player } from "../state.slint";
 import { Label, Cover } from "../components/basics.slint";
-import { IconButton } from "../components/buttons.slint";
+import { IconButton, TextButton } from "../components/buttons.slint";
 import { CoverRow } from "../components/tracks.slint";
 
 component NowPlaying inherits Flickable {
@@ -65,7 +65,75 @@ component NowPlaying inherits Flickable {
     }
 }
 
-// "Sedang diputar" atau antrean, di sebelah kanan
+component LyricsMessage inherits VerticalLayout {
+    in property <string> text;
+    alignment: center;
+    padding: 16px;
+    spacing: 16px;
+    Label { text: root.text; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+    @children
+}
+
+component LyricsView inherits Rectangle {
+    init => { Lyrics.load(); }
+    if Lyrics.status == LyricsStatus.synced || Lyrics.status == LyricsStatus.plain: VerticalLayout {
+        flick := Flickable {
+            vertical-stretch: 1;
+            content-width: self.width;
+            content-height: lines.preferred-height;
+            // Lagu baru dimulai dari atas
+            property <string> song: Lyrics.song;
+            changed song => { self.content-y = 0px; }
+            lines := VerticalLayout {
+                width: flick.width;
+                padding: 8px;
+                padding-bottom: 24px;
+                for line[i] in Lyrics.lines: row := Rectangle {
+                    property <bool> synced: Lyrics.status == LyricsStatus.synced;
+                    property <bool> active: self.synced && i == Lyrics.active;
+                    // Baris aktif digulir ke tengah panel
+                    property <length> target: self.active ? -clamp(self.y + self.height / 2 - flick.height / 2, 0px, max(0px, flick.content-height - flick.height)) : 1px;
+                    changed target => {
+                        if self.active {
+                            flick.content-y = self.target;
+                        }
+                    }
+                    if self.synced: touch := TouchArea {
+                        enabled: Player.can-seek;
+                        mouse-cursor: self.enabled ? pointer : default;
+                        clicked => { Lyrics.seek(i); }
+                        accessible-role: button;
+                        accessible-label: line;
+                        accessible-action-default => { self.clicked(); }
+                    }
+                    VerticalLayout {
+                        padding-top: row.synced ? 8px : 2px;
+                        padding-bottom: self.padding-top;
+                        Text {
+                            text: line;
+                            wrap: word-wrap;
+                            font-size: row.synced ? 20px : 15px;
+                            font-weight: row.synced ? 700 : 400;
+                            color: row.active || !row.synced ? Theme.text : #8c8c8c;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if Lyrics.status == LyricsStatus.loading: LyricsMessage { text: @tr("Mencari lirik..."); }
+    if Lyrics.status == LyricsStatus.instrumental: LyricsMessage { text: @tr("Lagu ini instrumental"); }
+    if Lyrics.status == LyricsStatus.missing: LyricsMessage { text: @tr("Lirik tidak ditemukan"); }
+    if Lyrics.status == LyricsStatus.failed: LyricsMessage {
+        text: @tr("Lirik gagal dimuat");
+        HorizontalLayout {
+            alignment: center;
+            TextButton { outline: true; text: @tr("Coba lagi"); clicked => { Lyrics.load(); } }
+        }
+    }
+}
+
+// "Sedang diputar", lirik, atau antrean, di sebelah kanan
 export component SidePanel inherits Rectangle {
     border-radius: Theme.radius;
     background: Theme.panel;
@@ -82,10 +150,21 @@ export component SidePanel inherits Rectangle {
             height: 48px;
             padding-left: 8px;
             Label {
-                text: Navigation.panel == Panel.queue ? @tr("Antrean") : @tr("Sedang diputar");
+                text: Navigation.panel == Panel.queue ? @tr("Antrean") : Navigation.panel == Panel.lyrics ? @tr("Lirik") : @tr("Sedang diputar");
                 font-size: 16px;
                 font-weight: 700;
                 horizontal-stretch: 1;
+            }
+            if Navigation.panel == Panel.lyrics && Player.has-song: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: @image-url("../icons/expand.svg");
+                    label: @tr("Lirik layar penuh");
+                    clicked => {
+                        Lyrics.find-screens();
+                        Overlay.open-at(OverlayKind.lyrics-menu, self.absolute-position.x - 220px, self.absolute-position.y + self.height);
+                    }
+                }
             }
             VerticalLayout {
                 alignment: center;
@@ -98,6 +177,7 @@ export component SidePanel inherits Rectangle {
             vertical-stretch: 1;
             NowPlaying { x: 0; y: 0; width: parent.width; height: parent.height; }
         }
+        if Navigation.panel == Panel.lyrics && Player.has-song: LyricsView { vertical-stretch: 1; }
         if Navigation.panel == Panel.queue && Player.has-song: Label { height: 32px; text: "  " + @tr("Sedang diputar"); font-weight: 700; }
         if Navigation.panel == Panel.queue && Player.has-song: CoverRow { track: Player.current; active: true; }
         if Navigation.panel == Panel.queue && Player.has-song: Label { height: 40px; text: "  " + @tr("Berikutnya di antrean"); font-weight: 700; }

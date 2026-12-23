@@ -1,6 +1,6 @@
 //! Menghubungkan tombol di UI ke tindakannya.
 use crate::{
-    app::App,
+    app::{App, with_app},
     browse::Place,
     i18n::{self, msg, tr, tr_with},
     soloist::Request,
@@ -62,6 +62,21 @@ pub fn connect(window: &ui::App, app: &Rc<App>) {
     player.on_transfer({
         let app = app.clone();
         move |id| app.transfer(&id)
+    });
+
+    let lyrics = window.global::<ui::Lyrics>();
+    // Dipanggil saat panelnya sedang dibuat, jadi dikerjakan setelahnya.
+    lyrics.on_load(|| {
+        slint::Timer::single_shot(std::time::Duration::ZERO, || with_app(App::open_lyrics));
+    });
+    lyrics.on_find_screens(call(App::find_screens));
+    lyrics.on_expand({
+        let app = app.clone();
+        move |screen| app.expand_lyrics(screen)
+    });
+    lyrics.on_seek({
+        let app = app.clone();
+        move |row| app.seek_lyrics(row as usize)
     });
 
     let navigation = window.global::<ui::Navigation>();

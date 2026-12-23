@@ -1,7 +1,8 @@
 //! Pengaturan pengguna, disimpan saat aplikasi ditutup.
 use crate::{
     i18n, soloist,
-    ui::{App, Settings, Stats, Theme, Updater},
+    stage::clock::Tempos,
+    ui::{App, Lyrics, Settings, Stats, Theme, Updater},
 };
 use serde_json::{Value, json};
 use slint::{Color, ComponentHandle};
@@ -28,6 +29,13 @@ pub fn load(window: &App) -> soloist::Options {
     }
     theme.set_follow_cover(saved["follow_cover"] != false);
     window.global::<Stats>().set_recording(saved["record_stats"] != false);
+    let lyrics = window.global::<Lyrics>();
+    lyrics.set_enabled(saved["lyrics"] == true);
+    lyrics.set_theme(
+        saved["lyrics_theme"].as_i64().filter(|theme| (0..5).contains(theme)).unwrap_or(0) as i32,
+    );
+    lyrics.set_story(saved["lyrics_story"] == true);
+    lyrics.set_layout(layout(&saved));
     let updater = window.global::<Updater>();
     updater.set_automatic(saved["check_updates"] != false);
     updater.set_skipped(saved["skipped_update"].as_str().unwrap_or_default().into());
@@ -51,13 +59,30 @@ pub fn skip_connect() -> bool {
     serde_json::from_str::<Value>(&text).is_ok_and(|saved| saved["skip_connect"] == true)
 }
 
-pub fn save(window: &App, skip_connect: bool) -> io::Result<()> {
+/// Tata letak panggung; yang tidak ada atau tidak sah berarti satu layar.
+fn layout(saved: &Value) -> i32 {
+    saved["lyrics_layout"].as_i64().filter(|layout| (0..3).contains(layout)).unwrap_or(0) as i32
+}
+
+/// Tempo ketukan per lagu.
+pub fn tempos() -> Tempos {
+    let text = fs::read_to_string(path()).unwrap_or_default();
+    let saved: Value = serde_json::from_str(&text).unwrap_or_default();
+    Tempos::load(&saved["lyrics_tempo"])
+}
+
+pub fn save(window: &App, skip_connect: bool, tempos: &Tempos) -> io::Result<()> {
     let (theme, settings) = (window.global::<Theme>(), window.global::<Settings>());
     let saved = json!({
         "check_updates": window.global::<Updater>().get_automatic(),
         "skipped_update": window.global::<Updater>().get_skipped().as_str(),
         "follow_cover": theme.get_follow_cover(),
         "record_stats": window.global::<Stats>().get_recording(),
+        "lyrics": window.global::<Lyrics>().get_enabled(),
+        "lyrics_theme": window.global::<Lyrics>().get_theme(),
+        "lyrics_story": window.global::<Lyrics>().get_story(),
+        "lyrics_layout": window.global::<Lyrics>().get_layout(),
+        "lyrics_tempo": tempos.save(),
         "accent": theme.get_chosen().as_argb_encoded(),
         "compact": theme.get_compact(),
         "library_collapsed": settings.get_library_collapsed(),
@@ -69,4 +94,23 @@ pub fn save(window: &App, skip_connect: bool) -> io::Result<()> {
     });
     fs::create_dir_all(soloist::data_dir())?;
     fs::write(path(), saved.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tata_letak_lama_atau_rusak_menjadi_satu_layar() {
+        for text in [
+            "{}",
+            "{\"lyrics_layout\":\"2\"}",
+            "{\"lyrics_layout\":7}",
+            "{\"lyrics_layout\":-1}",
+            "[]",
+        ] {
+            assert_eq!(layout(&serde_json::from_str(text).unwrap()), 0, "{text}");
+        }
+        assert_eq!(layout(&json!({"lyrics_layout": 2})), 2);
+    }
 }

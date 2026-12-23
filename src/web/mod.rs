@@ -284,7 +284,7 @@ fn logged_out(on_event: &dyn Fn(Event), expired: bool) {
 }
 
 /// Alamat server; saat uji bisa diganti dengan server tiruan.
-fn server(real: &str) -> String {
+pub fn server(real: &str) -> String {
     let fake = std::env::var("UJI_WEB").ok().filter(|_| secrets::testing());
     fake.unwrap_or_else(|| real.to_owned())
 }
@@ -302,7 +302,7 @@ struct Client {
     queue_for: Option<String>,
 }
 
-fn agent() -> Agent {
+pub fn agent() -> Agent {
     Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(20)))
         .http_status_as_error(false)

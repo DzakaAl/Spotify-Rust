@@ -75,8 +75,22 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 - Fitur yang belum tersambung disembunyikan: keluaran audio, buka otomatis, dan tombol media. Koleksi, pencarian, profil, dan tombol suka muncul setelah Web API dihubungkan.
 - Memilih lagu di tengah playlist memakai `PUT /me/player/play` ke perangkat Soloist, karena Soloist tidak bisa mulai dari tengah. Jika gagal, lagunya diputar langsung lewat Soloist.
 - Fitur yang tidak didukung API tidak ditampilkan. Soloist tidak punya opsi untuk kualitas audio, crossfade, equalizer, normalisasi, maupun sakelar autoplay.
-- Tanpa lirik: Soloist tidak menyediakannya, dan [kebijakan developer Spotify](https://developer.spotify.com/policy) (berlaku 7 Januari 2027) melarang integrasi dengan lirik dari layanan lain.
+- Lirik dari LRCLIB, mati secara bawaan. Soloist tidak menyediakan lirik, dan [kebijakan developer Spotify](https://developer.spotify.com/policy) bagian III.5 (berlaku 7 Januari 2027) melarang integrasi dengan lirik dari layanan lain. Pengguna memilih menerima risikonya; pengaturannya menjelaskan bahwa Client ID dan kunci Soloist bisa dicabut.
+- Lirik hanya diminta selama panel atau panggung liriknya terlihat dan hanya disimpan di RAM. Yang dikirim: judul, artis, durasi, serta nama dan repo aplikasi. Album tidak dikirim karena nama yang sedikit berbeda membuat LRCLIB menjawab tidak ditemukan.
 - Batas Web API: pencarian maksimal 10 hasil per permintaan; simpan lagu lewat `/me/library`. Aturan membaca isi playlist milik orang lain perlu dicek saat dibangun.
+
+## Panggung lirik
+
+- **Proses terpisah.** Binari yang sama dijalankan dengan `--panggung` dan menggambar lewat `wgpu` (Vulkan, OpenGL, DirectX 12, atau Metal). Aplikasi utama tetap memakai renderer software, dan panggung yang rusak tidak menghentikan musik. Keduanya berbicara lewat baris JSON di stdin/stdout; yang dikirim hanya baris lirik, posisi, pilihan tampilan, URI lagu, dan tempo. Judul, artis, dan sampul tidak dikirim.
+- **Butuh GPU.** Tanpa adapter grafis, panggung menutup diri dan aplikasi memberi tahu.
+- **Tema:** Swiss, Editorial, Sinema, Geometri, dan Memphis. Setiap frame dihitung dari posisi lagu, dan pilihan komposisinya diacak dari URI lagu, jadi tiap lagu berbeda tetapi lagu yang sama selalu sama. Pembuka, bait, refrein, jembatan, jeda, dan penutup punya perlakuan sendiri. Bagian tanpa lirik hanya menampilkan ♪ yang bergerak.
+- **Tata letak:** satu layar, berdampingan (50:50 kiri-kanan), atau atas bawah (50:50). Kedua panel satu jam tetapi punya peran berbeda. Di semua layar, monitor yang tersusun searah belahan menjadi satu panel masing-masing; selain itu tiap monitor dibelah sendiri. Ganti tata letak beranimasi 0,9 detik tanpa mengganggu musik, dengan gerakan sendiri di tiap tema: Swiss diiris lalu tersusun lagi, Editorial dilipat seperti halaman, Sinema disapu kamera, Geometri dibuka lingkaran dan segitiga, Memphis dijatuhi kertas sobek yang memantul. Huruf pilihan baru disiapkan sedikit demi sedikit sebelum dipakai, supaya tidak tersendat.
+- **Baris kanan-ke-kiri** (Arab, Ibrani) yang dibelah kiri-kanan dimulai dari panel kanan. Kata yang lebih dari 24 huruf dipotong jadi beberapa potongan.
+- **Ketukan hanya perkiraan.** Kebijakan Spotify melarang analisis audio dan aplikasi tidak merekam suara, jadi tempo ditebak dari waktu awal baris lirik. Drop, kick, dan bass tidak dideteksi. Pengguna bisa mengetuk tempo sendiri; hasilnya disimpan per lagu di `settings.json` (maksimal 200 lagu).
+- **Pengaturan yang diingat:** tema, tata letak, story, dan tempo ketukan.
+- **Huruf:** Inter, Archivo, Space Grotesk, Bodoni Moda, Instrument Serif, Manrope, Unbounded, Bungee, dan Lilita One, semuanya SIL Open Font License 1.1 (teksnya di `assets/fonts/lisensi`). `nada.ttf` dibuat sendiri. Aksara lain, misalnya Jepang dan Arab, memakai huruf sistem.
+- **Risiko kebijakan.** [Kebijakan developer Spotify](https://developer.spotify.com/policy) yang berlaku 7 Januari 2027 melarang integrasi dengan lirik dari layanan lain (III.5) dan melarang menyinkronkan rekaman dengan media visual (III.6). Panggung lirik terkena keduanya. Akses Client ID dan kunci Soloist bisa dicabut; pengguna memilih menerima risiko ini.
+- **Ukuran.** Panggung menambah sekitar 7 MB pada binari rilis Linux (dari 27,9 MB menjadi 35,2 MB), sekitar 1,4 MB di antaranya huruf. Fitur `wgpu` sudah dibatasi pada Vulkan, OpenGL, DirectX 12, Metal, dan WGSL.
 
 ## Keamanan
 
@@ -84,6 +98,7 @@ Aplikasi desktop Spotify yang hemat CPU dan RAM untuk Linux, macOS, dan Windows.
 - Token dan kunci Soloist di keychain OS. Jika tidak tersedia, hanya berlaku untuk sesi itu.
 - WebSocket hanya di `127.0.0.1` dengan port acak. API ini tidak punya autentikasi, jadi program lain di PC yang sama bisa mengontrol pemutaran.
 - Kunci Soloist diberikan lewat `setup-api-key` (stdin), bukan argumen proses. Soloist menyimpannya di berkas yang izinnya longgar, jadi berkasnya ditaruh di folder khusus pemilik dan dihapus setelah Soloist berhenti; salinan tetapnya ada di keychain.
+- Soloist tidak menerima lirik atau keterangan tentang LRCLIB: tidak lewat WebSocket, argumen, maupun berkas. Di Linux 5.19 ke atas, Landlock juga mencegahnya membaca memori aplikasi. Yang tidak dicegah: Soloist tetap bisa membuka internet dan membaca berkas milik pengguna, termasuk `settings.json` yang mencatat apakah lirik aktif.
 - Folder data Soloist hanya bisa dibaca pemiliknya. Token dan kunci tidak masuk log.
 - Unduhan hanya lewat HTTPS dari `soloist-builds.spotifycdn.com`; ekstraksi menolak tautan dan path tidak aman.
 
@@ -101,7 +116,11 @@ Soloist diunduh otomatis ke folder data aplikasi karena Spotify melarangnya diba
 
 ## Target keringanan
 
-Total RAM saat memutar di Linux < 100 MB: UI maksimal 40 MB, Soloist sekitar 60 MB (dipantau, di luar kendali aplikasi). CPU UI < 1% satu core saat diam dan < 3% saat memutar. Target macOS dan Windows ditentukan setelah diukur.
+Angka di bawah berlaku saat panggung lirik tertutup; prosesnya berhenti total saat ditutup.
+
+Ukuran UI dengan panggung tertutup (Linux, 2026-12-23, build uji tanpa LTO, data tiruan, memutar musik): RSS 45,7-45,8 MB, PSS 37,3-37,5 MB, memori pribadi yang berubah sekitar 5 MB, CPU 0,4-0,8% satu core. Versi sebelum ada panggung, diukur sama: RSS 38,6-43,9 MB. Selisihnya sekitar 2 MB halaman berkas dari binari yang lebih besar (kode dan relokasi), yang bisa dibuang sistem kapan saja; pengukuran lain mendapat selisih sampai 7 MB. Target lama 40 MB tidak tercapai. Panggung yang terbuka menambah prosesnya sendiri: RSS sekitar 100 MB, atau PSS sekitar 67 MB.
+
+Total RAM saat memutar di Linux sekitar 100 MB dihitung dengan RSS: UI sekitar 45 MB, Soloist sekitar 60 MB (dipantau, di luar kendali aplikasi). Dengan PSS, yang tidak menghitung ganda memori bersama, sekitar 80 MB; angka itu diukur sebelum ada panggung. CPU UI < 1% satu core saat diam dan < 3% saat memutar. Target macOS dan Windows ditentukan setelah diukur.
 
 - Slint memakai renderer software, dengan animasi sederhana.
 - Sampul dimuat dalam ukuran kecil; hanya yang terakhir dipakai disimpan di RAM. Tidak disimpan di disk karena ketentuan Spotify membatasi penyimpanan konten.

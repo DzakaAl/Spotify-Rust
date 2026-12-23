@@ -20,7 +20,7 @@
 
 Spotify Rust memutar musik lewat [Spotify Soloist](https://developer.spotify.com/documentation/soloist), pemutar resmi dari Spotify, dan mengambil koleksi lewat [Spotify Web API](https://developer.spotify.com/documentation/web-api). Antarmukanya ditulis dengan Rust dan [Slint](https://slint.dev), tanpa mesin browser.
 
-Pada pengukuran di Linux, seluruh prosesnya memakai sekitar 80 MB RAM saat memutar musik. Cara dan hasil ukurnya ada di [dokumen rancangan](docs/design.md).
+Pada pengukuran di Linux, seluruh prosesnya memakai sekitar 80 MB RAM (PSS) saat memutar musik. Panggung lirik menambah sekitar 70 MB (PSS) selama terbuka. Cara dan hasil ukurnya ada di [dokumen rancangan](docs/design.md).
 
 ## Fitur
 
@@ -29,6 +29,8 @@ Pada pengukuran di Linux, seluruh prosesnya memakai sekitar 80 MB RAM saat memut
 | **Pemutaran** | Putar, jeda, lompat, geser posisi, volume, acak, ulangi, dan antrean otomatis |
 | **Perangkat** | Pindahkan musik ke HP, speaker, atau perangkat lain, lalu kendalikan dari sini |
 | **Mini player dan tray** | Jendela kecil, dan musik tetap jalan saat jendela ditutup |
+| **Lirik** | Mengikuti lagu, dari [LRCLIB](https://lrclib.net). Mati sampai diaktifkan di Pengaturan, karena [kebijakan developer Spotify](https://developer.spotify.com/policy) melarangnya mulai 7 Januari 2027 |
+| **Panggung lirik** | Lirik bergerak layar penuh di satu atau semua layar: lima tema, tiga tata letak, dan bingkai story 9:16. Butuh GPU |
 | **Timer tidur** | Volume mengecil perlahan, lalu musik dijeda setelah waktu tertentu atau di akhir lagu |
 | **Statistik** | Lagu, artis, dan jam mendengarkan terbanyak, hanya disimpan di komputermu |
 | **Koleksi** | Playlist, Lagu yang Disukai, album, artis, profil, dan lagu yang baru diputar |
@@ -61,6 +63,21 @@ Yang dibutuhkan: akun Spotify Premium, dan aplikasi Spotify di HP untuk pairing 
 3. **Perangkat** dipasangkan dengan memilih **Spotify Rust** dari aplikasi Spotify di HP, pada Wi-Fi yang sama.
 4. **Koleksi** dihubungkan dengan Client ID dari [dashboard Spotify](https://developer.spotify.com/dashboard), memakai Redirect URI `http://127.0.0.1:27483/callback`. Langkah ini opsional; tanpa koleksi, musik tetap bisa diputar.
 
+## Panggung lirik
+
+Aktifkan lirik di **Pengaturan**, lalu tekan **Lirik layar penuh** di panel lirik. Pilih layar, tema (Swiss, Editorial, Sinema, Geometri, Memphis), tata letak (satu layar, berdampingan, atau atas bawah), dan bingkai story 9:16. Pilihanmu diingat.
+
+| Tombol | Kegunaan |
+|---|---|
+| `Esc` | Tutup panggung |
+| `Spasi` | Putar atau jeda |
+| `→` atau `T` | Ganti tema |
+| `L` | Ganti tata letak |
+| `B` | Ketuk tempo: empat ketukan atau lebih mengikuti irama lagu itu |
+| `0` | Hapus tempo ketukan lagu ini |
+
+Semua ada juga sebagai tombol di layar; gerakkan tetikus untuk memunculkannya. Tombol reset tempo muncul untuk lagu yang temponya pernah diketuk. Judul lagu dan artis tidak ditampilkan di panggung.
+
 ## Pemecahan masalah
 
 | Masalah | Solusi |
@@ -68,6 +85,7 @@ Yang dibutuhkan: akun Spotify Premium, dan aplikasi Spotify di HP untuk pairing 
 | Lagu melompat terus, atau login ditolak | Tekan **Coba lagi** untuk pairing ulang. Kalau tetap ditolak, buat kunci baru, lalu tekan **Ganti kunci**. |
 | Perangkat tidak muncul di HP | Pastikan Wi-Fi-nya sama, lalu periksa VPN dan firewall. |
 | Lagu yang baru diputar tidak muncul | Tekan **Hubungkan ulang** di beranda. Login lama belum punya izinnya. |
+| Panggung lirik tidak mau terbuka | Panggung butuh GPU dengan Vulkan atau OpenGL (Linux), DirectX 12 (Windows), atau Metal (macOS). Perbarui driver grafisnya. |
 | Ikon tray tidak ada di GNOME | Aktifkan ekstensi AppIndicator. Tanpa itu, menutup jendela berarti keluar. |
 | Pembaruan gagal dipasang | Unduh installernya dari [rilis terbaru](https://github.com/DzakaAl/Spotify-Rust/releases/latest), lalu pasang seperti biasa. |
 | Playlist tidak bisa diubah | Buka **Pengaturan**, tekan **Putuskan**, lalu **Hubungkan** lagi. |
@@ -97,13 +115,16 @@ cargo run --release
 ### Struktur proyek
 
 ```
-├── assets/         Logo dan ikon aplikasi
+├── assets/         Logo, ikon aplikasi, dan huruf panggung lirik
 ├── docs/           Rancangan dan hasil pengukuran
 ├── packaging/      Installer untuk Linux, macOS, dan Windows
 ├── scripts/        Tes, pratinjau, terjemahan, dan rilis
 ├── src/            Kode Rust
 │   ├── app.rs        Penghubung UI, Soloist, dan Web API
 │   ├── browse.rs     Navigasi, daftar lagu, dan playlist
+│   ├── lyrics.rs     Lirik dari LRCLIB
+│   ├── lyrics_screen.rs  Menjalankan dan mengendalikan panggung lirik
+│   ├── stage/        Panggung lirik: proses terpisah yang digambar GPU
 │   ├── player.rs     Status pemutar
 │   ├── remote.rs     Memutar di perangkat lain
 │   ├── sleep.rs      Timer tidur

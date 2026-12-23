@@ -10,6 +10,8 @@ mod dock_icon;
 mod i18n;
 mod installer;
 mod instance;
+mod lyrics;
+mod lyrics_screen;
 mod player;
 mod preview;
 mod remote;
@@ -18,6 +20,7 @@ mod settings;
 mod sleep;
 mod soloist;
 mod songs;
+mod stage;
 mod stats;
 mod titlebar;
 mod update;
@@ -34,6 +37,14 @@ use slint::{ComponentHandle, Timer, TimerMode};
 use std::time::Duration;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Proses panggung tidak menyentuh apa pun milik aplikasi utama.
+    let mut arguments = std::env::args().skip(1);
+    match arguments.next().as_deref() {
+        Some(stage::FLAG) => return stage::window::run(),
+        #[cfg(debug_assertions)]
+        Some("--panggung-potret") => return stage::portrait::run(arguments),
+        _ => {}
+    }
     let open = || drop(slint::invoke_from_event_loop(|| with_app(App::show_window)));
     if !instance::claim(open) {
         return Ok(());
@@ -56,6 +67,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = settings::load(&window);
     let app = App::start(&window);
     app.skip_connect.set(settings::skip_connect());
+    app.lyrics_screen.borrow_mut().tempos = settings::tempos();
     callbacks::connect(&window, &app);
     window::setup(&window, &app);
     app.start_updates(&window);
@@ -82,9 +94,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.show()?;
     // Tetap berjalan selama jendelanya disembunyikan ke tray.
     let result = slint::run_event_loop_until_quit();
+    app.close_lyrics_screens();
     app.tray.take();
     app.finish_stats();
-    if let Err(error) = settings::save(&window, app.skip_connect.get()) {
+    let tempos = app.lyrics_screen.borrow().tempos.clone();
+    if let Err(error) = settings::save(&window, app.skip_connect.get(), &tempos) {
         eprintln!("Pengaturan gagal disimpan: {error}");
     }
     let soloist = app.soloist.take();

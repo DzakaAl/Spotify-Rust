@@ -3,6 +3,7 @@ use crate::{
     browse::{Browse, Place},
     covers::{self, Key},
     i18n::{tr, tr_with},
+    lyrics, lyrics_screen,
     player::{Player, Repeat, Song},
     remote::Remote,
     sleep::Sleep,
@@ -71,6 +72,8 @@ pub struct App {
     /// Musik sedang diputar di perangkat lain.
     pub remote: RefCell<Option<Remote>>,
     pub sleep: RefCell<Option<Sleep>>,
+    pub lyrics: RefCell<lyrics::State>,
+    pub lyrics_screen: RefCell<lyrics_screen::State>,
     /// Volume yang dipasang lagi setelah timer tidur menjeda musik.
     pub volume_after_pause: Cell<Option<u64>>,
     pub listener: RefCell<Listener>,
@@ -126,6 +129,8 @@ impl App {
             devices: RefCell::default(),
             remote: RefCell::default(),
             sleep: RefCell::default(),
+            lyrics: RefCell::default(),
+            lyrics_screen: RefCell::default(),
             volume_after_pause: Cell::default(),
             listener: RefCell::default(),
             top_songs: Songs::new(SMALL, false),
@@ -502,5 +507,8 @@ impl App {
             .global::<ui::Player>()
             .set_progress((position / 1000 * 1000) as f32 / duration as f32);
         window.global::<ui::Player>().set_elapsed(clock(position).into());
+        drop(player);
+        self.tick_lyrics();
+        self.tick_lyrics_screens();
     }
 }

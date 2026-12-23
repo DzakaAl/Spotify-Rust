@@ -44,8 +44,10 @@ pub fn start(window: &ui::App, app: &Rc<App>) -> [Timer; 2] {
             if let Some(window) = weak.upgrade() {
                 eprintln!("Jendela terlihat: {}", window.window().is_visible());
             }
-            if let Err(error) =
-                weak.upgrade().ok_or("jendela tertutup".into()).and_then(|w| save(&w, &path))
+            if let Err(error) = weak
+                .upgrade()
+                .ok_or("jendela tertutup".into())
+                .and_then(|w| save(w.window(), &path))
             {
                 eprintln!("Gambar jendela gagal disimpan: {error}");
             }
@@ -199,6 +201,44 @@ fn open_view(app: &App, view: &str) {
         }
         "keluar" => window.global::<ui::Overlay>().set_kind(ui::OverlayKind::LogOut),
         "antrean" => window.global::<ui::Navigation>().invoke_toggle(ui::Panel::Queue),
+        "lirik" | "lirik-biasa" | "lirik-tidak-ada" | "lirik-gagal" | "lirik-instrumental" => {
+            window.global::<ui::Lyrics>().set_enabled(true);
+            window.global::<ui::Navigation>().invoke_toggle(ui::Panel::Lyrics);
+            let track = match view {
+                "lirik" => return,
+                "lirik-biasa" => 2,
+                "lirik-tidak-ada" => 3,
+                "lirik-gagal" => 4,
+                _ => 5,
+            };
+            app.act(|player| player.play(&format!("spotify:track:{track:022}")));
+        }
+        "lirik-menu" => {
+            let lyrics = window.global::<ui::Lyrics>();
+            lyrics.set_enabled(true);
+            window.global::<ui::Navigation>().invoke_toggle(ui::Panel::Lyrics);
+            lyrics.invoke_find_screens();
+            overlay.invoke_open_at(ui::OverlayKind::LyricsMenu, 700.0, 100.0);
+        }
+        // UJI_PANGGUNG_UKURAN=960x540 memakai jendela biasa di proses panggung.
+        "lirik-penuh" => {
+            let lyrics = window.global::<ui::Lyrics>();
+            lyrics.set_enabled(true);
+            let number = |name| env::var(name).ok().and_then(|text| text.parse().ok());
+            lyrics.set_theme(number("UJI_TEMA").unwrap_or(0));
+            lyrics.set_story(number("UJI_STORY") == Some(1));
+            if let Some(layout) = number("UJI_TATA") {
+                lyrics.set_layout(layout);
+            }
+            app.expand_lyrics(number("UJI_NOMOR").unwrap_or(-1));
+        }
+        "lirik-pengaturan" => {
+            app.open(Place::Settings);
+            window.global::<ui::Lyrics>().set_enabled(true);
+            let position = LogicalPosition::new(400.0, 300.0);
+            let scroll = WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -700.0 };
+            window.window().dispatch_event(scroll);
+        }
         "panel" => window.global::<ui::Navigation>().set_overlay(true),
         _ => {}
     }
@@ -222,8 +262,8 @@ fn fake_history() {
     }
 }
 
-fn save(window: &ui::App, path: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let image = window.window().take_snapshot()?;
+fn save(window: &slint::Window, path: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let image = window.take_snapshot()?;
     let mut data = format!("P6 {} {} 255\n", image.width(), image.height()).into_bytes();
     data.extend(image.as_slice().iter().flat_map(|p| [p.r, p.g, p.b]));
     Ok(fs::write(path, data)?)

@@ -890,3 +890,81 @@ msgstr "Check automatically"
 
 msgid "Sekali sehari. Pemasangan selalu menunggu persetujuanmu."
 msgstr "Once a day. Nothing is installed without your approval."
+
+msgid "Lirik"
+msgstr "Lyrics"
+
+msgid "Mencari lirik..."
+msgstr "Finding lyrics..."
+
+msgid "Lagu ini instrumental"
+msgstr "This song is instrumental"
+
+msgid "Lirik tidak ditemukan"
+msgstr "Lyrics not found"
+
+msgid "Lirik gagal dimuat"
+msgstr "Couldn't load the lyrics"
+
+msgid "Tampilkan lirik dari LRCLIB"
+msgstr "Show lyrics from LRCLIB"
+
+msgid "Judul, artis, dan durasi lagu dikirim ke lrclib.net"
+msgstr "Song title, artist, and duration are sent to lrclib.net"
+
+msgid "Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut."
+msgstr "From January 7, 2027, Spotify's developer policy prohibits lyrics from other services. If you turn this on, your Client ID and Soloist key could be revoked."
+
+msgid "Tema lirik"
+msgstr "Lyrics theme"
+
+msgid "Bingkai story 9:16"
+msgstr "9:16 story frame"
+
+msgid "Tampilkan di"
+msgstr "Show on"
+
+msgid "Lirik layar penuh"
+msgstr "Full-screen lyrics"
+
+msgid "Layar"
+msgstr "Screen"
+
+msgid "Layar penuh tidak bisa dibuka"
+msgstr "Couldn't open full screen"
+
+msgid "Semua layar"
+msgstr "All screens"
+
+msgid "Swiss"
+msgstr "Swiss"
+
+msgid "Editorial"
+msgstr "Editorial"
+
+msgid "Sinema"
+msgstr "Cinema"
+
+msgid "Geometris"
+msgstr "Geometric"
+
+msgid "Memphis"
+msgstr "Memphis"
+
+msgid "Layar penuh membutuhkan GPU yang bisa dipakai"
+msgstr "Full screen needs a usable GPU"
+
+msgid "Layar penuh berhenti sendiri"
+msgstr "Full screen stopped unexpectedly"
+
+msgid "Tata letak"
+msgstr "Layout"
+
+msgid "Satu layar"
+msgstr "Single screen"
+
+msgid "Berdampingan"
+msgstr "Side by side"
+
+msgid "Atas bawah"
+msgstr "Top and bottom"

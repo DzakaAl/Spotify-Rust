@@ -890,3 +890,81 @@ msgstr "自動で確認"
 
 msgid "Sekali sehari. Pemasangan selalu menunggu persetujuanmu."
 msgstr "1日1回。承認なしにインストールされることはありません。"
+
+msgid "Lirik"
+msgstr "歌詞"
+
+msgid "Mencari lirik..."
+msgstr "歌詞を検索中..."
+
+msgid "Lagu ini instrumental"
+msgstr "この曲はインストゥルメンタルです"
+
+msgid "Lirik tidak ditemukan"
+msgstr "歌詞が見つかりません"
+
+msgid "Lirik gagal dimuat"
+msgstr "歌詞を読み込めませんでした"
+
+msgid "Tampilkan lirik dari LRCLIB"
+msgstr "LRCLIBの歌詞を表示"
+
+msgid "Judul, artis, dan durasi lagu dikirim ke lrclib.net"
+msgstr "曲名、アーティスト、再生時間がlrclib.netに送信されます"
+
+msgid "Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut."
+msgstr "2027年1月7日以降、Spotifyの開発者ポリシーは他サービスの歌詞を禁止します。有効にすると、Client IDとSoloistキーが取り消される可能性があります。"
+
+msgid "Tema lirik"
+msgstr "歌詞のテーマ"
+
+msgid "Bingkai story 9:16"
+msgstr "ストーリー用 9:16"
+
+msgid "Tampilkan di"
+msgstr "表示する画面"
+
+msgid "Lirik layar penuh"
+msgstr "歌詞を全画面表示"
+
+msgid "Layar"
+msgstr "画面"
+
+msgid "Layar penuh tidak bisa dibuka"
+msgstr "全画面表示を開けませんでした"
+
+msgid "Semua layar"
+msgstr "すべての画面"
+
+msgid "Swiss"
+msgstr "スイス"
+
+msgid "Editorial"
+msgstr "エディトリアル"
+
+msgid "Sinema"
+msgstr "シネマ"
+
+msgid "Geometris"
+msgstr "ジオメトリック"
+
+msgid "Memphis"
+msgstr "メンフィス"
+
+msgid "Layar penuh membutuhkan GPU yang bisa dipakai"
+msgstr "全画面表示には利用可能なGPUが必要です"
+
+msgid "Layar penuh berhenti sendiri"
+msgstr "全画面表示が予期せず終了しました"
+
+msgid "Tata letak"
+msgstr "レイアウト"
+
+msgid "Satu layar"
+msgstr "1画面"
+
+msgid "Berdampingan"
+msgstr "左右に並べる"
+
+msgid "Atas bawah"
+msgstr "上下に並べる"

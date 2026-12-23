@@ -254,7 +254,60 @@ fn program(binary: &Path) -> Command {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
+    #[cfg(target_os = "linux")]
+    confine(&mut command);
     command
+}
+
+/// Mengurung Soloist dengan Landlock, supaya ia tidak bisa membaca memori aplikasi ini.
+///
+/// Proses di dalam kurungan tidak boleh memeriksa proses di luarnya. Aturan berkasnya sengaja
+/// tidak membatasi apa pun: Soloist tetap butuh perangkat suara dan foldernya sendiri.
+#[cfg(target_os = "linux")]
+fn confine(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    /// Memindahkan berkas antarfolder; ditolak di setiap kurungan kecuali diizinkan.
+    const REFER: u64 = 1 << 13;
+    const VERSION: u32 = 1;
+    const PATH_BENEATH: i32 = 1;
+    #[repr(C, packed)]
+    struct Rule {
+        allowed: u64,
+        folder: i32,
+    }
+    // Izin memindahkan berkas baru ada di versi 2 (Linux 5.19).
+    let version = unsafe {
+        libc::syscall(libc::SYS_landlock_create_ruleset, std::ptr::null::<u64>(), 0usize, VERSION)
+    };
+    if version < 2 {
+        eprintln!("Kernel ini tidak mendukung Landlock; Soloist berjalan tanpa kurungan.");
+        return;
+    }
+    let check = |result: i64| {
+        if result < 0 { Err(io::Error::last_os_error()) } else { Ok(result as i32) }
+    };
+    // Hanya memanggil sistem, tanpa alokasi, karena berjalan di antara fork dan exec.
+    unsafe {
+        command.pre_exec(move || {
+            let handled = REFER;
+            let size = size_of::<u64>();
+            let rules = check(libc::syscall(
+                libc::SYS_landlock_create_ruleset,
+                &raw const handled,
+                size,
+                0,
+            ))?;
+            let folder = check(libc::open(c"/".as_ptr(), libc::O_PATH | libc::O_CLOEXEC).into())?;
+            let rule = Rule { allowed: REFER, folder };
+            let add = libc::SYS_landlock_add_rule;
+            check(libc::syscall(add, rules, PATH_BENEATH, &raw const rule, 0))?;
+            check(libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0).into())?;
+            check(libc::syscall(libc::SYS_landlock_restrict_self, rules, 0))?;
+            libc::close(folder);
+            libc::close(rules);
+            Ok(())
+        });
+    }
 }
 
 /// Memberikan kunci lewat stdin supaya tidak terlihat di daftar proses.
@@ -433,6 +486,33 @@ fn session(
 mod tests {
     use super::*;
     use crate::player::Player;
+
+    /// Membaca environ butuh izin yang sama dengan membaca memori proses lain.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn soloist_tidak_bisa_membaca_aplikasi() {
+        let path = format!("/proc/{}/environ", std::process::id());
+        let read = |command: &mut Command| {
+            command.arg(&path).stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap()
+        };
+        assert!(read(&mut Command::new("cat")).success());
+        assert!(!read(&mut program(Path::new("/usr/bin/cat"))).success());
+    }
+
+    /// Kurungannya tidak boleh mengganggu cara Soloist menulis berkas.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn soloist_tetap_bisa_mengelola_berkas() {
+        let folder =
+            env::temp_dir().join(format!("spotify-rust-uji-kurungan-{}", std::process::id()));
+        fs::create_dir_all(folder.join("a")).unwrap();
+        fs::create_dir_all(folder.join("b")).unwrap();
+        let script = "echo isi > a/x && ln a/x b/y && mv a/x b/z && cat b/z && rm b/y";
+        let mut shell = program(Path::new("/bin/sh"));
+        let status = shell.args(["-c", script]).current_dir(&folder).stdout(Stdio::null()).status();
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(status.unwrap().success());
+    }
 
     /// Jalankan lewat scripts/test.sh, yang menyiapkan Soloist tiruan.
     #[test]

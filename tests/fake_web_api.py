@@ -48,6 +48,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def lyrics(self, query):
+        """LRCLIB tiruan: jenis jawabannya menurut nomor lagu."""
+        if os.environ.get("TIRUAN_CATAT"):
+            with open(os.environ["TIRUAN_CATAT"], "a") as log:
+                log.write(json.dumps({"query": query, "headers": dict(self.headers)}) + "\n")
+        n = int(query["track_name"].split()[-1])
+        if n == 3:
+            return self.reply({"statusCode": 404}, 404)
+        if n == 4:
+            return self.reply({}, 500)
+        lines = [f"Baris lirik ke-{i} dari lagu buatan" + " yang cukup panjang untuk turun baris" * (i % 4 == 0)
+                 for i in range(1, 41)]
+        synced = "\n".join(f"[{i * 5 // 60:02}:{i * 5 % 60:02}.00]{line}" for i, line in enumerate(lines))
+        self.reply({"instrumental": n == 5, "plainLyrics": "\n".join(lines),
+                    "syncedLyrics": None if n == 2 else synced})
+
     def serve(self):
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length).decode()
@@ -59,6 +75,8 @@ class Handler(BaseHTTPRequestHandler):
             ok = form["grant_type"] == ["refresh_token"] or {"code", "code_verifier", "redirect_uri"} <= form.keys()
             token = {"access_token": "akses", "refresh_token": "segar", "expires_in": 3600}
             return self.reply(token if ok else {}, 200 if ok else 400)
+        if path == "/api/get":
+            return self.lyrics(query)
         # Permintaan pertama ditolak sekali untuk menguji pembaruan token.
         if self.headers.get("Authorization") != "Bearer akses" or not expired_once:
             expired_once.append(1)

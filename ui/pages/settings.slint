@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Account, Library, Overlay, OverlayKind, Settings, Setup, Shell, Updater, UpdateState } from "../state.slint";
+import { Account, Library, Lyrics, Overlay, OverlayKind, Settings, Setup, Shell, Updater, UpdateState } from "../state.slint";
 import { Label } from "../components/basics.slint";
 import { TextButton } from "../components/buttons.slint";
 import { Choice, Slider, Switch } from "../components/inputs.slint";
@@ -156,6 +156,19 @@ export component SettingsPage inherits Flickable {
             title: @tr("Batas cache lagu");
             detail: @tr("Berlaku setelah aplikasi dibuka ulang");
             Choice { label: @tr("Batas cache lagu"); options: ["200 MB", "500 MB", "1 GB"]; selected: Settings.cache-limit; picked(i) => { Settings.cache-limit = i; } }
+        }
+
+        Heading { text: @tr("Lirik"); }
+        SettingRow {
+            title: @tr("Tampilkan lirik dari LRCLIB");
+            detail: @tr("Judul, artis, dan durasi lagu dikirim ke lrclib.net");
+            Switch { label: @tr("Tampilkan lirik dari LRCLIB"); checked <=> Lyrics.enabled; }
+        }
+        Text {
+            text: @tr("Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut.");
+            wrap: word-wrap;
+            font-size: 13px;
+            color: Theme.muted;
         }
 
         if Updater.supported: Heading { text: @tr("Pembaruan"); }

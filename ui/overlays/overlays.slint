@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Account, ItemKind, Library, Navigation, Overlay, OverlayKind, Player, Shell, SortBy, Stats, Track, Updater, UpdateState, View } from "../state.slint";
+import { Account, ItemKind, Library, Lyrics, LyricsThemes, Navigation, Overlay, OverlayKind, Player, Shell, SortBy, Stats, Track, Updater, UpdateState, View } from "../state.slint";
 import { Cover, Label } from "../components/basics.slint";
 import { MenuRow, TextButton } from "../components/buttons.slint";
 import { Field, Switch } from "../components/inputs.slint";
@@ -95,6 +95,55 @@ component SleepMenu inherits Menu {
     if Player.has-song: MenuRow { text: @tr("Akhir lagu ini"); clicked => { Player.set-sleep(-1); Overlay.close(); } }
     if Player.sleep != "": Separator {}
     if Player.sleep != "": MenuRow { text: @tr("Matikan timer"); clicked => { Player.set-sleep(0); Overlay.close(); } }
+}
+
+// Dua kolom supaya muat di jendela terpendek; kalau layarnya banyak, isinya bisa digulir.
+component LyricsMenu inherits Rectangle {
+    in property <length> available-height;
+    width: 440px;
+    height: min(rows.preferred-height, root.available-height);
+    border-radius: 4px;
+    background: Theme.popup;
+    border-width: 1px;
+    border-color: #333333;
+    Flickable {
+        content-width: self.width;
+        content-height: rows.preferred-height;
+        rows := VerticalLayout {
+            width: root.width;
+            padding: 4px;
+            HorizontalLayout {
+                VerticalLayout {
+                    alignment: start;
+                    width: 50%;
+                    Label { height: 36px; text: "   " + @tr("Tema lirik"); font-weight: 700; }
+                    for theme in LyricsThemes.count: MenuRow {
+                        height: 34px;
+                        text: LyricsThemes.name(theme);
+                        checked: Lyrics.theme == theme;
+                        clicked => { Lyrics.theme = theme; }
+                    }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    width: 50%;
+                    Label { height: 36px; text: "   " + @tr("Tata letak"); font-weight: 700; }
+                    for name[i] in [@tr("Satu layar"), @tr("Berdampingan"), @tr("Atas bawah")]: MenuRow {
+                        height: 34px;
+                        text: name;
+                        checked: Lyrics.layout == i;
+                        clicked => { Lyrics.layout = i; }
+                    }
+                    Separator {}
+                    MenuRow { height: 34px; text: @tr("Bingkai story 9:16"); checked: Lyrics.story; clicked => { Lyrics.story = !Lyrics.story; } }
+                }
+            }
+            Separator {}
+            Label { height: 36px; text: "   " + @tr("Tampilkan di"); font-weight: 700; }
+            for screen[i] in Lyrics.screens: MenuRow { height: 34px; text: screen; clicked => { Overlay.close(); Lyrics.expand(i); } }
+            if Lyrics.screens.length > 1: MenuRow { height: 34px; text: @tr("Semua layar"); clicked => { Overlay.close(); Lyrics.expand(-1); } }
+        }
+    }
 }
 
 component Dialog inherits Rectangle {
@@ -280,7 +329,7 @@ component LogOutDialog inherits Dialog {
 }
 
 export component Overlays inherits Rectangle {
-    property <bool> menu: Overlay.kind == OverlayKind.track-menu || Overlay.kind == OverlayKind.list-menu || Overlay.kind == OverlayKind.sort-menu || Overlay.kind == OverlayKind.device-menu || Overlay.kind == OverlayKind.sleep-menu;
+    property <bool> menu: Overlay.kind == OverlayKind.track-menu || Overlay.kind == OverlayKind.list-menu || Overlay.kind == OverlayKind.sort-menu || Overlay.kind == OverlayKind.device-menu || Overlay.kind == OverlayKind.sleep-menu || Overlay.kind == OverlayKind.lyrics-menu;
     background: root.menu ? transparent : #000000b3;
     TouchArea {
         pointer-event(event) => {
@@ -296,6 +345,7 @@ export component Overlays inherits Rectangle {
     // Tepat di atas bilah pemutar
     if Overlay.kind == OverlayKind.device-menu: DeviceMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 8px); y: clamp(Overlay.y, 8px, root.height - self.height - Player.bar-height - 4px); }
     if Overlay.kind == OverlayKind.sleep-menu: SleepMenu { x: clamp(Overlay.x, 8px, root.width - self.width - 16px); y: clamp(Overlay.y, 8px, root.height - self.height - Player.bar-height - 4px); }
+    if Overlay.kind == OverlayKind.lyrics-menu: LyricsMenu { available-height: root.height - Player.bar-height - 12px; x: clamp(Overlay.x, 8px, root.width - self.width - 16px); y: clamp(Overlay.y, 8px, root.height - self.height - Player.bar-height - 4px); }
     if Overlay.kind == OverlayKind.update: UpdateDialog { available-width: root.width; }
     if Overlay.kind == OverlayKind.clear-stats: ClearStatsDialog { available-width: root.width; }
     if Overlay.kind == OverlayKind.picker: PickerDialog { available-width: root.width; height: min(520px, root.height - 32px); }

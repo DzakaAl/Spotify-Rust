@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Library, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, Shell } from "../state.slint";
+import { Library, Lyrics, Navigation, Overlay, OverlayKind, Panel, Player, RepeatMode, Shell } from "../state.slint";
 import { Label, Cover } from "../components/basics.slint";
 import { IconButton, PlayButton } from "../components/buttons.slint";
 import { Slider } from "../components/inputs.slint";
@@ -98,6 +98,10 @@ export component PlayerBar inherits Rectangle {
                 alignment: center;
                 IconButton { icon: @image-url("../icons/now-playing.svg"); label: @tr("Sedang diputar"); active: Navigation.shown-panel == Panel.now; clicked => { Navigation.toggle(Panel.now); } }
             }
+            if Lyrics.enabled: VerticalLayout {
+                alignment: center;
+                IconButton { icon: @image-url("../icons/lyrics.svg"); label: @tr("Lirik"); active: Navigation.shown-panel == Panel.lyrics; clicked => { Navigation.toggle(Panel.lyrics); } }
+            }
             VerticalLayout {
                 alignment: center;
                 IconButton { icon: @image-url("../icons/queue.svg"); label: @tr("Antrean"); active: Navigation.shown-panel == Panel.queue; clicked => { Navigation.toggle(Panel.queue); } }
@@ -145,7 +149,7 @@ export component PlayerBar inherits Rectangle {
             if root.wide: Rectangle { width: 6px; }
             if root.wide: VerticalLayout {
                 alignment: center;
-                Slider { width: clamp(root.width * 0.09, 72px, 120px); label: @tr("Volume"); value: Player.volume; changed(level) => { Player.change-volume(level); } }
+                Slider { width: Lyrics.enabled && root.width < 960px ? 56px : Lyrics.enabled && root.width < 1120px ? 72px : clamp(root.width * 0.09, 72px, 120px); label: @tr("Volume"); value: Player.volume; changed(level) => { Player.change-volume(level); } }
             }
         }
     }

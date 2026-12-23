@@ -890,3 +890,81 @@ msgstr "Comprobar automáticamente"
 
 msgid "Sekali sehari. Pemasangan selalu menunggu persetujuanmu."
 msgstr "Una vez al día. Nada se instala sin tu permiso."
+
+msgid "Lirik"
+msgstr "Letra"
+
+msgid "Mencari lirik..."
+msgstr "Buscando la letra..."
+
+msgid "Lagu ini instrumental"
+msgstr "Esta canción es instrumental"
+
+msgid "Lirik tidak ditemukan"
+msgstr "Letra no encontrada"
+
+msgid "Lirik gagal dimuat"
+msgstr "No se pudo cargar la letra"
+
+msgid "Tampilkan lirik dari LRCLIB"
+msgstr "Mostrar letras de LRCLIB"
+
+msgid "Judul, artis, dan durasi lagu dikirim ke lrclib.net"
+msgstr "Se envían a lrclib.net el título, el artista y la duración"
+
+msgid "Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut."
+msgstr "A partir del 7 de enero de 2027, la política para desarrolladores de Spotify prohíbe las letras de otros servicios. Si lo activas, podrían revocar tu Client ID y tu clave de Soloist."
+
+msgid "Tema lirik"
+msgstr "Tema de la letra"
+
+msgid "Bingkai story 9:16"
+msgstr "Marco 9:16 para historias"
+
+msgid "Tampilkan di"
+msgstr "Mostrar en"
+
+msgid "Lirik layar penuh"
+msgstr "Letra a pantalla completa"
+
+msgid "Layar"
+msgstr "Pantalla"
+
+msgid "Layar penuh tidak bisa dibuka"
+msgstr "No se pudo abrir la pantalla completa"
+
+msgid "Semua layar"
+msgstr "Todas las pantallas"
+
+msgid "Swiss"
+msgstr "Suizo"
+
+msgid "Editorial"
+msgstr "Editorial"
+
+msgid "Sinema"
+msgstr "Cine"
+
+msgid "Geometris"
+msgstr "Geométrico"
+
+msgid "Memphis"
+msgstr "Memphis"
+
+msgid "Layar penuh membutuhkan GPU yang bisa dipakai"
+msgstr "La pantalla completa necesita una GPU utilizable"
+
+msgid "Layar penuh berhenti sendiri"
+msgstr "La pantalla completa se cerró inesperadamente"
+
+msgid "Tata letak"
+msgstr "Disposición"
+
+msgid "Satu layar"
+msgstr "Pantalla única"
+
+msgid "Berdampingan"
+msgstr "Lado a lado"
+
+msgid "Atas bawah"
+msgstr "Arriba y abajo"

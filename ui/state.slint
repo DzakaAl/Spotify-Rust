@@ -24,7 +24,7 @@ export enum View { home, list, artist, profile, stats, search, settings }
 export enum SearchTab { all, tracks, artists, albums, playlists }
 export enum SortBy { custom, title, artist, album, added, duration }
 export enum ListStatus { ready, loading, empty, failed }
-export enum Panel { none, now, queue }
+export enum Panel { none, now, queue, lyrics }
 export enum RepeatMode { off, all, one }
 export enum SetupStep { none, downloading, missing, key, starting, pairing, connect, failed }
 export enum WindowAction { minimize, maximize, close }
@@ -75,6 +75,40 @@ export global Player {
     callback toggle-like();
     callback play-uri(string);
     callback add-to-queue(string);
+}
+
+export enum LyricsStatus { loading, synced, plain, instrumental, missing, failed }
+
+// Lirik dari LRCLIB; mati kecuali diaktifkan pengguna
+export global Lyrics {
+    in-out property <bool> enabled: false;
+    in property <LyricsStatus> status;
+    // URI lagu yang liriknya tampil
+    in property <string> song;
+    in property <[string]> lines;
+    // Baris yang sedang dinyanyikan, atau -1
+    in property <int> active: -1;
+    // Panelnya dibuka, atau diminta coba lagi
+    callback load();
+    // Melompat ke waktu baris itu
+    callback seek(int);
+    // Tema layar penuh; namanya ada di LyricsThemes
+    in-out property <int> theme;
+    // Bingkai 9:16 untuk direkam
+    in-out property <bool> story;
+    // Tata letak layar penuh: 0 satu layar, 1 berdampingan, 2 atas bawah
+    in-out property <int> layout;
+    in property <[string]> screens;
+    callback find-screens();
+    // Nomor layar, atau -1 untuk semua layar
+    callback expand(int);
+}
+
+export global LyricsThemes {
+    out property <int> count: 5;
+    public pure function name(theme: int) -> string {
+        theme == 0 ? @tr("Swiss") : theme == 1 ? @tr("Editorial") : theme == 2 ? @tr("Sinema") : theme == 3 ? @tr("Geometris") : @tr("Memphis")
+    }
 }
 
 export global Library {
@@ -294,7 +328,7 @@ export global Navigation {
 }
 
 // Menu dan dialog di atas semua halaman
-export enum OverlayKind { none, track-menu, list-menu, sort-menu, device-menu, sleep-menu, clear-stats, update, picker, create, edit, delete, profile-playlists, log-out }
+export enum OverlayKind { none, track-menu, list-menu, sort-menu, device-menu, sleep-menu, lyrics-menu, clear-stats, update, picker, create, edit, delete, profile-playlists, log-out }
 export global Overlay {
     in-out property <OverlayKind> kind;
     in-out property <Track> track;

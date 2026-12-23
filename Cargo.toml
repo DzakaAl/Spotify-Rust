@@ -12,6 +12,11 @@ slint = { version = "~1.19.1", default-features = false, features = ["std", "com
 # Memuat fontconfig saat program berjalan, jadi tidak butuh pkg-config.
 fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
 base64 = "0.23"
+# Panggung lirik: digambar GPU di proses terpisah. winit sama dengan yang dipakai Slint.
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "gles", "metal", "dx12"] }
+swash = "0.2"
+bytemuck = "1"
+pollster = "0.4"
 # Sudah dipakai Slint; di sini untuk jam dan hari setempat di statistik.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 ctrlc = { version = "3.5.4", features = ["termination"] }
@@ -42,6 +47,9 @@ zbus = { version = "5", default-features = false, features = ["async-io", "block
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[dev-dependencies]
+naga = { version = "30", features = ["wgsl-in"] }
 
 [build-dependencies]
 slint-build = "1.19.1"
