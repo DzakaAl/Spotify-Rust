@@ -125,6 +125,19 @@ fn open_view(app: &App, view: &str) {
             });
         }
         "tutup" => window.window().dispatch_event(WindowEvent::CloseRequested),
+        // Dua kali: di Wayland aplikasi tidak tahu jendelanya sudah dipulihkan. Periksa dengan
+        // WAYLAND_DEBUG=1; `set_minimized` harus terkirim dua kali.
+        "kecilkan" => {
+            let shell = window.global::<ui::Shell>();
+            shell.invoke_window_action(ui::WindowAction::Minimize);
+            let app = app.window.clone();
+            Timer::single_shot(Duration::from_millis(700), move || {
+                if let Some(window) = app.upgrade() {
+                    let shell = window.global::<ui::Shell>();
+                    shell.invoke_window_action(ui::WindowAction::Minimize);
+                }
+            });
+        }
         "mini" => app.set_mini(true),
         "penuh-lagi" => {
             app.set_mini(true);

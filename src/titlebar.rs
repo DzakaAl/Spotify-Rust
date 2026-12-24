@@ -7,7 +7,10 @@ use crate::ui;
 use slint::{
     ComponentHandle,
     platform::WindowEvent,
-    winit_030::winit::window::{Theme, WindowAttributes},
+    winit_030::{
+        WinitWindowAccessor,
+        winit::window::{Theme, WindowAttributes},
+    },
 };
 
 /// Diterapkan sebelum jendela dibuat.
@@ -46,7 +49,11 @@ pub fn setup(window: &ui::App) {
         let Some(window) = weak.upgrade() else { return };
         let window = window.window();
         match action {
-            ui::WindowAction::Minimize => window.set_minimized(true),
+            // Langsung ke winit: Wayland tidak memberi tahu saat jendela dipulihkan, jadi Slint
+            // mengira jendelanya masih kecil dan mengabaikan permintaan berikutnya.
+            ui::WindowAction::Minimize => {
+                window.with_winit_window(|window| window.set_minimized(true));
+            }
             ui::WindowAction::Maximize => window.set_maximized(!window.is_maximized()),
             ui::WindowAction::Close => window.dispatch_event(WindowEvent::CloseRequested),
         }
