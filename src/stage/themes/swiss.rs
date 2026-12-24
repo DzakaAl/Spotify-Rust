@@ -61,7 +61,8 @@ fn composition(cx: &Cx, view: &View) -> usize {
     match found {
         2 if wide => 4,
         3 if wide => 0,
-        1 if count > 12 || cx.portrait => 0,
+        // Kata kecil di sekitar kata utama tidak terbaca di panel yang pendek.
+        1 if count > 12 || cx.portrait || (cx.wide() && count > 2) => 0,
         3 if !(2..=18).contains(&count) => 2,
         4 if count > 16 => 2,
         _ => found,
@@ -139,7 +140,7 @@ impl Swiss {
             align: Align::Justify,
             leading: 0.09,
             space: 0.2,
-            max: cx.h * 0.6,
+            max: cx.h * if cx.wide() { 1.0 } else { 0.6 },
             ..Fit::default()
         };
         let placed = engine::set(cx, view, area, options, |_| (Face::Condensed, true));
@@ -393,12 +394,16 @@ impl Swiss {
             }
         }
         let area = content(cx);
-        let inner = area.inset(area.w * 0.1, area.h * 0.17);
+        let inner = if cx.wide() {
+            area.inset(area.w * 0.04, area.h * 0.1)
+        } else {
+            area.inset(area.w * 0.1, area.h * 0.17)
+        };
         let options = Fit {
             align: Align::Justify,
             leading: 0.13,
             space: 0.2,
-            max: cx.h * 0.26,
+            max: cx.h * if cx.wide() { 0.5 } else { 0.26 },
             ..Fit::default()
         };
         let placed = engine::set(cx, view, inner, options, |_| (Face::Expanded, true));
@@ -468,12 +473,17 @@ impl Theme for Swiss {
                     let y = step * i as f32 + step * 0.35;
                     out.push(Item::rect(Rect::new(x, y, w, step * 0.16), alpha(ink, 0.85)));
                 }
-                let letter: String = text.chars().take(1).collect();
-                let shaped = cx.fonts.word(Face::Condensed, &letter);
-                let size = short * 1.35 / cx.fonts.cap(Face::Condensed);
+                // Panel yang lebar memuat seluruh katanya, bukan satu huruf di tengah.
+                let wide = cx.wide();
+                let letters_shown = if wide { usize::MAX } else { 1 };
+                let shown: String = text.chars().take(letters_shown).collect();
+                let shaped = cx.fonts.word(Face::Condensed, &shown);
+                let size = short * if wide { 1.1 } else { 1.35 } / cx.fonts.cap(Face::Condensed);
+                let size = if wide { size.min(cx.w * 0.84 / shaped.width.max(0.01)) } else { size };
                 let zoom = 1.0 + 0.04 * cx.beat.downbeat() + 0.12 * view.age / view.len();
                 let size = size * zoom;
-                let x = cx.w / 2.0 - shaped.width * size / 2.0 + cx.w * 0.16 * view.sign(31);
+                let x = cx.w / 2.0 - shaped.width * size / 2.0
+                    + if wide { 0.0 } else { cx.w * 0.16 * view.sign(31) };
                 let y = cx.h / 2.0
                     + size * cx.fonts.cap(Face::Condensed) * 0.42
                     + (1.0 - arrive) * cx.h;
@@ -513,9 +523,14 @@ impl Theme for Swiss {
                 let shaped = cx.fonts.word(Face::InterBlack, &number);
                 let cap = cx.fonts.cap(Face::InterBlack);
                 let size = (cx.w * 0.86 / shaped.width).min(cx.h * 0.62 / cap);
-                let r = short * 0.3 * arrive * (1.0 + 0.05 * cx.beat.downbeat());
-                let side = view.sign(32);
-                out.push(Item::circle(cx.w * (0.5 + 0.24 * side), cx.h * 0.34, r, accent));
+                let pulse = arrive * (1.0 + 0.05 * cx.beat.downbeat());
+                // Di panel yang lebar, lingkarannya mengisi sisi yang tidak dipakai angkanya.
+                let (x, y, r) = if cx.wide() {
+                    (0.74, 0.56, short * 0.62)
+                } else {
+                    (0.5 + 0.24 * view.sign(32), 0.34, short * 0.3)
+                };
+                out.push(Item::circle(cx.w * x, cx.h * y, r * pulse, accent));
                 let inked = Ink {
                     x: cx.w * 0.07,
                     y: cx.h * 0.86 + (1.0 - arrive) * cx.h * 0.4,

@@ -172,8 +172,8 @@ impl Geometric {
     fn sun(&self, cx: &mut Cx, view: &View, s: Scheme, out: &mut Vec<Item>) {
         let p = ease::clamp(view.age / view.len());
         let side = view.sign(3);
-        let radius = cx.w.min(cx.h)
-            * 0.4
+        // Di panel yang lebar, lingkarannya sengaja terpotong supaya meliputi beberapa kata.
+        let radius = if cx.wide() { cx.w * 0.24 } else { cx.w.min(cx.h) * 0.4 }
             * ease::out_expo(view.age / 500.0)
             * (1.0 + 0.05 * cx.beat.downbeat());
         let x = cx.w * (0.5 + side * (0.27 - 0.3 * p));
@@ -483,10 +483,13 @@ impl Theme for Geometric {
             }
             // Empat bentuk raksasa di kisi dua kali dua.
             _ => {
-                let (w, h) = (cx.w / 2.0, cx.h / 2.0);
+                // Panel yang lebar memakai satu deret, supaya bentuknya tetap raksasa.
+                let columns = if cx.wide() { 4 } else { 2 };
+                let (w, h) = (cx.w / columns as f32, cx.h * columns as f32 / 4.0);
                 let quarter = std::f32::consts::FRAC_PI_2;
                 for i in 0..4u64 {
-                    let (x, y) = (w * (i % 2) as f32 + w / 2.0, h * (i / 2) as f32 + h / 2.0);
+                    let (x, y) =
+                        (w * (i % columns) as f32 + w / 2.0, h * (i / columns) as f32 + h / 2.0);
                     let size =
                         w.min(h) * 0.5 * ease::out_back((view.age - i as f32 * 70.0) / 480.0);
                     let back = colors[(i as usize + view.index) % 4];

@@ -186,6 +186,9 @@ fn confetti(out: &mut Vec<Item>, cx: &Cx, view: &View, colors: [Color; 3]) {
 }
 
 fn stage(cx: &Cx) -> Rect {
+    if cx.wide() {
+        return Rect::new(cx.w * 0.08, cx.h * 0.12, cx.w * 0.84, cx.h * 0.76);
+    }
     Rect::new(cx.w * 0.1, cx.h * 0.14, cx.w * 0.8, cx.h * 0.68)
 }
 
@@ -280,7 +283,8 @@ impl Memphis {
         let colors = palette(back);
         let (x, y) = (cx.w / 2.0, cx.h / 2.0);
         let pop = ease::spring(view.age / 700.0);
-        let radius = cx.w.min(cx.h) * 0.62 * pop * (1.0 + 0.06 * cx.beat.downbeat());
+        let radius = if cx.wide() { cx.w * 0.27 } else { cx.w.min(cx.h) * 0.62 };
+        let radius = radius * pop * (1.0 + 0.06 * cx.beat.downbeat());
         let spin = cx.beat.stepped() * 0.09 * view.sign(2);
         out.push(
             Item::star(x + 16.0 * cx.u, y + 16.0 * cx.u, radius, 18.0, 0.72, BLACK).rotate(spin),
@@ -297,7 +301,7 @@ impl Memphis {
             align: Align::Justify,
             leading: 0.16,
             space: 0.24,
-            max: cx.h * 0.25,
+            max: cx.h * if cx.wide() { 0.45 } else { 0.25 },
             ..Fit::default()
         };
         let area = stage(cx).inset(cx.w * 0.05, 0.0);
@@ -422,7 +426,7 @@ impl Memphis {
             align: Align::Justify,
             leading: 0.14,
             space: 0.2,
-            max: cx.h * 0.34,
+            max: cx.h * if cx.wide() { 0.55 } else { 0.34 },
             ..Fit::default()
         };
         let area = Rect::new(cx.w * 0.09, cx.h * 0.13, cx.w * 0.82, cx.h * 0.68);
@@ -474,19 +478,27 @@ impl Theme for Memphis {
         match kind {
             // Ledakan bintang berlapis yang berputar berlawanan.
             0 => {
-                let (x, y) = (cx.w / 2.0, cx.h / 2.0);
-                let pop = ease::spring(view.age / 700.0);
-                let radius = short * 0.46 * pop * (1.0 + 0.07 * cx.beat.downbeat());
-                let spin = cx.beat.stepped() * 0.11 * view.sign(2);
-                out.push(
-                    Item::star(x + 18.0 * cx.u, y + 18.0 * cx.u, radius, 16.0, 0.7, BLACK)
-                        .rotate(spin),
-                );
-                out.push(Item::star(x, y, radius, 16.0, 0.7, colors[0]).rotate(spin));
-                out.push(
-                    Item::star(x, y, radius * 0.64, 11.0, 0.66, colors[1]).rotate(-spin * 1.6),
-                );
-                out.push(Item::circle(x, y, radius * 0.28, colors[2]).outlined(9.0 * cx.u, BLACK));
+                // Panel yang lebar diisi tiga ledakan yang meletup bergantian.
+                let count = if cx.wide() { 3 } else { 1 };
+                for i in 0..count {
+                    let (x, y) = (cx.w * (i as f32 + 0.5) / count as f32, cx.h / 2.0);
+                    let pop = ease::spring((view.age - i as f32 * 90.0) / 700.0);
+                    let radius = short * 0.46 * pop * (1.0 + 0.07 * cx.beat.downbeat());
+                    let turn = if i % 2 == 0 { 1.0 } else { -1.0 };
+                    let spin = cx.beat.stepped() * 0.11 * view.sign(2) * turn;
+                    let (outer, inner) = (colors[i % 2], colors[(i + 1) % 2]);
+                    out.push(
+                        Item::star(x + 18.0 * cx.u, y + 18.0 * cx.u, radius, 16.0, 0.7, BLACK)
+                            .rotate(spin),
+                    );
+                    out.push(Item::star(x, y, radius, 16.0, 0.7, outer).rotate(spin));
+                    out.push(
+                        Item::star(x, y, radius * 0.64, 11.0, 0.66, inner).rotate(-spin * 1.6),
+                    );
+                    out.push(
+                        Item::circle(x, y, radius * 0.28, colors[2]).outlined(9.0 * cx.u, BLACK),
+                    );
+                }
                 confetti(out, cx, view, colors);
             }
             // Dinding kata utama berjalan.

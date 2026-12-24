@@ -48,6 +48,8 @@ fn composition(cx: &Cx, view: &View) -> usize {
     let found = cx.choose(view.index, options);
     match found {
         1 | 3 if view.shot.words.len() > 16 => 0,
+        // Tiga tingkat teks terlalu kecil di panel yang pendek.
+        1 if cx.wide() => 2,
         _ => found,
     }
 }
@@ -108,7 +110,7 @@ fn page(cx: &Cx) -> Rect {
 
 /// Tinggi huruf terbesar; di bingkai tegak lebarnya yang membatasi.
 fn tallest(cx: &Cx) -> f32 {
-    cx.h.min(cx.w * 1.4) * 0.55
+    cx.h.min(cx.w * 1.4) * if cx.wide() { 0.85 } else { 0.55 }
 }
 
 pub struct Editorial;
@@ -411,12 +413,26 @@ impl Theme for Editorial {
         match kind {
             // Huruf awal miring raksasa yang hanyut, terpotong tepi.
             0 => {
-                let letter = if view.shot.silent { "&".into() } else { initial(view) };
-                let size = short * 1.7 * (1.0 + 0.08 * p + 0.02 * cx.beat.downbeat());
-                let at =
-                    (cx.w * (0.5 + side * (0.14 - 0.1 * p)), cx.h * (0.52 + 0.3 * (1.0 - open)));
+                // Panel yang lebar memuat seluruh katanya, bukan satu huruf di tengah.
+                let wide = cx.wide() && !view.shot.silent;
+                let letter = match view.shot.silent {
+                    true => "&".into(),
+                    false if wide => hero_text(view),
+                    false => initial(view),
+                };
+                let most = if wide {
+                    let width = cx.fonts.word(Face::BodoniItalic, &letter).width;
+                    (short * 1.25).min(cx.w * 0.78 / width.max(0.01))
+                } else {
+                    short * 1.7
+                };
+                let size = most * (1.0 + 0.08 * p + 0.02 * cx.beat.downbeat());
+                let at = (
+                    cx.w * (0.5 + side * (0.14 - 0.1 * p) * if wide { 0.25 } else { 1.0 }),
+                    cx.h * (0.52 + 0.3 * (1.0 - open)),
+                );
                 giant(cx, out, &letter, size, at, alpha(ink, 0.92));
-                let x = cx.w * (0.5 - side * 0.34);
+                let x = cx.w * (0.5 - side * if wide { 0.46 } else { 0.34 });
                 out.push(Item::rect(
                     Rect::new(x, 0.0, (2.0 * cx.u).max(1.0), cx.h * open),
                     alpha(ink, 0.6),
@@ -473,7 +489,8 @@ impl Theme for Editorial {
                 }
                 let number = format!("{:02}", view.index + 1);
                 let shaped = cx.fonts.word(Face::BodoniItalic, &number);
-                let size = (cx.h * 0.6).min(cx.w * 0.5 / shaped.width);
+                let size =
+                    (cx.h * if cx.wide() { 1.05 } else { 0.6 }).min(cx.w * 0.5 / shaped.width);
                 let inked = Ink {
                     x: cx.w / 2.0 - shaped.width * size / 2.0,
                     y: cx.h / 2.0 + size * 0.34,

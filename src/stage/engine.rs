@@ -21,6 +21,8 @@ pub struct Cx<'a> {
     pub beat: EstimatedBeat,
     pub energy: f32,
     pub seed: u64,
+    /// Seluruh layar yang dibagi menjadi panel atas dan bawah.
+    pub stacked: bool,
     /// Menggeser pilihan susunan, supaya dua panel atau dua layar tidak sama.
     pub variant: usize,
     pub section: Section,
@@ -31,6 +33,11 @@ impl Cx<'_> {
     /// Tinggi acuan ukuran huruf: di panel yang lebar dan pendek, lebarnya ikut dihitung.
     pub fn tall(&self) -> f32 {
         self.h.max(self.w * 0.5)
+    }
+
+    /// Panel yang sangat lebar dan pendek, misalnya separuh layar di tata letak atas-bawah.
+    pub fn wide(&self) -> bool {
+        self.w > self.h * 2.6
     }
 
     /// Memilih satu susunan dari `options` untuk baris ke-`index`.
@@ -362,7 +369,21 @@ struct Slot {
     swap: bool,
     /// Panelnya kiri-kanan.
     side: bool,
+    /// Seluruh layar, dan isinya panel atas-bawah.
+    stacked: bool,
     variant: usize,
+}
+
+/// Seluruh layar sebagai satu bidang, untuk hiasan selayar.
+fn whole(arr: &Arrangement) -> Slot {
+    Slot {
+        size: arr.size,
+        place: None,
+        swap: false,
+        side: false,
+        stacked: arr.layout == STACKED && arr.panes.len() > 1,
+        variant: arr.variant,
+    }
 }
 
 impl Moment<'_> {
@@ -378,6 +399,7 @@ impl Moment<'_> {
             beat: score.tempo.at(self.t),
             energy: score.energy(self.t),
             seed: if slot.variant == 0 { seed } else { hash(seed, slot.variant as u64) },
+            stacked: slot.stacked,
             variant: slot.variant + slot.place.unwrap_or(0),
             section: score.shots[score.shot_at(self.t)].section,
             fonts,
@@ -474,9 +496,7 @@ fn scene(moment: &Moment, fonts: &mut Fonts, arr: &Arrangement, frame: &mut Fram
     // Panel yang dibagi menyingkir dari pita hiasan di tepi layar.
     let mut panes = arr.panes.clone();
     if split {
-        let whole =
-            Slot { size: arr.size, place: None, swap: false, side: false, variant: arr.variant };
-        let (top, bottom) = theme(moment.theme).bands(&moment.cx(fonts, whole));
+        let (top, bottom) = theme(moment.theme).bands(&moment.cx(fonts, whole(arr)));
         for rect in &mut panes {
             let from = if rect.y < top && rect.bottom() > top { top } else { rect.y };
             let low = arr.size.1 - bottom;
@@ -490,6 +510,7 @@ fn scene(moment: &Moment, fonts: &mut Fonts, arr: &Arrangement, frame: &mut Fram
             place: split.then_some(number % 2),
             swap: arr.swap,
             side,
+            stacked: false,
             variant: if split { arr.variant * 2 } else { arr.variant },
         };
         let mut items = Vec::new();
@@ -635,8 +656,7 @@ fn prepared<'a>(score: &'a Score, theme: u32, size: (f32, f32), t: f32) -> Optio
 fn finish(moment: &Moment, fonts: &mut Fonts, arr: &Arrangement, frame: &mut Frame) {
     let theme = theme(moment.theme);
     let index = moment.score.shot_at(moment.t);
-    let slot = Slot { size: arr.size, place: None, swap: false, side: false, variant: arr.variant };
-    let mut cx = moment.cx(fonts, slot);
+    let mut cx = moment.cx(fonts, whole(arr));
     let shot = &moment.score.shots[index];
     let view = View {
         index,
@@ -944,6 +964,28 @@ mod tests {
         "夜の街を歩いていく君と二人で",
         "selamat tinggal malam yang panjang sekali",
     ];
+
+    #[test]
+    fn hanya_panel_lebar_dan_pendek_yang_disusun_ulang() {
+        let score = score("a", &["satu dua tiga"]);
+        let moment = prepared(&score, 0, (1920.0, 1080.0), 0.0).unwrap();
+        let mut fonts = Fonts::new();
+        let mut wide = |size: (f32, f32), layout: u32| {
+            let arr = Arrangement::own(size, layout, 0);
+            let pane = arr.panes[0];
+            moment.cx(&mut fonts, Slot { size: (pane.w, pane.h), ..whole(&arr) }).wide()
+        };
+        assert!(wide((1920.0, 1080.0), STACKED));
+        // Satu layar, berdampingan, layar 21:9, dan story tetap seperti semula.
+        for (size, layout) in [
+            ((1920.0, 1080.0), FULL),
+            ((1920.0, 1080.0), SIDE),
+            ((2560.0, 1080.0), FULL),
+            ((1080.0, 1920.0), STACKED),
+        ] {
+            assert!(!wide(size, layout), "{size:?} {layout}");
+        }
+    }
 
     #[test]
     fn semua_tata_letak_utuh_di_panelnya() {

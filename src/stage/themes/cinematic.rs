@@ -38,6 +38,8 @@ fn composition(cx: &Cx, view: &View) -> usize {
 fn bar(cx: &Cx) -> f32 {
     // Pembuka dan penutup berbingkai sempit, refrein membuka lebar.
     let share = match cx.section {
+        // Dua panel bertumpuk butuh tingginya, jadi bilahnya selalu tipis.
+        _ if cx.stacked => 0.4,
         Section::Opening => 1.8,
         Section::Outro => 1.45,
         Section::Chorus => 0.55,
@@ -52,6 +54,9 @@ fn bar(cx: &Cx) -> f32 {
 }
 
 fn frame(cx: &Cx) -> Rect {
+    if cx.wide() {
+        return Rect::new(cx.w * 0.05, cx.h * 0.08, cx.w * 0.9, cx.h * 0.84);
+    }
     let bar = bar(cx);
     Rect::new(cx.w * 0.07, bar + cx.h * 0.04, cx.w * 0.86, cx.h - 2.0 * bar - cx.h * 0.08)
 }
@@ -85,7 +90,7 @@ impl Cinematic {
             align: Align::Center,
             leading: 0.14,
             space: 0.24,
-            max: cx.tall() * 0.2,
+            max: cx.tall() * if cx.wide() { 0.28 } else { 0.2 },
             ..Fit::default()
         };
         let placed = engine::set(cx, view, area, options, |_| (Face::InstrumentItalic, false));
@@ -128,7 +133,7 @@ impl Cinematic {
     /// 2: huruf tipis besar di sepertiga bawah, sisanya kosong.
     fn lower(&self, cx: &mut Cx, view: &View, out: &mut Vec<Item>) {
         let full = frame(cx);
-        let w = full.w * if cx.portrait { 1.0 } else { 0.68 };
+        let w = full.w * if cx.portrait || cx.wide() { 1.0 } else { 0.68 };
         let right = view.sign(3) > 0.0;
         let area = Rect::new(
             if right { full.right() - w } else { full.x },
@@ -140,7 +145,7 @@ impl Cinematic {
             align: if right { Align::Right } else { Align::Left },
             leading: 0.2,
             space: 0.24,
-            max: cx.tall() * 0.19,
+            max: cx.tall() * if cx.wide() { 0.27 } else { 0.19 },
             valign: 1.0,
             ..Fit::default()
         };
@@ -231,7 +236,7 @@ impl Cinematic {
             align: Align::Center,
             leading: 0.55,
             space: 0.7,
-            max: cx.tall() * 0.13,
+            max: cx.tall() * if cx.wide() { 0.17 } else { 0.13 },
             ..Fit::default()
         };
         for placed in fit(&wide, area, options) {
@@ -321,6 +326,7 @@ impl Theme for Cinematic {
             _ => {
                 let (x, y) = (cx.w / 2.0, cx.h / 2.0);
                 let thick = (2.0 * cx.u).max(1.0);
+                let short = short * if cx.wide() { 1.3 } else { 1.0 };
                 out.push(glow(x, y, short * 0.34, short * 0.34, 0.09, short * 0.12));
                 for (i, share) in [0.36, 0.27, 0.08].into_iter().enumerate() {
                     let r = short
