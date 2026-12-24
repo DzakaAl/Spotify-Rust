@@ -2,6 +2,8 @@
 //!
 //! - `--panggung-potret <folder> [tema [jenis]]`: lembar contoh. Jenisnya `penuh`, `tegak`,
 //!   `berdampingan`, `atasbawah`, `peralihan`, `bagian`, atau `dua` (dua layar berbeda ukuran).
+//!   `susunan` semua susunan tema itu di tiap tata letak, `variasi` ke-100 variasinya di tengah
+//!   gerakan.
 //! - `--panggung-potret <folder> <tema> <lagu> <ms> [LxT] [tata]`: satu bingkai penuh.
 //! - `--panggung-potret <folder> ukur`: lama menggambar tiap tema dan tata letak di 1920x1080.
 //!
@@ -9,6 +11,7 @@
 use super::{
     draw::Frame,
     engine::{self, Arrangement, FULL, LAYOUTS, SIDE, STACKED, THEMES},
+    forms,
     render::{self, Renderer},
     score::{Score, Section},
     text::Fonts,
@@ -241,6 +244,48 @@ impl Studio {
         self.save(sheet.image, folder, format!("{}-dua.png", NAMES[theme as usize]))
     }
 
+    /// Semua susunan sesudah katanya lengkap: satu layar, tegak, atau panel atas bawah.
+    fn looks(&mut self, theme: u32, folder: &Path) -> Option<()> {
+        let score = score(0);
+        let sung: Vec<usize> = (0..score.shots.len()).filter(|i| !score.shots[*i].silent).collect();
+        for (size, cell, columns, name) in [
+            ((1920, 1080), (480, 270), 5, "susunan"),
+            ((1080, 1920), (240, 426), 10, "susunan-tegak"),
+            ((1920, 540), (480, 135), 5, "susunan-pendek"),
+        ] {
+            let arr = Arrangement::own((size.0 as f32, size.1 as f32), FULL, 0);
+            let mut sheet = Sheet::new(cell, columns, forms::LOOKS as u32);
+            for look in 0..forms::LOOKS {
+                let shot = &score.shots[sung[look % sung.len()]];
+                let t = shot.start + (shot.end - shot.start) * 0.88;
+                let card = (look, look % forms::MOTIONS);
+                let frame = engine::compose_card(&score, &mut self.fonts, theme, &arr, t, card);
+                sheet.put(look as u32, &self.picture(&frame, size)?);
+            }
+            self.save(sheet.image, folder, format!("{}-{name}.png", NAMES[theme as usize]))?;
+        }
+        Some(())
+    }
+
+    /// Ke-100 variasi saat kata keduanya datang; satu baris lembar untuk dua susunan.
+    fn cards(&mut self, theme: u32, folder: &Path) -> Option<()> {
+        let score = score(0);
+        let sung: Vec<usize> = (0..score.shots.len()).filter(|i| !score.shots[*i].silent).collect();
+        let arr = Arrangement::own((1920.0, 1080.0), FULL, 0);
+        let mut sheet = Sheet::new((240, 135), 10, 100);
+        for look in 0..forms::LOOKS {
+            for motion in 0..forms::MOTIONS {
+                let shot = &score.shots[sung[look % sung.len()]];
+                let t = shot.start + shot.words[1.min(shot.words.len() - 1)].at + 20.0;
+                let card = (look, motion);
+                let frame = engine::compose_card(&score, &mut self.fonts, theme, &arr, t, card);
+                let full = self.picture(&frame, (1920, 1080))?;
+                sheet.put((look * forms::MOTIONS + motion) as u32, &full);
+            }
+        }
+        self.save(sheet.image, folder, format!("{}-variasi.png", NAMES[theme as usize]))
+    }
+
     fn measure(&mut self) -> Option<()> {
         let size = (1920, 1080);
         // Tata letak ke-3 di sini berarti peralihan antar tata letak.
@@ -323,7 +368,7 @@ impl Sheet {
         let reference = if full.height() > full.width() {
             (full.width() as f32, full.height() as f32)
         } else {
-            (1920.0_f32.max(full.width() as f32), 1080.0_f32.max(full.height() as f32))
+            (1920.0_f32.max(full.width() as f32), 1920.0 * self.cell.1 as f32 / self.cell.0 as f32)
         };
         let scale = (self.cell.0 as f32 / reference.0).min(self.cell.1 as f32 / reference.1);
         let (w, h) = ((full.width() as f32 * scale) as u32, (full.height() as f32 * scale) as u32);
@@ -364,6 +409,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Box<dyn std::error:
                         match *kind {
                             "peralihan" => studio.changes(theme, folder),
                             "bagian" => studio.parts(theme, folder),
+                            "susunan" => studio.looks(theme, folder),
+                            "variasi" => studio.cards(theme, folder),
                             "dua" => studio.pair(theme, folder),
                             kind => studio.sheet(theme, folder, kind),
                         }

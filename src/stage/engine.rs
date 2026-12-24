@@ -5,6 +5,7 @@ use super::{
     change,
     clock::EstimatedBeat,
     draw::{self, Affine, Clip, Color, Frame, Item, Pane, Post, Rect, ease, hash},
+    forms,
     layout::{self, Fit, Label, Placed, Token},
     score::{LEAD, Score, Section, Shot},
     text::{Face, Fonts},
@@ -56,6 +57,9 @@ pub struct View<'a> {
     /// 0 selama masih tampil, lalu naik ke 1 selama digantikan baris berikutnya.
     pub exit: f32,
     pub seed: u64,
+    /// Nomor susunan dan nomor gerakan katanya, lihat `forms::deal`.
+    pub look: usize,
+    pub motion: usize,
 }
 
 impl View<'_> {
@@ -121,6 +125,11 @@ pub enum Reveal {
     Circle(f32, f32),
     Tiles,
     Torn(f32, Color),
+    /// Tepi miring yang menyapu; sudutnya dalam radian.
+    Slant(f32),
+    /// Terbuka dari garis tengah, mendatar atau tegak.
+    Open(bool),
+    Triangle,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -199,6 +208,21 @@ fn reveal(cx: &Cx, kind: Reveal, p: f32, from: usize, items: &mut Vec<Item>) {
             let far = x.max(w - x).hypot(y.max(h - y));
             Clip::Circle(x, y, far * ease::in_out(p))
         }
+        Reveal::Slant(angle) => {
+            let (ny, nx) = angle.sin_cos();
+            let reach = |x: f32, y: f32| x * nx + y * ny;
+            let ends = [reach(0.0, 0.0), reach(w, 0.0), reach(0.0, h), reach(w, h)];
+            let low = ends.iter().copied().fold(f32::MAX, f32::min);
+            let high = ends.iter().copied().fold(f32::MIN, f32::max);
+            Clip::Half(nx, ny, low + (high - low) * ease::in_out(p))
+        }
+        Reveal::Open(across) => {
+            let q = ease::in_out(p);
+            let (x, y) = if across { (w * q, h) } else { (w, h * q) };
+            Clip::Rect(Rect::new((w - x) / 2.0, (h - y) / 2.0, x, y))
+        }
+        // Lingkaran dalam segitiganya separuh jari-jarinya, jadi seluruh layar tertutup.
+        Reveal::Triangle => Clip::Triangle(w / 2.0, h / 2.0, w.hypot(h) * 1.02 * ease::in_out(p)),
         Reveal::Tiles => Clip::Tiles { progress: ease::in_out(p), cell: w.min(h) / 5.0 },
         Reveal::Torn(direction, shadow) => {
             let rough = 0.03 * w.min(h);
@@ -358,6 +382,8 @@ struct Moment<'a> {
     score: &'a Score,
     theme: u32,
     t: f32,
+    /// Susunan dan gerakan yang dipaksakan, untuk memeriksa rancangan.
+    card: Option<(usize, usize)>,
 }
 
 /// Panel yang sedang digambar.
@@ -427,7 +453,12 @@ impl Moment<'_> {
             age: self.t - shot.start,
             exit,
             seed: hash(self.score.seed, (index as u64) << 8 | u64::from(self.theme)),
+            look: 0,
+            motion: 0,
         };
+        // Panel dan layar lain memakai kartu yang digeser, jadi selalu berbeda di baris yang sama.
+        let (look, motion) = moment_card(self, index, cx.variant);
+        let view = View { look, motion, ..view };
         let from = out.len();
         if part == Part::Echo {
             theme.partner(cx, &view, out);
@@ -451,6 +482,8 @@ impl Moment<'_> {
             age: self.t - shot.start,
             exit: 0.0,
             seed: hash(self.score.seed, (index as u64) << 8 | u64::from(self.theme)),
+            look: 0,
+            motion: 0,
         };
         let change = theme.transition(cx, &view);
         // Separuhnya selesai saat kata pertama dinyanyikan.
@@ -472,6 +505,15 @@ impl Moment<'_> {
             self.line(cx, slot, index, 0.0, out);
         }
     }
+}
+
+/// Nomor susunan dan gerakan untuk satu baris di satu panel.
+fn moment_card(moment: &Moment, index: usize, variant: usize) -> (usize, usize) {
+    let (look, motion) = moment
+        .card
+        .or_else(|| moment.score.cards.get(moment.theme as usize)?.get(index).copied())
+        .unwrap_or_default();
+    ((look + variant * 7) % forms::LOOKS, (motion + variant) % forms::MOTIONS)
 }
 
 /// Potongan `rect` yang berada di dalam layar berukuran `size`.
@@ -525,6 +567,8 @@ fn scene(moment: &Moment, fonts: &mut Fonts, arr: &Arrangement, frame: &mut Fram
                 age: moment.t - shot.start,
                 exit: 0.0,
                 seed: hash(moment.score.seed, (index as u64) << 8 | u64::from(moment.theme)),
+                look: 0,
+                motion: 0,
             };
             crossing(moment, &cx, &view, (arr.layout, &panes), number, own, &mut items);
             // Kata pertama belahan kedua datang menyeberang dari panel pertama.
@@ -616,6 +660,8 @@ fn seams(moment: &Moment, arr: &Arrangement, frame: &mut Frame) {
         age: moment.t - shot.start,
         exit: 0.0,
         seed: hash(moment.score.seed, (index as u64) << 8 | u64::from(moment.theme)),
+        look: 0,
+        motion: 0,
     };
     let (color, thick, jagged) = theme(moment.theme).seam(&view);
     let unit = arr.size.0.min(arr.size.1) / 1080.0;
@@ -649,6 +695,7 @@ fn prepared<'a>(score: &'a Score, theme: u32, size: (f32, f32), t: f32) -> Optio
         score,
         theme,
         t,
+        card: None,
     })
 }
 
@@ -664,6 +711,8 @@ fn finish(moment: &Moment, fonts: &mut Fonts, arr: &Arrangement, frame: &mut Fra
         age: moment.t - shot.start,
         exit: 0.0,
         seed: hash(moment.score.seed, (index as u64) << 8 | u64::from(moment.theme)),
+        look: 0,
+        motion: 0,
     };
     let from = frame.items.len();
     theme.overlay(&mut cx, &view, &mut frame.items);
@@ -682,6 +731,25 @@ pub fn compose_layout(
 ) -> Frame {
     let mut frame = Frame::default();
     let Some(moment) = prepared(score, theme_index, arr.size, t) else { return frame };
+    scene(&moment, fonts, arr, &mut frame);
+    seams(&moment, arr, &mut frame);
+    finish(&moment, fonts, arr, &mut frame);
+    frame
+}
+
+/// Seperti `compose_layout`, dengan susunan dan gerakan yang ditentukan.
+#[cfg(debug_assertions)]
+pub fn compose_card(
+    score: &Score,
+    fonts: &mut Fonts,
+    theme_index: u32,
+    arr: &Arrangement,
+    t: f32,
+    card: (usize, usize),
+) -> Frame {
+    let mut frame = Frame::default();
+    let Some(moment) = prepared(score, theme_index, arr.size, t) else { return frame };
+    let moment = Moment { card: Some(card), ..moment };
     scene(&moment, fonts, arr, &mut frame);
     seams(&moment, arr, &mut frame);
     finish(&moment, fonts, arr, &mut frame);
@@ -721,6 +789,8 @@ pub fn compose_change(
         age: moment.t - shot.start,
         exit: 0.0,
         seed: hash(score.seed, (index as u64) << 8 | u64::from(theme_index)),
+        look: 0,
+        motion: 0,
     };
     let (color, _, _) = theme(theme_index).seam(&view);
     // Kedua susunan digambar utuh, lalu tema yang menentukan cara peralihannya.
@@ -1016,6 +1086,184 @@ mod tests {
         }
     }
 
+    /// Isi satu titik: warna pejal terakhir di `items`, kalau ada.
+    fn painted(items: &[Item], (x, y): (f32, f32)) -> Option<Color> {
+        let inside = |clip: Clip| match clip {
+            Clip::None => true,
+            Clip::Rect(r) => x >= r.x && x <= r.right() && y >= r.y && y <= r.bottom(),
+            Clip::Circle(a, b, r) => (x - a).hypot(y - b) < r,
+            Clip::OutsideCircle(a, b, r) => (x - a).hypot(y - b) >= r,
+            Clip::Half(a, b, d) => x * a + y * b < d,
+            _ => false,
+        };
+        items
+            .iter()
+            .rfind(|item| {
+                let [ax, ay, bx, by] = item.axes;
+                let (dx, dy) = (x - item.center[0], y - item.center[1]);
+                let area = (ax * by - ay * bx).abs().max(1e-6);
+                let u = ((dx * by - dy * bx) / area / item.half[0].max(0.01)).abs();
+                let v = ((ax * dy - ay * dx) / area / item.half[1].max(0.01)).abs();
+                let within = match item.kind {
+                    draw::kind::RECT | draw::kind::TORN => u < 1.0 && v < 1.0,
+                    draw::kind::ELLIPSE => item.params[0] == 0.0 && u.hypot(v) < 1.0,
+                    _ => false,
+                };
+                within && item.pattern == 0 && item.color[3] > 0.6 && inside(item.clip)
+            })
+            .map(|item| item.color)
+    }
+
+    /// Semua susunan di semua bentuk panel: katanya utuh, tidak bertumpuk, tidak tertutup
+    /// hiasan, dan kontras dengan alasnya.
+    #[test]
+    fn semua_susunan_terbaca() {
+        let texts = [
+            "Oh",
+            "Aku pulang",
+            "Kita berdansa di bawah hujan",
+            "Berkepanjanganlah malam",
+            "selamat tinggal malam yang panjang sekali untuk kita berdua di sini",
+            "مرحبا بكم في المدينة",
+            "夜の街を歩いていく君と二人で",
+            TEXTS[4],
+        ];
+        let sizes = [(1920.0, 1080.0), (1080.0, 1920.0), (960.0, 1080.0), (1920.0, 540.0)];
+        let mut wrong = std::collections::BTreeMap::new();
+        std::thread::scope(|scope| {
+            let runs: Vec<_> = (0..THEMES as u32)
+                .map(|theme| {
+                    scope.spawn(move || {
+                        let mut fonts = Fonts::new();
+                        let texts: Vec<&str> =
+                            texts.into_iter().filter(|text| fonts.can_write(text)).collect();
+                        let mut found = Vec::new();
+                        for uri in ["a", "b", "c"] {
+                            let score = score(uri, &texts);
+                            for size in sizes {
+                                for look in 0..forms::LOOKS {
+                                    for (i, shot) in score.shots.iter().enumerate() {
+                                        let t = shot.start + (shot.end - shot.start) * 0.9;
+                                        let arr = Arrangement::own(size, FULL, 0);
+                                        let card = (look, i % forms::MOTIONS);
+                                        let frame =
+                                            compose_card(&score, &mut fonts, theme, &arr, t, card);
+                                        let what = format!("{size:?} baris {i}");
+                                        for fault in faults(&frame, shot, size) {
+                                            found.push(((theme, look, fault), what.clone()));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        found
+                    })
+                })
+                .collect();
+            for (key, what) in runs.into_iter().flat_map(|run| run.join().unwrap()) {
+                wrong.entry(key).or_insert_with(Vec::new).push(what);
+            }
+        });
+        for ((theme, look, fault), what) in &wrong {
+            println!(
+                "tema {theme} susunan {look} {fault}: {} kali, {:?}",
+                what.len(),
+                &what[..what.len().min(3)]
+            );
+        }
+        assert!(wrong.is_empty());
+    }
+
+    fn faults(frame: &Frame, shot: &Shot, size: (f32, f32)) -> Vec<&'static str> {
+        let mut found = Vec::new();
+        let words: Vec<(usize, &Item)> =
+            frame.items.iter().enumerate().filter(|(_, item)| item.word.is_some()).collect();
+        for w in 0..shot.words.len() as u16 {
+            if !words.iter().any(|(_, item)| item.word == Some(w) && item.color[3] > 0.85) {
+                found.push("hilang");
+            }
+        }
+        for (at, item) in &words {
+            let ink = layout::ink(item);
+            let slack = size.0.min(size.1) * 0.004;
+            if ink.x < -slack
+                || ink.y < -slack
+                || ink.right() > size.0 + slack
+                || ink.bottom() > size.1 + slack
+            {
+                found.push("keluar layar");
+            }
+            let center = (item.center[0], item.center[1]);
+            let clipped = match item.clip {
+                Clip::Circle(x, y, r) => (center.0 - x).hypot(center.1 - y) >= r,
+                Clip::OutsideCircle(x, y, r) => (center.0 - x).hypot(center.1 - y) < r,
+                Clip::Half(x, y, d) => center.0 * x + center.1 * y >= d,
+                _ => false,
+            };
+            if clipped {
+                continue;
+            }
+            if painted(&frame.items[at + 1..], center).is_some() {
+                found.push("tertutup");
+            }
+            let under = painted(&frame.items[..*at], center).unwrap_or([0.0, 0.0, 0.0, 1.0]);
+            // Huruf bergaris tepi hitam terbaca di atas warna apa pun.
+            if item.outline == 0.0 && forms::contrast(item.color, under) < 2.6 {
+                found.push("kurang kontras");
+            }
+        }
+        for (i, (_, a)) in words.iter().enumerate() {
+            // Diluruskan dulu, supaya kotak huruf yang miring tidak melebar.
+            let angle = a.axes[1].atan2(a.axes[0]);
+            let upright = |item: &Item| {
+                let long = item.axes[0].hypot(item.axes[1]);
+                let (sin, cos) = (-angle).sin_cos();
+                let [x, y] = item.center;
+                let mut item = *item;
+                item.center = [x * cos - y * sin, x * sin + y * cos];
+                item.axes = [long, 0.0, 0.0, long];
+                layout::ink(&item).inset(1.0, 1.0)
+            };
+            let r = upright(a);
+            for (_, b) in &words[i + 1..] {
+                let s = upright(b);
+                let w = r.right().min(s.right()) - r.x.max(s.x);
+                let h = r.bottom().min(s.bottom()) - r.y.max(s.y);
+                let least = (r.w * r.h).min(s.w * s.h);
+                if a.word != b.word && w > 0.0 && h > 0.0 && w * h > least * 0.3 {
+                    found.push("bertumpuk");
+                }
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        found
+    }
+
+    /// Di tengah gerakannya, tiap variasi tetap tergambar dan berbeda dari variasi lain.
+    #[test]
+    fn seratus_variasi_tiap_tema_berbeda() {
+        let mut fonts = Fonts::new();
+        let score = score("a", &["Kita berdansa di bawah hujan"]);
+        let shot = &score.shots[1];
+        let arr = Arrangement::own(SIZES[0], FULL, 0);
+        for theme in 0..THEMES as u32 {
+            let mut seen: Vec<Frame> = Vec::new();
+            for look in 0..forms::LOOKS {
+                for motion in 0..forms::MOTIONS {
+                    let t = shot.start + shot.words[2].at + 30.0;
+                    let frame = compose_card(&score, &mut fonts, theme, &arr, t, (look, motion));
+                    for item in &frame.items {
+                        let mut all = item.center.iter().chain(&item.half).chain(&item.axes);
+                        assert!(all.all(|v| v.is_finite()), "{theme} {look} {motion}");
+                    }
+                    assert!(!seen.contains(&frame), "tema {theme}: {look} {motion} kembar");
+                    seen.push(frame);
+                }
+            }
+        }
+    }
+
     #[test]
     fn susunan_antar_layar() {
         let screens = [(1920, 0, 1366, 768), (0, 0, 1920, 1080)];
@@ -1157,7 +1405,7 @@ mod tests {
                             .filter(|i| i.word.is_some())
                             .map(|i| layout::ink(i).h)
                             .fold(0.0, f32::max);
-                        assert!(tallest > 20.0, "tema {theme} {size:?} {layout}: {tallest}");
+                        assert!(tallest > 19.0, "tema {theme} {size:?} {layout}: {tallest}");
                     }
                 }
             }

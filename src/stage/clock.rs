@@ -112,11 +112,6 @@ impl EstimatedBeat {
         if self.in_bar == 0 { self.hit() } else { 0.0 }
     }
 
-    /// Pola aksen di ketukan 2 dan 4. Ini pola, bukan deteksi snare.
-    pub fn accent(&self) -> f32 {
-        if self.in_bar % 2 == 1 { self.hit() } else { 0.0 }
-    }
-
     /// Nomor ketukan ditambah gerak cepat ke ketukan berikutnya, untuk loncatan per ketukan.
     pub fn stepped(&self) -> f32 {
         self.beat as f32 - (-9.0 * self.phase).exp2()

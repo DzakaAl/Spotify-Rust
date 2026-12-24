@@ -2,6 +2,8 @@
 use super::{
     clock::{self, EstimatedTempo},
     draw::hash,
+    engine::THEMES,
+    forms,
 };
 use crate::lyrics::Line;
 use std::collections::HashMap;
@@ -42,6 +44,8 @@ pub struct Score {
     pub tempo: EstimatedTempo,
     pub duration: f32,
     pub seed: u64,
+    /// Nomor susunan dan gerakan tiap baris, satu deret per tema.
+    pub cards: Vec<Vec<(usize, usize)>>,
 }
 
 /// Jeda sepanjang ini dianggap bagian instrumental.
@@ -382,7 +386,8 @@ impl Score {
                 fill(&mut shots, 0.0, duration, Section::Verse);
             }
         }
-        Self { shots, tempo, duration, seed }
+        let cards = (0..THEMES as u64).map(|theme| forms::deal(hash(seed, theme), shots.len()));
+        Self { cards: cards.collect(), shots, tempo, duration, seed }
     }
 
     /// Baris yang sedang tampil pada posisi itu.

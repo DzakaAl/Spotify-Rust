@@ -4,6 +4,7 @@ pub mod change;
 pub mod clock;
 pub mod draw;
 pub mod engine;
+pub mod forms;
 pub mod ipc;
 pub mod layout;
 #[cfg(debug_assertions)]

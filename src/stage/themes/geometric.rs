@@ -3,10 +3,12 @@
 use crate::stage::{
     draw::{Affine, Clip, Color, Item, Post, Rect, ease, hash, hex, kind, random},
     engine::{self, Cx, Reveal, Theme, Transition, View},
-    layout::{Align, Fit, Ink, Placed, letters},
+    forms::{self, Dress, Enter, Look, Say, Spot, Stage},
+    layout::{Align, Fit, Placed},
     score::Section,
     text::Face,
 };
+use std::f32::consts::FRAC_PI_2;
 
 const BLACK: Color = hex(0x0f0f10);
 const WHITE: Color = hex(0xf2eee4);
@@ -40,48 +42,73 @@ fn scheme(cx: &Cx, view: &View) -> Scheme {
     SCHEMES[options[engine::pick(cx.seed ^ 3, view.index, options.len())]]
 }
 
-fn composition(cx: &Cx, view: &View) -> usize {
-    let options: &[usize] = match view.shot.section {
-        Section::Chorus => &[1, 3, 4, 2],
-        Section::Opening => &[0, 1],
-        Section::Bridge => &[3, 2],
-        Section::Break => &[0],
-        Section::Outro => &[2, 0],
-        Section::Verse => &[0, 2, 1, 3, 4],
-    };
-    let found = cx.choose(view.index, options);
-    match found {
-        2 if view.shot.words.len() > 20 => 0,
-        _ => found,
+/// Susunan 0 sampai 4 digambar sendiri; selebihnya dari `LOOKS`.
+fn composition(view: &View) -> usize {
+    match view.look {
+        2 if view.shot.words.len() > 20 => 5,
+        look => look,
     }
+}
+
+/// Lima gerakan kata: seperti balok yang disusun.
+const MOTIONS: [Enter; 5] = [Enter::Block, Enter::Spin, Enter::Shutter, Enter::Grow, Enter::Slide];
+
+const fn look(
+    form: forms::Form,
+    faces: (Face, Face),
+    upper: bool,
+    dress: Dress,
+    max: f32,
+    decor: usize,
+) -> Look {
+    Look { form, faces, upper, dress, max, track: 0.0, decor }
+}
+
+const PLAIN: (Face, Face) = (Face::Grotesk, Face::Grotesk);
+const ROUND: (Face, Face) = (Face::Unbounded, Face::Unbounded);
+const BLOCKY: (Face, Face) = (Face::Archivo, Face::Archivo);
+
+/// Nomor susunan pertama yang diambil dari `LOOKS`.
+const OWN: usize = 5;
+
+const LOOKS: [Look; forms::LOOKS - OWN] = [
+    look(forms::stairs, PLAIN, true, Dress::Boxed, 0.24, 0),
+    look(forms::arc, ROUND, true, Dress::Plain, 0.17, 1),
+    look(forms::grid, PLAIN, true, Dress::Plain, 0.18, 2),
+    look(forms::poles, ROUND, true, Dress::Plain, 0.2, 3),
+    look(forms::grow, BLOCKY, true, Dress::Plain, 0.5, 4),
+    look(forms::axis, PLAIN, true, Dress::Plain, 0.22, 5),
+    look(forms::standing, BLOCKY, true, Dress::Plain, 0.25, 6),
+    look(forms::zigzag, ROUND, true, Dress::Boxed, 0.18, 7),
+    look(forms::tilt, BLOCKY, true, Dress::Plain, 0.27, 8),
+    look(forms::corner, PLAIN, true, Dress::Plain, 0.24, 9),
+    look(forms::hop, ROUND, true, Dress::Plain, 0.17, 10),
+    look(forms::shrink, PLAIN, true, Dress::Plain, 0.45, 11),
+    look(forms::edges, ROUND, true, Dress::Plain, 0.26, 12),
+    look(forms::two_columns, BLOCKY, true, Dress::Ruled, 0.2, 2),
+    look(forms::lead, PLAIN, true, Dress::Marked, 0.42, 9),
+];
+
+/// Warna huruf yang terbaca di atas bidang berwarna itu.
+fn on(color: Color) -> Color {
+    if color == YELLOW || color == WHITE { BLACK } else { WHITE }
 }
 
 fn margin(cx: &Cx) -> f32 {
     cx.w.min(cx.h) * 0.07
 }
 
-/// Balok warna menyapu menutupi kata, lalu pergi meninggalkan hurufnya.
-fn stamp(out: &mut Vec<Item>, view: &View, placed: &Placed, color: Color, block: Color) {
-    let Some(p) = view.word(placed.index, 300.0) else {
-        return;
-    };
-    let ink = placed.ink();
-    let pad = placed.size * 0.06;
-    let full = Rect::new(ink.x - pad, ink.y - pad, ink.w + 2.0 * pad, ink.h + 2.0 * pad);
-    if p >= 0.45 {
-        letters(out, &placed.word, Ink::of(placed, color), Some(placed.index), |_, _| {});
-    }
-    if p < 1.0 {
-        let (left, right) = if p < 0.45 {
-            (0.0, ease::out_expo(p / 0.45))
-        } else {
-            (ease::in_out((p - 0.45) / 0.55), 1.0)
-        };
-        out.push(Item::rect(
-            Rect::new(full.x + full.w * left, full.y, full.w * (right - left), full.h),
-            block,
-        ));
-    }
+/// Satu kata dengan gerakan kartunya. Balok penyapunya berwarna `block`.
+fn speak(
+    out: &mut Vec<Item>,
+    cx: &Cx,
+    view: &View,
+    placed: &Placed,
+    paints: &[(Color, Clip)],
+    block: Color,
+) {
+    let how = MOTIONS[view.motion % MOTIONS.len()];
+    forms::say(out, cx, view, &Spot::from(placed), &Say { paints, how, block, tracking: 0.0 });
 }
 
 /// Satu modul: bidang dengan bentuk di dalamnya yang berputar seperempat tiap giliran.
@@ -164,7 +191,7 @@ impl Geometric {
         let placed = engine::set(cx, view, area, options, |_| (Face::Grotesk, true));
         for word in &placed {
             let block = if word.index % 2 == 0 { s.first } else { s.second };
-            stamp(out, view, word, s.ink, block);
+            speak(out, cx, view, word, &[(s.ink, Clip::None)], block);
         }
     }
 
@@ -184,12 +211,14 @@ impl Geometric {
         // Titik yang mengorbit, satu langkah tiap ketukan.
         let angle = cx.beat.stepped() * 0.7 * side;
         let (sin, cos) = angle.sin_cos();
-        out.push(Item::circle(
-            x + cos * radius * 1.16,
-            y + sin * radius * 1.16,
-            28.0 * cx.u,
-            s.second,
-        ));
+        if !forms::crowded(view) {
+            out.push(Item::circle(
+                x + cos * radius * 1.16,
+                y + sin * radius * 1.16,
+                28.0 * cx.u,
+                s.second,
+            ));
+        }
         let area = Rect::new(m, m * 2.0, cx.w - 2.0 * m, cx.h - m * 3.8);
         let options = Fit {
             align: Align::Justify,
@@ -201,18 +230,9 @@ impl Geometric {
         let placed = engine::set(cx, view, area, options, |_| (Face::Unbounded, true));
         let inside = if s.first == YELLOW { BLACK } else { WHITE };
         for word in &placed {
-            let Some(p) = view.word(word.index, 420.0) else { continue };
-            let q = ease::out_expo(p);
-            let from = if word.row % 2 == 0 { -1.0 } else { 1.0 };
-            for (color, clip) in
-                [(s.ink, Clip::OutsideCircle(x, y, radius)), (inside, Clip::Circle(x, y, radius))]
-            {
-                letters(out, &word.word, Ink::of(word, color), Some(word.index), |_, item| {
-                    item.center[0] += from * (1.0 - q) * cx.w * 0.6;
-                    item.blur = [cx.w * 0.1 * (1.0 - q), 0.0];
-                    item.clip = clip;
-                });
-            }
+            let paints =
+                [(s.ink, Clip::OutsideCircle(x, y, radius)), (inside, Clip::Circle(x, y, radius))];
+            speak(out, cx, view, word, &paints, s.second);
         }
     }
 
@@ -274,13 +294,9 @@ impl Geometric {
             let offset = from * (1.0 - q) * cx.w;
             out.push(Item::rect(Rect::new(r.x + offset, r.y, r.w, r.h), color));
             for word in line {
-                let Some(p) = view.word(word.index, 320.0) else { continue };
-                let rise = (1.0 - ease::out_expo(p)) * r.h;
-                letters(out, &word.word, Ink::of(word, text), Some(word.index), |_, item| {
-                    item.center[0] += offset;
-                    item.center[1] += rise;
-                    item.clip = Clip::Rect(Rect::new(0.0, r.y, cx.w, r.h));
-                });
+                let mut moved = word.clone();
+                moved.x += offset;
+                speak(out, cx, view, &moved, &[(text, Clip::None)], text);
             }
         }
         if let Some(first) = placed.first() {
@@ -332,21 +348,7 @@ impl Geometric {
         let placed = engine::set(cx, view, area, options, |_| (Face::Unbounded, true));
         let on_first = if s.first == YELLOW { BLACK } else { WHITE };
         for word in &placed {
-            let Some(p) = view.word(word.index, 460.0) else { continue };
-            let q = ease::out_back(p);
-            let ink = word.ink();
-            // Berputar seperempat lingkaran dari sudut kirinya.
-            let turn = Affine::around((ink.x, ink.bottom()), -(1.0 - q) * 1.35, 1.0, 1.0);
-            for (color, clip) in [(s.ink, above), (on_first, below)] {
-                let from = out.len();
-                letters(out, &word.word, Ink::of(word, color), Some(word.index), |_, item| {
-                    item.clip = clip;
-                    item.color[3] *= ease::clamp(p * 3.0);
-                });
-                if p < 1.0 {
-                    crate::stage::draw::transform_from(out, from, &turn);
-                }
-            }
+            speak(out, cx, view, word, &[(s.ink, above), (on_first, below)], s.second);
         }
     }
 
@@ -395,17 +397,283 @@ impl Geometric {
             ));
         }
         for word in &placed {
-            stamp(out, view, word, WHITE, [RED, BLUE, YELLOW][word.index % 3]);
+            let block = [RED, BLUE, YELLOW][word.index % 3];
+            speak(out, cx, view, word, &[(WHITE, Clip::None)], block);
         }
+    }
+}
+
+impl Geometric {
+    /// Hiasan untuk susunan dari `LOOKS`. Semuanya di luar bidang katanya.
+    fn decor(&self, own: usize, cx: &Cx, view: &View, s: Scheme, out: &mut Vec<Item>) -> Stage {
+        let m = margin(cx);
+        let area = Rect::new(m, m * 1.4, cx.w - 2.0 * m, cx.h - m * 2.8);
+        let side = view.sign(2);
+        let short = cx.w.min(cx.h);
+        let turns = |i: i64| (cx.beat.bar + i).rem_euclid(4) as f32 * FRAC_PI_2;
+        let pop = |i: usize| ease::out_back((view.age - i as f32 * 55.0) / 460.0).max(0.0);
+        let colors = [s.first, s.second, s.ink];
+        let mut stage = Stage {
+            area,
+            ink: s.ink,
+            mark: forms::readable(s.first, s.back, s.ink),
+            plate: s.first,
+            on_plate: on(s.first),
+        };
+        // Deret bentuk di sepanjang tepi bawah, dan sisa bidang di atasnya.
+        let count = if cx.portrait { 5 } else { (cx.w / (cx.h * 0.2)).round().max(5.0) as usize };
+        let cell = cx.w / count as f32;
+        let above = Rect::new(area.x, area.y, area.w, cx.h - cell - m * 0.7 - area.y);
+        match own {
+            // Anak tangga balok.
+            0 => {
+                let (panel, rest) = forms::split(cx, area, 0.22, side);
+                let steps = 5;
+                for i in 0..steps {
+                    let share = (i + 1) as f32 / steps as f32;
+                    let r = if cx.portrait {
+                        let step = cx.w / steps as f32;
+                        let h = panel.h * share * pop(i);
+                        let y = if panel.y > 1.0 { cx.h - h } else { 0.0 };
+                        Rect::new(step * i as f32, y, step, h)
+                    } else {
+                        let step = cx.h / steps as f32;
+                        let w = panel.w * share * pop(i);
+                        let x = if panel.x > 1.0 { cx.w - w } else { 0.0 };
+                        Rect::new(x, step * i as f32, w, step)
+                    };
+                    out.push(Item::rect(r, colors[(i + cx.beat.bar.rem_euclid(3) as usize) % 3]));
+                }
+                stage.area = rest;
+            }
+            // Pelangi setengah lingkaran di bawah busur katanya.
+            1 => {
+                let base = short * if cx.wide() { 0.34 } else { 0.4 };
+                for i in 0..4 {
+                    let r = base * (1.0 - 0.24 * i as f32) * pop(i);
+                    out.push(Item::circle(
+                        cx.w / 2.0,
+                        cx.h,
+                        r,
+                        [s.first, s.back, s.second, s.ink][i],
+                    ));
+                }
+                stage.area = Rect::new(area.x, area.y, area.w, cx.h - base * 1.12 - area.y);
+            }
+            // Deret modul berputar di tepi bawah.
+            2 => {
+                for i in 0..count {
+                    let n = i as u64;
+                    let back = (hash(view.seed, n + 20) % 3) as usize;
+                    let r = Rect::new(cell * i as f32, cx.h - cell, cell + 0.5, cell);
+                    let form = hash(view.seed, n + 40);
+                    let step = if i % 3 == 0 {
+                        cx.beat.stepped()
+                    } else {
+                        cx.beat.bar.rem_euclid(4) as f32
+                    };
+                    module(
+                        out,
+                        r,
+                        form,
+                        step,
+                        colors[back],
+                        [s.second, s.back, s.first][back],
+                        pop(i),
+                    );
+                }
+                stage.area = above;
+            }
+            // Dua seperempat lingkaran raksasa di sudut yang kosong.
+            3 => {
+                let far = if forms::lean(view) > 0.0 { cx.w } else { 0.0 };
+                let r = short * if cx.portrait { 0.1 } else { 0.36 };
+                for (i, (x, y)) in [(far, 0.0), (cx.w - far, cx.h)].into_iter().enumerate() {
+                    out.push(Item::circle(x, y, r * pop(i), colors[i]));
+                    out.push(Item::circle(x, y, r * 0.55 * pop(i + 2), s.back));
+                    out.push(Item::circle(x, y, r * 0.28 * pop(i + 4), s.ink));
+                }
+            }
+            // Kipas seperempat lingkaran sepusat di satu sisi.
+            4 => {
+                let (panel, rest) = forms::split(cx, area, 0.32, side);
+                let (x, y) = if cx.portrait {
+                    (0.0, if panel.y > 1.0 { cx.h } else { 0.0 })
+                } else {
+                    (if panel.x > 1.0 { cx.w } else { 0.0 }, cx.h)
+                };
+                let reach = if cx.portrait { panel.h } else { panel.w };
+                for i in 0..5 {
+                    let color = [s.first, s.ink, s.second, s.back, s.first][i];
+                    let r = reach * (1.0 - 0.2 * i as f32) * pop(i);
+                    out.push(Item::circle(x, y, r, color));
+                }
+                stage.area = rest;
+            }
+            // Batang tengah dengan bola yang naik turun.
+            5 => {
+                let thick = short * 0.02;
+                let y = area.y + area.h * (1.0 - pop(0).min(1.0));
+                if cx.portrait {
+                    out.push(Item::rect(
+                        Rect::new(
+                            0.0,
+                            area.center().1 - thick / 2.0,
+                            cx.w * pop(0).min(1.0),
+                            thick,
+                        ),
+                        s.first,
+                    ));
+                } else {
+                    out.push(Item::rect(
+                        Rect::new(cx.w / 2.0 - thick / 2.0, y, thick, cx.h),
+                        s.first,
+                    ));
+                    let hop = (std::f32::consts::PI * cx.beat.phase).sin();
+                    out.push(Item::circle(
+                        cx.w / 2.0,
+                        area.bottom() - hop * short * 0.1,
+                        thick * 1.6,
+                        s.second,
+                    ));
+                }
+            }
+            // Papan catur di satu sisi.
+            6 => {
+                let (panel, rest) = forms::split(cx, area, 0.24, -side);
+                let (columns, rows) = if cx.portrait { (8, 3) } else { (3, 6) };
+                let (w, h) = (panel.w / columns as f32, panel.h / rows as f32);
+                for row in 0..rows {
+                    for column in 0..columns {
+                        if (row + column + cx.beat.beat.rem_euclid(2) as usize).is_multiple_of(2) {
+                            let grow = pop(row + column).min(1.0);
+                            let (x, y) = (
+                                panel.x + w * (column as f32 + 0.5),
+                                panel.y + h * (row as f32 + 0.5),
+                            );
+                            let half = (w * grow / 2.0 + 0.3, h * grow / 2.0 + 0.3);
+                            out.push(Item::shape(
+                                kind::RECT,
+                                (x, y),
+                                half,
+                                colors[(row * columns + column) % 3],
+                            ));
+                        }
+                    }
+                }
+                stage.area = rest;
+            }
+            // Deret segitiga seperti pegunungan.
+            7 => {
+                for i in 0..count {
+                    let tall = cell * (0.55 + 0.45 * random(view.seed, i as u64 + 60)) * pop(i);
+                    let at = (cell * (i as f32 + 0.5), cx.h - tall / 2.0);
+                    out.push(Item::shape(
+                        kind::TRIANGLE,
+                        at,
+                        (cell / 2.0, tall / 2.0),
+                        colors[i % 3],
+                    ));
+                }
+                stage.area = above;
+            }
+            // Dua segitiga siku di sudut yang berhadapan.
+            8 => {
+                let r = short * 0.2;
+                let way = view.sign(400);
+                for (i, x) in
+                    [if way > 0.0 { 0.0 } else { cx.w }, if way > 0.0 { cx.w } else { 0.0 }]
+                        .into_iter()
+                        .enumerate()
+                {
+                    let y = if i == 0 { 0.0 } else { cx.h };
+                    let size = r * pop(i * 2);
+                    out.push(
+                        Item::shape(kind::RECT, (x, y), (size, size), colors[i])
+                            .rotate(std::f32::consts::FRAC_PI_4),
+                    );
+                }
+                stage.area = area.inset(area.w * 0.03, area.h * 0.04);
+            }
+            // Satu bentuk raksasa di panel berwarna.
+            9 => {
+                let (panel, rest) = forms::split(cx, area, 0.34, -side);
+                out.push(Item::rect(forms::arriving(cx, panel, pop(0).min(1.0)), s.first));
+                let (x, y) = panel.center();
+                let size = panel.w.min(panel.h) * 0.4 * pop(2);
+                let fore = if s.second == s.first { s.ink } else { s.second };
+                let shape = match hash(view.seed, 70) % 4 {
+                    0 => Item::shape(kind::QUARTER, (x, y), (size, size), fore),
+                    1 => Item::shape(kind::HALF, (x, y), (size, size), fore),
+                    2 => Item::shape(kind::TRIANGLE, (x, y), (size, size), fore),
+                    _ => Item::ring(x, y, size, size * 0.4, fore),
+                };
+                out.push(shape.rotate(turns(0)));
+                out.push(Item::circle(x, y, size * 0.2, s.ink));
+                stage.area = rest;
+            }
+            // Bola-bola yang memantul bergantian.
+            10 => {
+                for i in 0..count {
+                    let own = (cx.beat.beat + i as i64).rem_euclid(2) == 0;
+                    let hop = if own { (std::f32::consts::PI * cx.beat.phase).sin() } else { 0.0 };
+                    let r = cell * 0.3 * pop(i);
+                    let at = (cell * (i as f32 + 0.5), cx.h - r - cell * 0.28 * hop);
+                    out.push(Item::circle(at.0, at.1, r, colors[i % 3]));
+                }
+                stage.area = above;
+            }
+            // Batang mendatar yang memanjang mengikuti ketukan.
+            11 => {
+                let (panel, rest) = forms::split(cx, area, 0.26, side);
+                let rows = 6;
+                let step = panel.h / rows as f32;
+                for i in 0..rows {
+                    let lit = i as i64 == cx.beat.beat.rem_euclid(rows as i64);
+                    let share =
+                        0.3 + 0.5 * random(view.seed, i as u64 + 80) + if lit { 0.2 } else { 0.0 };
+                    let w = panel.w * share * pop(i);
+                    let x = if panel.x > 1.0 { cx.w - w } else { 0.0 };
+                    out.push(Item::rect(
+                        Rect::new(x, panel.y + step * i as f32, w, step * 0.72),
+                        colors[i % 3],
+                    ));
+                }
+                stage.area = rest;
+            }
+            // Cincin dan palang bergantian di garis tengah.
+            _ => {
+                let size = cx.h * 0.085;
+                let n = ((cx.w / (size * 3.0)) as usize).max(3);
+                let step = cx.w / n as f32;
+                for i in 0..n {
+                    let at = (step * (i as f32 + 0.5), area.center().1);
+                    let color = colors[i % 3];
+                    let r = size * pop(i);
+                    match i % 3 {
+                        0 => out.push(Item::ring(at.0, at.1, r, r * 0.4, color)),
+                        1 => out.push(
+                            Item::shape(kind::HALF, at, (r, r), color).rotate(turns(i as i64)),
+                        ),
+                        _ => out.push(
+                            Item::shape(kind::TRIANGLE, at, (r, r), color).rotate(turns(i as i64)),
+                        ),
+                    }
+                }
+            }
+        }
+        stage
     }
 }
 
 impl Theme for Geometric {
     fn transition(&self, cx: &Cx, view: &View) -> Transition {
-        let reveal = match engine::pick(cx.seed ^ 41, view.index, 4) {
+        let reveal = match engine::pick(cx.seed ^ 41, view.index, 6) {
             0 => Reveal::Tiles,
             1 => Reveal::Circle(cx.w * random(view.seed, 8), cx.h),
             2 => Reveal::Strips(5.0),
+            3 => Reveal::Triangle,
+            4 => Reveal::Slant(0.785),
             _ => Reveal::Circle(cx.w / 2.0, cx.h / 2.0),
         };
         Transition { ms: 560.0, reveal, old_on_top: false }
@@ -531,12 +799,19 @@ impl Theme for Geometric {
         let s = scheme(cx, view);
         out.push(Item::rect(Rect::new(0.0, 0.0, cx.w, cx.h), s.back));
         let from = out.len();
-        match composition(cx, view) {
+        match composition(view) {
             0 => self.modules(cx, view, s, out),
             1 => self.sun(cx, view, s, out),
             2 => self.blocks(cx, view, s, out),
             3 => self.diagonal(cx, view, s, out),
-            _ => self.target(cx, view, s, out),
+            4 => self.target(cx, view, s, out),
+            own => {
+                let look = &LOOKS[(own - OWN) % LOOKS.len()];
+                let decor = if forms::crowded(view) { 2 } else { look.decor };
+                let stage = self.decor(decor, cx, view, s, out);
+                let how = MOTIONS[view.motion % MOTIONS.len()];
+                forms::recite(out, cx, view, look, &stage, (how, 0.0));
+            }
         }
         if view.exit > 0.0 {
             let shrink = 1.0 - 0.1 * ease::in_cubic(view.exit);

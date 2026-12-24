@@ -1,19 +1,19 @@
-//! Editorial mode garda depan: halaman majalah yang hidup. Serif raksasa yang mengisi
-//! seluruh bidang, huruf terpotong yang lewat di belakang lapisan kertas, asimetri, tirai.
+//! Editorial: majalah mode berkisi. Bodoni raksasa rata sisi dipasangkan dengan huruf tanpa
+//! kait yang tebal, bidang warna tegas, nomor halaman besar, dan garis tebal-tipis.
 use crate::stage::{
     draw::{Affine, Clip, Color, Item, Post, Rect, alpha, ease, hex},
     engine::{self, Cx, Reveal, Theme, Transition, View},
-    layout::{Align, Fit, Ink, Label, Placed, fit, letters},
+    forms::{self, Dress, Enter, Look, Stage},
+    layout::{Ink, Label, letters},
     score::Section,
     text::Face,
 };
 
-const IVORY: Color = hex(0xede6d8);
+const IVORY: Color = hex(0xf0e9dc);
 const WARM: Color = hex(0xf8f4ea);
 const BLACK: Color = hex(0x0f0c0b);
-const CHARCOAL: Color = hex(0x2b2725);
-const BURGUNDY: Color = hex(0x641a29);
-const ROSE: Color = hex(0xa8485a);
+const BURGUNDY: Color = hex(0x7a1429);
+const BLUSH: Color = hex(0xe8b9ae);
 
 struct Scheme {
     back: Color,
@@ -24,64 +24,67 @@ struct Scheme {
 fn scheme(view: &View) -> Scheme {
     let roll = view.random(1);
     let (back, ink, accent) = match view.shot.section {
-        Section::Chorus => (BURGUNDY, WARM, IVORY),
-        Section::Opening => (IVORY, BLACK, BURGUNDY),
-        Section::Bridge => (BLACK, IVORY, ROSE),
-        Section::Outro => (CHARCOAL, IVORY, ROSE),
-        Section::Break => (WARM, CHARCOAL, BURGUNDY),
-        Section::Verse if roll < 0.6 => (IVORY, BLACK, BURGUNDY),
-        Section::Verse if roll < 0.85 => (WARM, CHARCOAL, BURGUNDY),
-        Section::Verse => (BLACK, IVORY, ROSE),
+        Section::Chorus if roll < 0.6 => (BURGUNDY, WARM, BLUSH),
+        Section::Chorus => (BLUSH, BLACK, BURGUNDY),
+        Section::Opening | Section::Break => (IVORY, BLACK, BURGUNDY),
+        Section::Bridge => (BLACK, IVORY, BLUSH),
+        Section::Outro => (BLACK, IVORY, BLUSH),
+        Section::Verse if roll < 0.55 => (IVORY, BLACK, BURGUNDY),
+        Section::Verse if roll < 0.75 => (BLUSH, BLACK, BURGUNDY),
+        Section::Verse => (BLACK, IVORY, BLUSH),
     };
     Scheme { back, ink, accent }
 }
 
-fn composition(cx: &Cx, view: &View) -> usize {
-    let options: &[usize] = match view.shot.section {
-        Section::Chorus => &[4, 1, 0, 2],
-        Section::Opening => &[3, 1],
-        Section::Bridge => &[2, 3],
-        Section::Break => &[0],
-        Section::Outro => &[0, 3],
-        Section::Verse => &[0, 1, 2, 3],
-    };
-    let found = cx.choose(view.index, options);
-    match found {
-        1 | 3 if view.shot.words.len() > 16 => 0,
-        // Tiga tingkat teks terlalu kecil di panel yang pendek.
-        1 if cx.wide() => 2,
-        _ => found,
-    }
+/// Lima gerakan kata: tenang seperti halaman yang dibuka.
+const MOTIONS: [Enter; 5] = [Enter::Rise, Enter::Wipe, Enter::Drop, Enter::Zoom, Enter::Gather];
+
+const fn look(
+    form: forms::Form,
+    faces: (Face, Face),
+    upper: bool,
+    dress: Dress,
+    max: f32,
+    decor: usize,
+) -> Look {
+    Look { form, faces, upper, dress, max, track: 0.0, decor }
 }
 
-/// Kata naik pelan dari balik garis; di refrein datang cepat dari ukuran besar.
-fn unveil(out: &mut Vec<Item>, cx: &Cx, view: &View, placed: &Placed, color: Color) {
-    let quick = view.chorus();
-    let Some(p) = view.word(placed.index, if quick { 260.0 } else { 760.0 }) else {
-        return;
-    };
-    let q = if quick { ease::out_expo(p) } else { ease::out_cubic(p) };
-    let ink = placed.ink();
-    let pad = placed.size * 0.06;
-    let mask = Rect::new(ink.x - pad, ink.y - pad, ink.w + 2.0 * pad, ink.h + 2.0 * pad);
-    let nudge = if placed.index % 2 == 1 { cx.beat.accent() * 5.0 * cx.u } else { 0.0 };
-    let count = placed.word.glyphs.len().max(1) as f32;
-    letters(out, &placed.word, Ink::of(placed, color), Some(placed.index), |k, item| {
-        let own = ease::clamp(q * 1.5 - 0.5 * k as f32 / count);
-        if own < 0.999 {
-            item.center[1] += (1.0 - own) * mask.h;
-            item.clip = Clip::Rect(mask);
-        }
-        item.center[1] -= nudge;
-    });
-}
+const ROMAN: (Face, Face) = (Face::Bodoni, Face::BodoniItalic);
+const ITALIC: (Face, Face) = (Face::InstrumentItalic, Face::Bodoni);
+/// Serif raksasa di antara huruf tanpa kait yang tebal.
+const MIXED: (Face, Face) = (Face::Grotesk, Face::BodoniItalic);
+const SANS: (Face, Face) = (Face::BodoniItalic, Face::Grotesk);
+
+const LOOKS: [Look; forms::LOOKS] = [
+    look(forms::left, ROMAN, false, Dress::Plain, 0.3, 0),
+    look(forms::lead, ROMAN, false, Dress::Plain, 0.62, 1),
+    look(forms::two_columns, MIXED, false, Dress::Plain, 0.24, 6),
+    look(forms::grow, ROMAN, false, Dress::Plain, 0.6, 12),
+    look(forms::poles, ITALIC, false, Dress::Plain, 0.3, 2),
+    look(forms::stairs, ROMAN, false, Dress::Ruled, 0.3, 10),
+    look(forms::axis, SANS, false, Dress::Plain, 0.27, 5),
+    look(forms::standing, ROMAN, false, Dress::Plain, 0.3, 1),
+    look(forms::edges, ROMAN, false, Dress::Plain, 0.36, 4),
+    look(forms::corner, MIXED, false, Dress::Plain, 0.27, 3),
+    look(forms::zigzag, ITALIC, false, Dress::Boxed, 0.27, 6),
+    look(forms::left, (Face::Instrument, Face::InstrumentItalic), false, Dress::Plain, 0.25, 7),
+    look(forms::grid, MIXED, false, Dress::Plain, 0.22, 8),
+    look(forms::shrink, ROMAN, true, Dress::Plain, 0.55, 5),
+    look(forms::tail, SANS, false, Dress::Plain, 0.6, 9),
+    look(forms::full, ROMAN, false, Dress::Plain, 0.4, 11),
+    look(forms::pulse, MIXED, false, Dress::Plain, 0.45, 0),
+    look(forms::center, ROMAN, false, Dress::Marked, 0.24, 8),
+    look(forms::right, (Face::Bodoni, Face::Bodoni), true, Dress::Plain, 0.26, 3),
+    look(forms::three_columns, SANS, false, Dress::Ruled, 0.2, 9),
+];
 
 fn hairline(out: &mut Vec<Item>, cx: &Cx, x: f32, y: f32, w: f32, color: Color) {
     out.push(Item::rect(Rect::new(x, y, w, (1.6 * cx.u).max(1.0)), color));
 }
 
 fn hero_text(view: &View) -> String {
-    view.shot.words.get(engine::hero(view)).map_or(String::new(), |w| w.text.clone())
+    forms::hero_text(view)
 }
 
 /// Huruf raksasa hiasan yang sengaja terpotong tepi; `x` posisi tengahnya.
@@ -101,303 +104,233 @@ fn initial(view: &View) -> String {
     hero_text(view).chars().take(1).collect()
 }
 
-/// Bidang tempat lirik: seluruh halaman di antara kedua pita keterangan.
+/// Bidang tempat lirik, di bawah pita nomor halaman.
 fn page(cx: &Cx) -> Rect {
     // Ekor huruf miring keluar dari lebar majunya, jadi bingkai tegak butuh tepi lebih lebar.
-    let side = if cx.portrait { 0.11 } else { 0.065 };
-    Rect::new(cx.w * side, cx.h * 0.13, cx.w * (1.0 - 2.0 * side), cx.h * 0.74)
-}
-
-/// Tinggi huruf terbesar; di bingkai tegak lebarnya yang membatasi.
-fn tallest(cx: &Cx) -> f32 {
-    cx.h.min(cx.w * 1.4) * if cx.wide() { 0.85 } else { 0.55 }
+    let side = if cx.portrait { 0.09 } else { 0.05 };
+    let (top, bottom) = if cx.wide() { (0.15, 0.09) } else { (0.14, 0.08) };
+    Rect::new(cx.w * side, cx.h * top, cx.w * (1.0 - 2.0 * side), cx.h * (1.0 - top - bottom))
 }
 
 pub struct Editorial;
 
 impl Editorial {
-    /// 0: kata utama raksasa merayap di belakang selembar kertas, lirik selebar halaman.
-    fn echo(&self, cx: &mut Cx, view: &View, scheme: &Scheme, out: &mut Vec<Item>) {
+    /// Hiasan halaman; yang memakan tempat menyempitkan bidang katanya.
+    fn decor(
+        &self,
+        kind: usize,
+        cx: &mut Cx,
+        view: &View,
+        s: &Scheme,
+        out: &mut Vec<Item>,
+    ) -> Stage {
+        let area = page(cx);
+        let open = ease::out_expo(view.age / 700.0);
+        let p = ease::clamp(view.age / view.len());
         let side = view.sign(2);
-        let drift = (view.age * 0.09 * cx.u) - ease::out_cubic(view.age / 1400.0) * cx.w * 0.12;
-        let word = hero_text(view);
-        let x = cx.w * 0.5 + side * (cx.w * 0.2 - drift);
-        giant(cx, out, &word, cx.h * 0.8, (x, cx.h * 0.5), alpha(scheme.accent, 0.16));
-        // Lapisan kertas tipis yang menutup sebagian gema.
-        let open = ease::out_expo(view.age / 800.0);
-        let layer = cx.w * if cx.portrait { 0.34 } else { 0.24 } * open;
-        let left = if side > 0.0 { cx.w - layer } else { 0.0 };
-        out.push(Item::rect(Rect::new(left, 0.0, layer, cx.h), alpha(scheme.back, 0.82)));
-        out.push(Item::rect(
-            Rect::new(if side > 0.0 { left } else { layer }, 0.0, (2.0 * cx.u).max(1.0), cx.h),
-            alpha(scheme.accent, 0.6),
-        ));
-        let hero = engine::hero(view);
-        let area = page(cx);
-        let options = Fit {
-            align: Align::Justify,
-            leading: 0.12,
-            space: 0.2,
-            max: tallest(cx),
-            ..Fit::default()
+        let short = cx.w.min(cx.h);
+        let mut stage = Stage {
+            area,
+            ink: s.ink,
+            mark: forms::readable(s.accent, s.back, s.ink),
+            plate: s.accent,
+            on_plate: forms::readable(s.back, s.accent, BLACK),
         };
-        let placed = engine::set(cx, view, area, options, |i| {
-            if i == hero { (Face::BodoniItalic, false) } else { (Face::Bodoni, false) }
-        });
-        for word in &placed {
-            let color = if word.index == hero { scheme.accent } else { scheme.ink };
-            unveil(out, cx, view, word, color);
-        }
-    }
-
-    /// 1: kepala majalah: kata utama di atas bidang warna selebar halaman, sisanya miring
-    /// di atas dan bawahnya menurut urutan baca.
-    fn masthead(&self, cx: &mut Cx, view: &View, scheme: &Scheme, out: &mut Vec<Item>) {
-        let hero = engine::hero(view);
-        let count = view.shot.words.len();
-        let area = page(cx);
-        let tokens = engine::tokens(cx, view, |i| {
-            if i == hero { (Face::Bodoni, true) } else { (Face::InstrumentItalic, false) }
-        });
-        let (before, after) = (hero > 0, hero + 1 < count);
-        // Pembagian tinggi halaman untuk teks di atas, kata utama, dan teks di bawah.
-        let (top, bottom) = match (before, after) {
-            (true, true) => (0.3, 0.3),
-            (true, false) => (0.42, 0.0),
-            (false, true) => (0.0, 0.42),
-            (false, false) => (0.0, 0.0),
-        };
-        let gap = area.h * 0.045;
-        let head = Rect::new(
-            area.x,
-            area.y + area.h * top + if before { gap } else { 0.0 },
-            area.w,
-            area.h * (1.0 - top - bottom)
-                - if before { gap } else { 0.0 }
-                - if after { gap } else { 0.0 },
-        );
-        let options = Fit { align: Align::Justify, rows: 1, ..Fit::default() };
-        let mut big = fit(&tokens[hero..=hero], head, options);
-        big.iter_mut().for_each(|p| p.index = hero);
-        let ink = big.first().map_or(head, |word| word.ink());
-        let pad = area.h * 0.03;
-        let open = ease::out_expo(view.age / 500.0);
-        out.push(Item::rect(
-            Rect::new(0.0, ink.y - pad, cx.w * open, ink.h + 2.0 * pad),
-            scheme.accent,
-        ));
-        let side = |out: &mut Vec<Item>,
-                    cx: &Cx,
-                    range: std::ops::Range<usize>,
-                    zone: Rect,
-                    valign: f32| {
-            let options = Fit {
-                align: Align::Justify,
-                leading: 0.1,
-                space: 0.2,
-                max: tallest(cx) * 0.55,
-                valign,
-                ..Fit::default()
-            };
-            let mut placed = fit(&tokens[range.clone()], zone, options);
-            placed.iter_mut().for_each(|p| p.index += range.start);
-            for word in &placed {
-                unveil(out, cx, view, word, scheme.ink);
+        match kind {
+            // Kolom warna dengan huruf awal raksasa yang terpotong.
+            0 => {
+                let (panel, rest) = forms::split(cx, area, 0.32, side);
+                let shown = forms::arriving(cx, panel, open);
+                out.push(Item::rect(shown, s.accent));
+                let from = out.len();
+                let letter = initial(view);
+                let fill = (1.15 + 0.1 * p) * if cx.portrait { 1.3 } else { 1.0 };
+                forms::cropped(cx, out, (Face::Bodoni, &letter), panel, fill, stage.on_plate);
+                out[from..].iter_mut().for_each(|item| item.clip = Clip::Rect(shown));
+                stage.area = rest;
             }
-        };
-        if before {
-            let zone = Rect::new(area.x, area.y, area.w, (ink.y - pad - gap - area.y).max(1.0));
-            side(out, cx, 0..hero, zone, 1.0);
-        }
-        if after {
-            let start = ink.bottom() + pad + gap;
-            let zone = Rect::new(area.x, start, area.w, (area.bottom() - start).max(1.0));
-            side(out, cx, hero + 1..count, zone, 0.0);
-        }
-        for word in &big {
-            unveil(out, cx, view, word, scheme.back);
-        }
-    }
-
-    /// 2: dua bidang warna yang bertemu di antara dua baris; warna hurufnya ikut berbalik.
-    fn spread(&self, cx: &mut Cx, view: &View, scheme: &Scheme, out: &mut Vec<Item>) {
-        let dark = if view.random(5) < 0.5 { BLACK } else { BURGUNDY };
-        let light = if view.random(6) < 0.5 { IVORY } else { WARM };
-        let hero = engine::hero(view);
-        let area = page(cx);
-        let options = Fit {
-            align: Align::Justify,
-            leading: 0.24,
-            space: 0.2,
-            max: tallest(cx),
-            ..Fit::default()
-        };
-        let placed = engine::set(cx, view, area, options, |i| {
-            if i == hero { (Face::BodoniItalic, false) } else { (Face::InstrumentItalic, false) }
-        });
-        let rows = placed.iter().map(|p| p.row + 1).max().unwrap_or(1);
-        let upper = rows.div_ceil(2);
-        let above = placed
-            .iter()
-            .filter(|p| p.row < upper)
-            .map(|p| p.ink().bottom())
-            .fold(area.y, f32::max);
-        let split = placed
-            .iter()
-            .filter(|p| p.row >= upper)
-            .map(|p| p.ink().y)
-            .reduce(f32::min)
-            .map_or(above + cx.h * 0.07, |below| (above + below) / 2.0);
-        let slide = ease::out_expo(view.age / 700.0);
-        let from_left = view.sign(4) > 0.0;
-        let plane = |y: f32, h: f32, open: f32, color: Color| {
-            let w = cx.w * open;
-            Item::rect(Rect::new(if from_left { 0.0 } else { cx.w - w }, y, w, h), color)
-        };
-        out.push(Item::rect(Rect::new(0.0, 0.0, cx.w, cx.h), light));
-        out.push(plane(0.0, split, slide, dark));
-        // Huruf awal raksasa di bidang terang, separuh tersembunyi di balik bidang gelap.
-        let letter = initial(view);
-        let x = cx.w * if from_left { 0.82 } else { 0.18 };
-        giant(cx, out, &letter, cx.h * 0.9, (x, split + cx.h * 0.2), alpha(dark, 0.14));
-        for word in &placed {
-            let color = match (word.row < upper, word.index == hero) {
-                (true, _) => WARM,
-                (false, true) => BURGUNDY,
-                (false, false) => BLACK,
-            };
-            unveil(out, cx, view, word, color);
-        }
-        let beat = 1.0 + 0.3 * cx.beat.downbeat();
-        hairline(out, cx, area.x, split, area.w * 0.2 * slide * beat, scheme.accent);
-    }
-
-    /// 3: kata bergantian tegak besar dan miring, menurun seperti tangga.
-    fn stairs(&self, cx: &mut Cx, view: &View, scheme: &Scheme, out: &mut Vec<Item>) {
-        let hero = engine::hero(view);
-        let letter = initial(view);
-        let rise = ease::out_cubic(view.age / 1400.0);
-        let at = (cx.w * 0.84, cx.h * (0.72 - 0.12 * rise));
-        giant(cx, out, &letter, cx.h * 1.1, at, alpha(scheme.accent, 0.15));
-        let area = page(cx);
-        let indent = area.w * 0.06;
-        let narrow = Rect::new(area.x, area.y, area.w - indent * 3.0, area.h);
-        let options = Fit {
-            align: Align::Justify,
-            leading: 0.12,
-            space: 0.2,
-            max: tallest(cx),
-            ..Fit::default()
-        };
-        let style = |i: usize| match i % 4 {
-            1 => (Face::InstrumentItalic, false),
-            3 => (Face::Instrument, false),
-            _ => (Face::Bodoni, true),
-        };
-        let count = view.shot.words.len();
-        let placed = if cx.portrait && count <= 7 {
-            // Bingkai tegak: satu kata per baris, supaya hurufnya sebesar mungkin.
-            // Kata panjang tidak dikapitalkan, supaya tidak mengecil.
-            let tokens = engine::tokens(cx, view, |i| {
-                let (face, upper) = style(i);
-                (face, upper && view.shot.words[i].text.chars().count() <= 7)
-            });
-            let band = area.h / count.max(3) as f32;
-            let top = area.y + (area.h - band * count as f32) / 2.0;
-            let width = area.w - indent * 3.0;
-            let mut found = Vec::new();
-            for i in 0..count {
-                let zone = Rect::new(area.x, top + band * i as f32, width, band * 0.88);
-                for mut word in fit(&tokens[i..=i], zone, Fit { rows: 1, ..Fit::default() }) {
-                    (word.index, word.row) = (i, i);
-                    found.push(word);
+            // Garis tebal lalu tipis di kepala halaman.
+            1 => {
+                let thick = short * 0.022;
+                out.push(Item::rect(Rect::new(area.x, area.y, area.w * open, thick), s.ink));
+                hairline(out, cx, area.x, area.y + thick * 1.6, area.w * open, s.ink);
+                let gap = thick * 1.6 + short * 0.045;
+                stage.area = Rect::new(area.x, area.y + gap, area.w, area.h - gap);
+            }
+            // Bidang seperti foto di sudut yang tidak dipakai katanya.
+            2 => {
+                let (w, h) = if cx.portrait { (0.5, 0.2) } else { (0.3, 0.4) };
+                let r = Rect::new(0.0, 0.0, cx.w * w, cx.h * h);
+                let far = if forms::lean(view) > 0.0 { cx.w - r.w } else { 0.0 };
+                for (n, (x, y)) in
+                    [(far, 0.0), (cx.w - r.w - far, cx.h - r.h)].into_iter().enumerate()
+                {
+                    // Hanya menempel di tepi, di luar kedua kelompok katanya.
+                    let slim = if cx.portrait { r.h * 0.3 } else { r.h };
+                    let y = if n == 0 { y } else { cx.h - slim };
+                    let own = Rect::new(x + r.w * (1.0 - open) * n as f32, y, r.w * open, slim);
+                    out.push(Item::rect(own, if n == 0 { s.accent } else { alpha(s.ink, 0.12) }));
+                }
+                if !cx.portrait {
+                    let photo = Rect::new(far, 0.0, r.w, r.h);
+                    let text = initial(view);
+                    let face = (Face::BodoniItalic, text.as_str());
+                    forms::cropped(cx, out, face, photo, 1.0 + 0.2 * p, stage.on_plate);
                 }
             }
-            found
-        } else {
-            engine::set(cx, view, narrow, options, style)
-        };
-        // Baris diratakan penuh satu per satu lalu digeser bertangga.
-        let rows = placed.iter().map(|p| p.row + 1).max().unwrap_or(1);
-        for word in &placed {
-            let mut moved = word.clone();
-            let step = if rows < 2 { 1.5 } else { 3.0 * word.row as f32 / (rows - 1) as f32 };
-            moved.x += indent * step;
-            let color = if word.index == hero { scheme.accent } else { scheme.ink };
-            unveil(out, cx, view, &moved, color);
-        }
-        if let Some(last) = placed.last() {
-            let q = ease::in_out(view.age / 1000.0);
-            let y = (last.line.bottom() + 28.0 * cx.u).min(cx.h * 0.9);
-            hairline(out, cx, area.x, y, area.w * 0.7 * q, scheme.ink);
-        }
-    }
-
-    /// 4: refrein: serif miring raksasa meledak masuk, bidang hitam naik mengikuti ketukan.
-    fn campaign(&self, cx: &mut Cx, view: &View, scheme: &Scheme, out: &mut Vec<Item>) {
-        let letter = initial(view);
-        let zoom = 1.0 + 0.2 * ease::clamp(view.age / view.len()) + 0.04 * cx.beat.downbeat();
-        let at = (cx.w * (0.5 + 0.22 * view.sign(6)), cx.h * 0.52);
-        giant(cx, out, &letter, cx.h * 1.15 * zoom, at, alpha(BLACK, 0.34));
-        let rise = ease::out_expo(view.age / 500.0) * (0.09 + 0.03 * cx.beat.downbeat());
-        out.push(Item::rect(Rect::new(0.0, cx.h * (1.0 - rise), cx.w, cx.h * rise), BLACK));
-        let area = page(cx);
-        let options = Fit {
-            align: Align::Justify,
-            leading: 0.08,
-            space: 0.18,
-            max: tallest(cx),
-            ..Fit::default()
-        };
-        let placed = engine::set(cx, view, area, options, |i| {
-            if i % 3 == 1 { (Face::Bodoni, true) } else { (Face::BodoniItalic, false) }
-        });
-        for word in &placed {
-            let Some(p) = view.word(word.index, 300.0) else { continue };
-            let q = ease::out_expo(p);
-            let pivot = word.ink().center();
-            let from = out.len();
-            letters(out, &word.word, Ink::of(word, scheme.ink), Some(word.index), |_, _| {});
-            if q < 0.999 {
-                let big = 1.0 + 1.2 * (1.0 - q);
-                crate::stage::draw::transform_from(
-                    out,
-                    from,
-                    &Affine::around(pivot, 0.0, big, big),
-                );
-                for item in out.iter_mut().skip(from) {
-                    item.soft = 14.0 * cx.u * (1.0 - q);
+            // Nomor halaman raksasa di sisi yang kosong.
+            3 => {
+                let number = format!("{:02}", view.index + 1);
+                let (panel, rest) = forms::split(cx, area, 0.36, -side);
+                let face = (Face::Bodoni, number.as_str());
+                let fill = if cx.portrait { 0.8 } else { 0.5 };
+                let color = alpha(stage.mark, open);
+                forms::cropped(cx, out, face, panel, fill, color);
+                stage.area = rest;
+            }
+            // Pita di tengah berisi kata utama yang berjalan.
+            4 => {
+                let h = cx.h * if cx.wide() { 0.13 } else { 0.17 };
+                let y = area.y + (area.h - h) / 2.0;
+                let band = Rect::new(0.0, y + h * (1.0 - open) / 2.0, cx.w, h * open);
+                out.push(Item::rect(band, s.accent));
+                let color = stage.on_plate;
+                let zone = Rect::new(0.0, y, cx.w, h);
+                forms::marquee(cx, view, out, (Face::BodoniItalic, false), (zone, 1), |_| color);
+            }
+            // Lingkaran besar yang hanyut pelan di belakang kata.
+            5 => {
+                let r = short * 0.42 * open * (1.0 + 0.03 * cx.beat.downbeat());
+                let at = (cx.w * (0.5 + side * (0.3 - 0.08 * p)), cx.h * 0.52);
+                let color = if s.back == BLUSH { WARM } else { alpha(s.accent, 0.3) };
+                out.push(Item::circle(at.0, at.1, r, color));
+                stage.mark = if s.back == BLUSH { BURGUNDY } else { s.ink };
+            }
+            // Kisi kolom majalah dengan balok ketukan di kepala kolomnya.
+            6 => {
+                let count = if cx.portrait { 4 } else { 8 };
+                let w = area.w / count as f32;
+                for i in 0..=count {
+                    let line =
+                        Rect::new(area.x + w * i as f32, 0.0, (1.4 * cx.u).max(1.0), cx.h * open);
+                    out.push(Item::rect(line, alpha(s.ink, 0.2)));
                 }
+                let lit = cx.beat.beat.rem_euclid(count as i64) as f32;
+                let y = cx.h - short * 0.045;
+                out.push(Item::rect(Rect::new(area.x + w * lit, y, w, short * 0.045), s.accent));
+            }
+            // Tanda kutip raksasa.
+            7 => {
+                let (panel, rest) = forms::split(cx, area, 0.24, 1.0);
+                let size = panel.w.min(panel.h * 1.4) * if cx.portrait { 0.9 } else { 1.7 };
+                let shaped = cx.fonts.word(Face::Bodoni, "“");
+                let y = area.y + size * 0.68 + (1.0 - open) * short * 0.1;
+                let pen = Ink { x: area.x, y, size, color: stage.mark, tracking: 0.0 };
+                letters(out, &shaped, pen, None, |_, _| {});
+                let rule = Rect::new(rest.x - short * 0.055, rest.y, short * 0.005, rest.h * open);
+                if !cx.portrait {
+                    out.push(Item::rect(rule, s.ink));
+                }
+                stage.area = rest;
+            }
+            // Bingkai ganda.
+            8 => {
+                let near = area.inset(-short * 0.012, -short * 0.012);
+                for (grow, thick) in [(0.0, 0.012), (0.022, 0.0025)] {
+                    let r = near.inset(short * grow, short * grow);
+                    let t = short * thick;
+                    for bar in [
+                        Rect::new(r.x, r.y, r.w * open, t),
+                        Rect::new(r.right() - r.w * open, r.bottom() - t, r.w * open, t),
+                        Rect::new(r.x, r.bottom() - r.h * open, t, r.h * open),
+                        Rect::new(r.right() - t, r.y, t, r.h * open),
+                    ] {
+                        out.push(Item::rect(bar, s.ink));
+                    }
+                }
+                stage.area = area.inset(short * 0.09, short * 0.08);
+            }
+            // Halaman penuh warna: bidang aksen sebesar halaman, warna katanya berbalik.
+            9 => {
+                let inner = area.inset(-area.w * 0.02, -area.h * 0.03);
+                let grown =
+                    Rect::new(inner.x, inner.bottom() - inner.h * open, inner.w, inner.h * open);
+                out.push(Item::rect(grown, s.accent));
+                stage.ink = stage.on_plate;
+                stage.mark = stage.on_plate;
+                (stage.plate, stage.on_plate) = (s.back, s.ink);
+                stage.area = inner.inset(short * 0.05, short * 0.05);
+            }
+            // Bilah tegak tak sama lebar di satu sisi.
+            10 => {
+                let (panel, rest) = forms::split(cx, area, 0.2, -side);
+                let widths = [0.34, 0.2, 0.11, 0.05];
+                let mut at = 0.0;
+                for (i, share) in widths.into_iter().enumerate() {
+                    let lag = ease::out_expo((view.age - i as f32 * 80.0) / 700.0);
+                    let r = if cx.portrait {
+                        let y = if panel.y > 1.0 {
+                            cx.h - panel.h * (at + share)
+                        } else {
+                            panel.h * at
+                        };
+                        Rect::new(0.0, y, cx.w * lag, panel.h * share)
+                    } else {
+                        let x = if panel.x > 1.0 {
+                            cx.w - panel.w * (at + share)
+                        } else {
+                            panel.w * at
+                        };
+                        Rect::new(x, 0.0, panel.w * share, cx.h * lag)
+                    };
+                    out.push(Item::rect(r, if i % 2 == 0 { s.accent } else { s.ink }));
+                    at += share + 0.07;
+                }
+                stage.area = rest;
+            }
+            // Kata utama berulang di atas dan bawah lirik.
+            11 => {
+                let h = cx.h * 0.17;
+                let faint = alpha(s.ink, 0.13);
+                for y in [area.y, area.bottom() - h * 0.9] {
+                    let zone = Rect::new(0.0, y, cx.w, h);
+                    forms::marquee(cx, view, out, (Face::Bodoni, true), (zone, 1), |_| faint);
+                    let edge = if y == area.y { y + h } else { y };
+                    let w = area.w * open;
+                    out.push(Item::rect(Rect::new(area.x, edge, w, short * 0.006), s.accent));
+                }
+                let gap = h + short * 0.035;
+                stage.area = Rect::new(area.x, area.y + gap, area.w, area.h - 2.0 * gap + h * 0.1);
+            }
+            // Huruf awal raksasa di belakang seluruh halaman.
+            _ => {
+                let letter = initial(view);
+                let color = if s.back == IVORY { BLUSH } else { alpha(s.accent, 0.28) };
+                let at = (cx.w * (0.5 + side * (0.3 - 0.06 * p)), cx.h * 0.56);
+                giant(cx, out, &letter, cx.h * 1.25, at, color);
+                stage.mark = if s.back == IVORY { BURGUNDY } else { s.ink };
             }
         }
-        let weight = ease::out_expo(view.age / 600.0);
-        hairline(out, cx, area.x, area.y - 20.0 * cx.u, area.w * weight, IVORY);
-        hairline(
-            out,
-            cx,
-            area.right() - area.w * weight,
-            area.bottom() + 20.0 * cx.u,
-            area.w * weight,
-            IVORY,
-        );
+        stage
     }
 }
 
 impl Theme for Editorial {
     fn transition(&self, cx: &Cx, view: &View) -> Transition {
-        let (ms, reveal) = if view.chorus() {
-            (420.0, Reveal::Wipe(3, BLACK, 0.018))
-        } else {
-            let side = engine::pick(cx.seed ^ 13, view.index, 4) as u8;
-            let color = if scheme(view).back == BURGUNDY { IVORY } else { BURGUNDY };
-            (760.0, Reveal::Wipe(side, color, 0.012))
+        let color = if scheme(view).back == BURGUNDY { IVORY } else { BURGUNDY };
+        let reveal = match engine::pick(cx.seed ^ 13, view.index, 6) {
+            side @ 0..=3 => {
+                Reveal::Wipe(side as u8, color, if side % 2 == 0 { 0.012 } else { 0.07 })
+            }
+            4 => Reveal::Open(true),
+            _ => Reveal::Slant(0.32),
         };
-        Transition { ms, reveal, old_on_top: false }
+        Transition { ms: if view.chorus() { 440.0 } else { 680.0 }, reveal, old_on_top: false }
     }
 
     fn partner(&self, cx: &mut Cx, view: &View, out: &mut Vec<Item>) {
         let lead = scheme(view);
-        let dark = lead.back == IVORY || lead.back == WARM;
+        let dark = lead.back == IVORY || lead.back == BLUSH;
         let (back, ink) = match (dark, view.random(8) < 0.5) {
             (true, true) => (BURGUNDY, IVORY),
             (true, false) => (BLACK, IVORY),
@@ -505,7 +438,7 @@ impl Theme for Editorial {
 
     fn crosser(&self, _: &Cx, view: &View, at: (f32, f32), radius: f32) -> Vec<Item> {
         let lead = scheme(view);
-        let color = if lead.back == BURGUNDY { IVORY } else { ROSE };
+        let color = if lead.back == BURGUNDY { IVORY } else { BURGUNDY };
         vec![Item::circle(at.0, at.1, radius * 0.7, color)]
     }
 
@@ -517,13 +450,10 @@ impl Theme for Editorial {
         let scheme = scheme(view);
         out.push(Item::rect(Rect::new(0.0, 0.0, cx.w, cx.h), scheme.back));
         let from = out.len();
-        match composition(cx, view) {
-            0 => self.echo(cx, view, &scheme, out),
-            1 => self.masthead(cx, view, &scheme, out),
-            2 => self.spread(cx, view, &scheme, out),
-            3 => self.stairs(cx, view, &scheme, out),
-            _ => self.campaign(cx, view, &scheme, out),
-        }
+        let look = &LOOKS[view.look % LOOKS.len()];
+        let decor = if forms::crowded(view) { 12 } else { look.decor };
+        let stage = self.decor(decor, cx, view, &scheme, out);
+        forms::recite(out, cx, view, look, &stage, (MOTIONS[view.motion % 5], 0.0));
         if view.exit > 0.0 {
             let lift = -ease::in_cubic(view.exit) * cx.h * 0.05;
             crate::stage::draw::transform_from(out, from, &Affine::moved(0.0, lift));
@@ -537,15 +467,23 @@ impl Theme for Editorial {
     fn overlay(&self, cx: &mut Cx, view: &View, out: &mut Vec<Item>) {
         let scheme = scheme(view);
         let margin = cx.w.min(cx.h) * 0.05;
-        // Pita tipis di atas supaya nomornya terbaca di atas bidang warna.
+        // Pita di atas supaya nomornya terbaca di atas bidang warna.
         let strip = margin * 1.5;
         out.push(Item::rect(Rect::new(0.0, 0.0, cx.w, strip), scheme.back));
-        let size = 23.0 * cx.u * if cx.portrait { 1.15 } else { 1.0 };
-        let number = format!("N° {:02}", view.index + 1);
-        let caps =
-            |text| Label { face: Face::Manrope, size, color: scheme.ink, tracking: 0.22, text };
-        let top = strip * 0.64;
-        engine::label(cx, out, caps(&number), (margin, top), 0.0, cx.w * 0.2);
+        out.push(Item::rect(
+            Rect::new(margin, strip - 3.0 * cx.u, cx.w - 2.0 * margin, (3.0 * cx.u).max(1.0)),
+            scheme.ink,
+        ));
+        let size = 24.0 * cx.u * if cx.portrait { 1.15 } else { 1.0 };
+        let top = strip * 0.66;
+        let label =
+            |face, size, text| Label { face, size, color: scheme.ink, tracking: 0.02, text };
+        let number = format!("{:02}", view.index + 1);
+        let big = label(Face::BodoniItalic, size * 1.7, number.as_str());
+        engine::label(cx, out, big, (margin, top), 0.0, cx.w * 0.2);
+        // Kemajuan barisnya sebagai garis tebal di atas garis tipis.
+        let w = (cx.w - 2.0 * margin) * ease::clamp(view.age / view.len());
+        out.push(Item::rect(Rect::new(margin, strip - 9.0 * cx.u, w, 9.0 * cx.u), scheme.ink));
     }
 
     fn post(&self, _: &Cx, view: &View) -> Post {
