@@ -88,6 +88,13 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith(".ttml"):
             # AMLL tiruan: hanya lagu nomor 6 yang punya waktu per kata.
             return self.word_timed() if int(path[-27:-5]) == 6 else self.reply({}, 404)
+        if path == "/v2/lyrics/get":
+            # LyricsPlus tiruan: hanya lagu nomor 7.
+            if int(query["title"].split()[-1]) != 7:
+                return self.reply({}, 404)
+            return self.reply({"type": "Word", "metadata": {"title": query["title"]}, "lyrics": [
+                {"syllabus": [{"time": i * 5000 + w * 700, "text": word} for w, word in
+                              enumerate(["Dari ", "Lyrics", "Plus ", f"ke-{i}"])]} for i in range(1, 30)]})
         if path == "/api/get":
             return self.lyrics(query)
         # Permintaan pertama ditolak sekali untuk menguji pembaruan token.

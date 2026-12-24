@@ -79,9 +79,11 @@ export global Player {
 
 export enum LyricsStatus { loading, synced, plain, instrumental, missing, failed }
 
-// Lirik dari AMLL dan LRCLIB; mati kecuali diaktifkan pengguna
+// Lirik dari AMLL, LyricsPlus, dan LRCLIB; mati kecuali diaktifkan pengguna
 export global Lyrics {
     in-out property <bool> enabled: false;
+    // LyricsPlus boleh ditanya
+    in-out property <bool> plus: false;
     in property <LyricsStatus> status;
     // URI lagu yang liriknya tampil
     in property <string> song;

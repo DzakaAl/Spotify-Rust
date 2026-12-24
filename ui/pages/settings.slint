@@ -161,17 +161,16 @@ export component SettingsPage inherits Flickable {
         Heading { text: @tr("Lirik"); }
         SettingRow {
             title: @tr("Tampilkan lirik lagu");
+            detail: @tr("Mulai 7 Januari 2027, Spotify bisa mencabut kuncimu");
             Switch { label: @tr("Tampilkan lirik lagu"); checked <=> Lyrics.enabled; }
         }
-        Text {
-            text: @tr("Judul, artis, dan durasi dikirim ke lrclib.net, dan ID lagunya ke GitHub (AMLL)");
-            wrap: word-wrap;
-            font-size: 13px;
-            color: Theme.muted;
+        if Lyrics.enabled: SettingRow {
+            title: @tr("Lebih banyak lirik per kata");
+            detail: @tr("Dari LyricsPlus, server komunitas");
+            Switch { label: @tr("Lebih banyak lirik per kata"); checked <=> Lyrics.plus; }
         }
-        Rectangle { height: 8px; }
         Text {
-            text: @tr("Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut.");
+            text: @tr("Info lagu dikirim ke penyedia lirik");
             wrap: word-wrap;
             font-size: 13px;
             color: Theme.muted;

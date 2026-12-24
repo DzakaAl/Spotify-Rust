@@ -214,7 +214,8 @@ fn open_view(app: &App, view: &str) {
         }
         "keluar" => window.global::<ui::Overlay>().set_kind(ui::OverlayKind::LogOut),
         "antrean" => window.global::<ui::Navigation>().invoke_toggle(ui::Panel::Queue),
-        "lirik" | "lirik-biasa" | "lirik-tidak-ada" | "lirik-gagal" | "lirik-instrumental" => {
+        "lirik" | "lirik-biasa" | "lirik-tidak-ada" | "lirik-gagal" | "lirik-instrumental"
+        | "lirik-plus" => {
             window.global::<ui::Lyrics>().set_enabled(true);
             window.global::<ui::Navigation>().invoke_toggle(ui::Panel::Lyrics);
             let track = match view {
@@ -222,6 +223,10 @@ fn open_view(app: &App, view: &str) {
                 "lirik-biasa" => 2,
                 "lirik-tidak-ada" => 3,
                 "lirik-gagal" => 4,
+                "lirik-plus" => {
+                    window.global::<ui::Lyrics>().set_plus(true);
+                    7
+                }
                 _ => 5,
             };
             app.act(|player| player.play(&format!("spotify:track:{track:022}")));
@@ -249,7 +254,7 @@ fn open_view(app: &App, view: &str) {
             app.open(Place::Settings);
             window.global::<ui::Lyrics>().set_enabled(true);
             let position = LogicalPosition::new(400.0, 300.0);
-            let scroll = WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -700.0 };
+            let scroll = WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -5000.0 };
             window.window().dispatch_event(scroll);
         }
         "panel" => window.global::<ui::Navigation>().set_overlay(true),

@@ -909,11 +909,17 @@ msgstr "No se pudo cargar la letra"
 msgid "Tampilkan lirik lagu"
 msgstr "Mostrar la letra de las canciones"
 
-msgid "Judul, artis, dan durasi dikirim ke lrclib.net, dan ID lagunya ke GitHub (AMLL)"
-msgstr "Se envían a lrclib.net el título, el artista y la duración, y a GitHub (AMLL) el ID de la canción"
+msgid "Mulai 7 Januari 2027, Spotify bisa mencabut kuncimu"
+msgstr "Spotify podría revocar tus claves desde el 7/1/2027"
 
-msgid "Mulai 7 Januari 2027, kebijakan developer Spotify melarang lirik dari layanan lain. Kalau diaktifkan, Client ID dan kunci Soloist milikmu bisa dicabut."
-msgstr "A partir del 7 de enero de 2027, la política para desarrolladores de Spotify prohíbe las letras de otros servicios. Si lo activas, podrían revocar tu Client ID y tu clave de Soloist."
+msgid "Lebih banyak lirik per kata"
+msgstr "Más letras palabra por palabra"
+
+msgid "Dari LyricsPlus, server komunitas"
+msgstr "De LyricsPlus, un servidor comunitario"
+
+msgid "Info lagu dikirim ke penyedia lirik"
+msgstr "Los datos de la canción se envían a los proveedores de letras"
 
 msgid "Tema lirik"
 msgstr "Tema de la letra"

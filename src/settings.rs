@@ -31,6 +31,7 @@ pub fn load(window: &App) -> soloist::Options {
     window.global::<Stats>().set_recording(saved["record_stats"] != false);
     let lyrics = window.global::<Lyrics>();
     lyrics.set_enabled(saved["lyrics"] == true);
+    lyrics.set_plus(saved["lyrics_plus"] == true);
     lyrics.set_theme(
         saved["lyrics_theme"].as_i64().filter(|theme| (0..5).contains(theme)).unwrap_or(0) as i32,
     );
@@ -79,6 +80,7 @@ pub fn save(window: &App, skip_connect: bool, tempos: &Tempos) -> io::Result<()>
         "follow_cover": theme.get_follow_cover(),
         "record_stats": window.global::<Stats>().get_recording(),
         "lyrics": window.global::<Lyrics>().get_enabled(),
+        "lyrics_plus": window.global::<Lyrics>().get_plus(),
         "lyrics_theme": window.global::<Lyrics>().get_theme(),
         "lyrics_story": window.global::<Lyrics>().get_story(),
         "lyrics_layout": window.global::<Lyrics>().get_layout(),

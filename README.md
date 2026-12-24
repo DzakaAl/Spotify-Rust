@@ -29,7 +29,7 @@ Pada pengukuran di Linux, seluruh prosesnya memakai sekitar 80 MB RAM (PSS) saat
 | **Pemutaran** | Putar, jeda, lompat, geser posisi, volume, acak, ulangi, dan antrean otomatis |
 | **Perangkat** | Pindahkan musik ke HP, speaker, atau perangkat lain, lalu kendalikan dari sini |
 | **Mini player dan tray** | Jendela kecil, dan musik tetap jalan saat jendela ditutup |
-| **Lirik** | Mengikuti lagu, per kata kalau tersedia, dari [AMLL](https://github.com/amll-dev/amll-ttml-db) dan [LRCLIB](https://lrclib.net). Mati sampai diaktifkan di Pengaturan, karena [kebijakan developer Spotify](https://developer.spotify.com/policy) melarangnya mulai 7 Januari 2027 |
+| **Lirik** | Mengikuti lagu, per kata kalau tersedia, dari [AMLL](https://github.com/amll-dev/amll-ttml-db) dan [LRCLIB](https://lrclib.net). LyricsPlus, server komunitas dengan lebih banyak lirik per kata, bisa ditambahkan di Pengaturan. Mati sampai diaktifkan di Pengaturan, karena [kebijakan developer Spotify](https://developer.spotify.com/policy) melarangnya mulai 7 Januari 2027 |
 | **Panggung lirik** | Lirik bergerak layar penuh di satu atau semua layar: lima tema, tiga tata letak, dan bingkai story 9:16. Butuh GPU |
 | **Timer tidur** | Volume mengecil perlahan, lalu musik dijeda setelah waktu tertentu atau di akhir lagu |
 | **Statistik** | Lagu, artis, dan jam mendengarkan terbanyak, hanya disimpan di komputermu |
@@ -122,7 +122,7 @@ cargo run --release
 ├── src/            Kode Rust
 │   ├── app.rs        Penghubung UI, Soloist, dan Web API
 │   ├── browse.rs     Navigasi, daftar lagu, dan playlist
-│   ├── lyrics.rs     Lirik dari AMLL dan LRCLIB
+│   ├── lyrics.rs     Lirik dari AMLL, LyricsPlus, dan LRCLIB
 │   ├── lyrics_screen.rs  Menjalankan dan mengendalikan panggung lirik
 │   ├── stage/        Panggung lirik: proses terpisah yang digambar GPU
 │   ├── player.rs     Status pemutar

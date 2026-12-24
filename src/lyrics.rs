@@ -1,5 +1,5 @@
-//! Lirik dari AMLL (waktu per kata) atau LRCLIB: hanya diambil saat panelnya terlihat, dan
-//! hanya disimpan di RAM.
+//! Lirik dari AMLL (waktu per kata), LyricsPlus (per kata, kalau diizinkan), atau LRCLIB:
+//! hanya diambil saat panelnya terlihat, dan hanya disimpan di RAM.
 //!
 //! Modul ini sengaja tidak mengenal Soloist: tidak ada lirik yang dikirim ke proses itu,
 //! dicatat di log, atau ditulis ke berkas.
@@ -29,6 +29,8 @@ const PAUSE: u64 = 60;
 /// Lirik yang waktunya per kata, dari database terbuka (CC0). Dicari menurut ID lagu.
 const WORD_TIMED: &str =
     "https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/spotify-lyrics";
+/// Waktu per kata untuk lebih banyak lagu, dari server komunitas. Hanya kalau diizinkan.
+const PLUS: &str = "https://lyricsplus.binimum.org";
 /// Hanya pelengkap, jadi tidak boleh lama menahan LRCLIB.
 const WORD_TIMED_WAIT: Duration = Duration::from_secs(4);
 const MAX_BYTES: u64 = 1024 * 1024;
@@ -58,9 +60,22 @@ enum Lyrics {
     Synced(Vec<Line>),
 }
 
+/// Lagu yang dicari, dan apakah LyricsPlus boleh ditanya.
+struct Request {
+    song: Song,
+    plus: bool,
+}
+
+/// Alamat ketiga penyedia lirik.
+struct Servers<'a> {
+    timed: &'a str,
+    plus: &'a str,
+    lines: &'a str,
+}
+
 #[derive(Default)]
 pub struct State {
-    worker: Option<Sender<Song>>,
+    worker: Option<Sender<Request>>,
     known: VecDeque<(String, Lyrics)>,
     /// Lagu yang liriknya tampil atau sedang dicari: URI, judul, dan artisnya.
     key: String,
@@ -110,7 +125,10 @@ impl App {
         let Some(song) = player.song.as_ref().filter(|_| visible) else { return };
         let mut state = self.lyrics.borrow_mut();
         // Judul bisa menyusul setelah lagunya dimulai, jadi ikut menentukan pencarian.
-        let key = format!("{} {} {}", song.uri, song.title, song.artist);
+        // Begitu juga pilihan LyricsPlus, supaya liriknya dicari lagi saat diubah.
+        let plus = panel.get_plus();
+        let mark = if plus { " +" } else { "" };
+        let key = format!("{} {} {}{mark}", song.uri, song.title, song.artist);
         if state.key != key {
             state.key.clone_from(&key);
             panel.set_song(key.as_str().into());
@@ -120,7 +138,8 @@ impl App {
             }
             state.show(&panel, None);
             panel.set_status(ui::LyricsStatus::Loading);
-            let _ = state.worker.get_or_insert_with(start).send(Song { uri: key, ..song.clone() });
+            let song = Song { uri: key, ..song.clone() };
+            let _ = state.worker.get_or_insert_with(start).send(Request { song, plus });
             return;
         }
         let position = player.position_ms(now_ms()) + LEAD;
@@ -198,12 +217,14 @@ impl State {
     }
 }
 
-fn start() -> Sender<Song> {
+fn start() -> Sender<Request> {
     let (songs, requests) = channel();
     std::thread::spawn(move || {
-        let url = format!("{}/api/get", web::server("https://lrclib.net"));
+        let lines = format!("{}/api/get", web::server("https://lrclib.net"));
         let timed = web::server(WORD_TIMED);
-        work(&web::agent(), &requests, &url, &timed, |uri, result| {
+        let plus = format!("{}/v2/lyrics/get", web::server(PLUS));
+        let servers = Servers { timed: &timed, plus: &plus, lines: &lines };
+        work(&web::agent(), &requests, &servers, |uri, result| {
             let _ = slint::invoke_from_event_loop(move || {
                 with_app(|app| app.lyrics_found(uri, result));
             });
@@ -214,33 +235,38 @@ fn start() -> Sender<Song> {
 
 fn work(
     agent: &ureq::Agent,
-    requests: &Receiver<Song>,
-    url: &str,
-    timed: &str,
+    requests: &Receiver<Request>,
+    servers: &Servers,
     found: impl Fn(String, Option<Lyrics>),
 ) {
     let mut paused = Instant::now();
     let mut timed_paused = Instant::now();
+    let mut plus_paused = Instant::now();
     let mut last: Option<(String, Lyrics)> = None;
-    while let Ok(mut song) = requests.recv() {
+    while let Ok(mut request) = requests.recv() {
         while let Ok(newer) = requests.recv_timeout(SETTLE) {
-            song = newer;
+            request = newer;
         }
+        let Request { song, plus } = request;
         if let Some((_, lyrics)) = last.as_ref().filter(|(uri, _)| *uri == song.uri) {
             found(song.uri, Some(lyrics.clone()));
             continue;
         }
-        let result = match word_timed(agent, timed, &song, &mut timed_paused) {
+        let timed = word_timed(agent, servers.timed, &song, &mut timed_paused).or_else(|| {
+            plus.then(|| from_plus(agent, servers.plus, &song, &mut plus_paused)).flatten()
+        });
+        let result = match timed {
             Some(lines) => Some(Lyrics::Synced(lines)),
             None if Instant::now() < paused => None,
-            None => find(agent, url, &song, &mut paused),
+            None => find(agent, servers.lines, &song, &mut paused),
         };
         last = result.clone().map(|lyrics| (song.uri.clone(), lyrics));
         found(song.uri, result);
     }
 }
 
-/// Lirik AMLL untuk lagu itu; `None` kalau tidak ada atau gagal, lalu LRCLIB yang ditanya.
+/// Lirik AMLL untuk lagu itu; `None` kalau tidak ada atau gagal, lalu penyedia berikutnya yang
+/// ditanya.
 fn word_timed(
     agent: &ureq::Agent,
     url: &str,
@@ -253,30 +279,109 @@ fn word_timed(
     if !valid || Instant::now() < *paused {
         return None;
     }
-    let request = agent.get(format!("{url}/{id}.ttml")).header("User-Agent", "SpotifyRust");
+    let body = supplement(agent.get(format!("{url}/{id}.ttml")), "AMLL", paused)?;
+    parse_ttml(&body).filter(|lines| !lines.is_empty())
+}
+
+/// Lirik LyricsPlus; `None` kalau tidak ada, gagal, atau hanya punya waktu per baris.
+fn from_plus(
+    agent: &ureq::Agent,
+    url: &str,
+    song: &Song,
+    paused: &mut Instant,
+) -> Option<Vec<Line>> {
+    // Remaster memakai rekaman yang sama; versi lain, misalnya konser, waktunya berbeda.
+    let title = match song.title.split_once(" - ") {
+        Some((title, version)) if version.to_lowercase().contains("remaster") => title,
+        _ => song.title.as_str(),
+    };
+    if title.is_empty() || song.artist.is_empty() || Instant::now() < *paused {
+        return None;
+    }
+    let mut request = agent.get(url).query("title", title).query("artist", &song.artist);
+    if song.duration_ms > 0 {
+        request = request.query("duration", song.duration_ms.div_ceil(1000).to_string());
+    }
+    let body = supplement(request, "LyricsPlus", paused)?;
+    read_plus(&serde_json::from_str(&body).ok()?, title, song.duration_ms)
+}
+
+/// Isi jawaban penyedia pelengkap. Yang gagal tidak ditanya lagi selama `PAUSE`.
+fn supplement(
+    request: ureq::RequestBuilder<ureq::typestate::WithoutBody>,
+    name: &str,
+    paused: &mut Instant,
+) -> Option<String> {
+    let request = request.header("User-Agent", "SpotifyRust");
     let Ok(mut response) = request.config().timeout_global(Some(WORD_TIMED_WAIT)).build().call()
     else {
-        eprintln!("[LIRIK] AMLL tidak bisa dihubungi");
+        eprintln!("[LIRIK] {name} tidak bisa dihubungi");
         *paused = Instant::now() + Duration::from_secs(PAUSE);
         return None;
     };
     match response.status().as_u16() {
         200 => {
             let body = response.body_mut().with_config().limit(MAX_BYTES).read_to_string();
-            let Ok(body) = body else {
-                eprintln!("[LIRIK] jawaban AMLL terputus");
+            if body.is_err() {
+                eprintln!("[LIRIK] jawaban {name} terputus");
                 *paused = Instant::now() + Duration::from_secs(PAUSE);
-                return None;
-            };
-            parse_ttml(&body).filter(|lines| !lines.is_empty())
+            }
+            body.ok()
         }
         404 => None,
         status => {
-            eprintln!("[LIRIK] AMLL menjawab {status}");
+            eprintln!("[LIRIK] {name} menjawab {status}");
             *paused = Instant::now() + Duration::from_secs(PAUSE);
             None
         }
     }
+}
+
+/// Membaca jawaban LyricsPlus: `syllabus` berisi suku kata, dan spasinya menandai akhir kata.
+/// `None` kalau waktunya bukan per kata atau liriknya milik lagu atau versi lain.
+fn read_plus(found: &Value, title: &str, duration: u64) -> Option<Vec<Line>> {
+    if found["type"] != "Word" {
+        return None;
+    }
+    let plain = |text: &str| -> String {
+        text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    };
+    if let Some(other) = found["metadata"]["title"].as_str() {
+        let (other, title) = (plain(other), plain(title));
+        if !other.contains(&title) && !title.contains(&other) {
+            return None;
+        }
+    }
+    let mut lines = Vec::new();
+    for line in found["lyrics"].as_array()?.iter().take(MAX_LINES) {
+        let mut text = String::new();
+        let mut words: Vec<(usize, u64)> = Vec::new();
+        let mut count = 0;
+        for part in line["syllabus"].as_array().into_iter().flatten() {
+            let Some(sung) = part["text"].as_str().filter(|_| part["isBackground"] != true) else {
+                continue;
+            };
+            // Waktu yang mundur diabaikan.
+            let at = part["time"].as_u64();
+            let at = at.filter(|at| words.last().is_none_or(|last| last.1 <= *at));
+            if let Some(at) = at.filter(|_| !sung.trim().is_empty()) {
+                words.push((count, at));
+            }
+            count += sung.chars().filter(|c| !c.is_whitespace()).count();
+            text.push_str(sung);
+        }
+        let text = shortened(&text.split_whitespace().collect::<Vec<_>>().join(" "));
+        let Some(at) = words.first().map(|word| word.1) else { continue };
+        // Sebelum lirik pertama sering ada daftar pencipta, misalnya "Composed by：Nama".
+        if text.is_empty() || (lines.is_empty() && text.contains('：')) {
+            continue;
+        }
+        words.truncate(MAX_CHARS);
+        lines.push(Line { at, text, words });
+    }
+    lines.sort_by_key(|line| line.at);
+    let last = lines.last()?.at;
+    (duration == 0 || last < duration).then_some(lines)
 }
 
 /// Membaca TTML: satu `p` per baris, satu `span` per kata atau suku kata. Terjemahan, ejaan
@@ -527,6 +632,12 @@ mod tests {
         }
     }
 
+    fn plain(uri: &str, title: &str) -> Request {
+        Request { song: song(uri, title, "X"), plus: false }
+    }
+
+    const NOWHERE: &str = "http://127.0.0.1:1";
+
     /// Server yang memberi jawaban berurutan, lalu mengembalikan semua permintaannya.
     fn serve(answers: Vec<&'static str>) -> (String, std::thread::JoinHandle<Vec<String>>) {
         let server = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -550,6 +661,8 @@ mod tests {
         "HTTP/1.1 429 X\r\nRetry-After: 30\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";
     const BROKEN: &str = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\n{\"a";
     const PLAIN: &str = "HTTP/1.1 200 OK\r\nContent-Length: 21\r\nConnection: close\r\n\r\n{\"plainLyrics\":\"la\"} ";
+
+    const PLUS_WORD: &str = "HTTP/1.1 200 OK\r\nContent-Length: 73\r\nConnection: close\r\n\r\n{\"type\":\"Word\",\"lyrics\":[{\"syllabus\":[{\"time\":1000,\"text\":\"satu dua\"}]}]}";
 
     fn agent() -> ureq::Agent {
         ureq::Agent::config_builder().http_status_as_error(false).build().into()
@@ -612,26 +725,71 @@ mod tests {
     fn amll_didahulukan_lalu_lrclib() {
         const TTML: &str = "HTTP/1.1 200 OK\r\nContent-Length: 40\r\nConnection: close\r\n\r\n<tt><p begin='1'><span>a</span></p></tt>";
         let track = "spotify:track:0000000000000000000001 A X";
-        let get = |answers: Vec<&'static str>| {
+        let get = |answers: Vec<&'static str>, plus: bool| {
             let (url, server) = serve(answers);
             let (songs, requests) = channel();
-            songs.send(song(track, "A", "X")).unwrap();
+            songs.send(Request { song: song(track, "A", "X"), plus }).unwrap();
             drop(songs);
             let found = RefCell::new(None);
             let base = url.trim_end_matches("/api/get");
-            work(&agent(), &requests, &url, base, |_, result| *found.borrow_mut() = result);
+            let servers = Servers { timed: base, plus: &format!("{base}/plus"), lines: &url };
+            work(&agent(), &requests, &servers, |_, result| *found.borrow_mut() = result);
             (found.into_inner(), server.join().unwrap())
         };
-        let (found, requests) = get(vec![TTML]);
+        let (found, requests) = get(vec![TTML], true);
         assert!(matches!(found, Some(Lyrics::Synced(_))) && requests.len() == 1);
         let head = requests[0].to_lowercase();
         assert!(requests[0].starts_with("GET /0000000000000000000001.ttml "));
         // Nama repo, judul, dan artis tidak ikut terkirim ke GitHub.
         assert!(head.contains("user-agent: spotifyrust\n") || head.ends_with("spotifyrust"));
         for answer in [NOT_FOUND, LIMITED, BROKEN] {
-            let (found, requests) = get(vec![answer, PLAIN]);
+            // Tanpa izin, LyricsPlus tidak dihubungi sama sekali.
+            let (found, requests) = get(vec![answer, PLAIN], false);
             assert_eq!(found, Some(Lyrics::Plain(vec!["la".into()])));
             assert!(requests[1].starts_with("GET /api/get?"));
+            // Kalau LyricsPlus juga gagal, LRCLIB tetap ditanya.
+            let (found, requests) = get(vec![NOT_FOUND, answer, PLAIN], true);
+            assert_eq!(found, Some(Lyrics::Plain(vec!["la".into()])));
+            assert!(requests[1].starts_with("GET /plus?title=A&artist=X&duration=201 "));
+            assert!(requests[1].to_lowercase().contains("user-agent: spotifyrust"));
+            assert!(!requests[1].to_lowercase().contains("github"));
+            assert!(requests[2].starts_with("GET /api/get?"));
+        }
+        let (found, requests) = get(vec![NOT_FOUND, PLUS_WORD], true);
+        assert!(matches!(found, Some(Lyrics::Synced(_))) && requests.len() == 2);
+    }
+
+    #[test]
+    fn membaca_lyricsplus() {
+        let part = |time: i64, text: &str| json!({"time": time, "text": text});
+        let mut found = json!({"type": "Word", "metadata": {"title": "KOMANG"}, "lyrics": [
+            {"syllabus": [part(100, "Composed "), part(200, "by：Raim")]},
+            {"syllabus": [part(1000, "ten"), part(1200, "tang "), part(1100, "ki"), part(1500, "ta"),
+                {"time": 1600, "text": "(ooh)", "isBackground": true}]},
+            {"syllabus": [part(3000, "知"), part(3200, "り")]},
+            {"text": "tanpa suku kata"}, {"syllabus": "rusak"}, 7,
+            {"syllabus": [part(-5, "a"), {"text": 3}]},
+            {"syllabus": [part(4000, "dia：halo")]},
+        ]});
+        let line = |at, text: &str, words: &[(usize, u64)]| Line {
+            at,
+            text: text.into(),
+            words: words.into(),
+        };
+        let expected = [
+            line(1000, "tentang kita", &[(0, 1000), (3, 1200), (9, 1500)]),
+            line(3000, "知り", &[(0, 3000), (1, 3200)]),
+            line(4000, "dia：halo", &[(0, 4000)]),
+        ];
+        assert_eq!(read_plus(&found, "Komang", 200_000).unwrap(), expected);
+        assert_eq!(read_plus(&found, "Komang (Live)", 0).unwrap(), expected);
+        // Lagu lain, versi yang lebih pendek, atau waktu per baris tidak dipakai.
+        assert_eq!(read_plus(&found, "Sial", 200_000), None);
+        assert_eq!(read_plus(&found, "Komang", 3_500), None);
+        found["type"] = "Line".into();
+        assert_eq!(read_plus(&found, "Komang", 200_000), None);
+        for empty in [json!({"type": "Word"}), json!({"type": "Word", "lyrics": []}), Value::Null] {
+            assert_eq!(read_plus(&empty, "a", 0), None);
         }
     }
 
@@ -690,11 +848,12 @@ mod tests {
         let (url, server) = serve(vec![LIMITED]);
         let (songs, requests) = channel();
         let songs = RefCell::new(Some(songs));
-        let send = |uri| songs.borrow().as_ref().unwrap().send(song(uri, "A", "X")).unwrap();
+        let send = |uri| songs.borrow().as_ref().unwrap().send(plain(uri, "A")).unwrap();
         send("a");
         let results = RefCell::new(Vec::new());
         let begin = Instant::now();
-        work(&agent(), &requests, &url, "http://127.0.0.1:1", |uri, result| {
+        let servers = Servers { timed: NOWHERE, plus: NOWHERE, lines: &url };
+        work(&agent(), &requests, &servers, |uri, result| {
             results.borrow_mut().push((uri.clone(), result));
             if uri == "a" { send("b") } else { drop(songs.take()) }
         });
@@ -708,11 +867,12 @@ mod tests {
         let (url, server) = serve(vec![PLAIN]);
         let (songs, requests) = channel();
         let songs = RefCell::new(Some(songs));
-        let send = |uri| songs.borrow().as_ref().unwrap().send(song(uri, uri, "X")).unwrap();
+        let send = |uri| songs.borrow().as_ref().unwrap().send(plain(uri, uri)).unwrap();
         send("lewat");
         send("a");
         let count = RefCell::new(0);
-        work(&agent(), &requests, &url, "http://127.0.0.1:1", |uri, result| {
+        let servers = Servers { timed: NOWHERE, plus: NOWHERE, lines: &url };
+        work(&agent(), &requests, &servers, |uri, result| {
             assert_eq!((uri.as_str(), result.is_some()), ("a", true));
             *count.borrow_mut() += 1;
             if *count.borrow() == 1 { send("a") } else { drop(songs.take()) }
