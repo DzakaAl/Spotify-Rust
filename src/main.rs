@@ -36,6 +36,16 @@ use app::{App, with_app};
 use slint::{ComponentHandle, Timer, TimerMode};
 use std::time::Duration;
 
+/// Satu arena, dan memori besar (bekas mengolah sampul) langsung dikembalikan ke sistem;
+/// lihat hasil ukur di rancangan. Harus dipanggil sebelum ada thread lain.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn limit_memory() {
+    unsafe {
+        libc::mallopt(libc::M_ARENA_MAX, 1);
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 128 * 1024);
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Proses panggung tidak menyentuh apa pun milik aplikasi utama.
     let mut arguments = std::env::args().skip(1);
@@ -45,6 +55,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some("--panggung-potret") => return stage::portrait::run(arguments),
         _ => {}
     }
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    limit_memory();
     let open = || drop(slint::invoke_from_event_loop(|| with_app(App::show_window)));
     if !instance::claim(open) {
         return Ok(());

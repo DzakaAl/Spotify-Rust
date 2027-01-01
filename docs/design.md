@@ -162,6 +162,8 @@ Koreksi: angka ini tidak memuat proses pelapor kerusakan Soloist (sekitar 22 MB 
 
 Target < 100 MB tercapai, diukur dengan PSS semua proses (`scripts/measure-ram.sh`). `MALLOC_ARENA_MAX=1` dipakai sebagai bawaan untuk Soloist; selisihnya kecil dan baru diukur sekali. Batas memori dari sistem tidak dipakai karena berisiko membuat musik tersendat.
 
+UI juga memakai satu arena glibc, dan memori di atas 128 KB (terutama bekas mengolah sampul) langsung dikembalikan ke sistem. Diukur 2027-01-01 di Linux dengan build uji, data tiruan, dan sampul asli, enam pasang: PSS UI turun rata-rata dari 60 MB menjadi 52 MB (selisih 6-9 MB), CPU tidak naik. Angka mutlaknya lebih tinggi daripada build rilis. Proses panggung tidak memakainya.
+
 ## Urutan pengerjaan
 
 1. Uji kelayakan: pairing, satu lagu, autoplay, antrean, RAM/CPU. Jika gagal, berhenti dan tinjau.
